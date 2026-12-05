@@ -16,6 +16,13 @@
 - A card counts once the unlock screen has revealed it (`unlockedSkillIds`).
 - On load, the log lists every passive and equipped card with its stat.
 
+## 0.1.1
+
+- Card Potency - A Global Potency setting and one potency setting per card (sections per skill, 0 to 10, default 1). The final multiplier is global × card, applied to both the passive and the equipped bonus, live when changed in Configuration Manager.
+- Card entries appear after a save has loaded once, since the card catalog only exists in game.
+- Fixed - Card bonuses are now built fresh per application. `ModifierData` caches its first modifier with the source it was first asked for, which made the per-card and per-slot sources unreliable.
+- The load log shows each card's scaled value and multiplier.
+
 ## 0.1.0
 
 - First version.

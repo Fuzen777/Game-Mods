@@ -1,8 +1,12 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using BepInEx;
+using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
+using StatSystem;
 using UnityEngine;
 using _Mirthwood.Scripts.Demo.Combat;
 using _Mirthwood.Scripts.Demo.Menus;
@@ -23,17 +27,117 @@ namespace PassiveSkillCards
     {
         public const string PluginGuid = "fuzen.mirthwood.passiveskillcards";
         public const string PluginName = "Passive Skill Cards";
-        public const string PluginVersion = "0.1.0";
+        public const string PluginVersion = "0.1.1";
 
         internal static ManualLogSource Log;
+        internal static ConfigFile Settings;
+        internal static ConfigEntry<float> GlobalPotency;
 
         private readonly Harmony harmony = new Harmony(PluginGuid);
 
         private void Awake()
         {
             Log = Logger;
+            Settings = Config;
+            GlobalPotency = Config.Bind("General", "Global Potency", 1f, new ConfigDescription(
+                "Multiplies the bonus of every card, on top of each card's own potency.",
+                new AcceptableValueRange<float>(0f, 10f),
+                new ConfigurationManagerAttributes { Order = 100 }));
+            GlobalPotency.SettingChanged += (sender, args) => CardBonuses.RefreshAllPlayers(logCards: false);
             harmony.PatchAll(typeof(CardPatches));
             Log.LogInfo($"{PluginName} {PluginVersion} patched {harmony.GetPatchedMethods().Count()} methods.");
+        }
+    }
+
+    // Read by Configuration Manager through reflection; only the fields used here are declared.
+    internal sealed class ConfigurationManagerAttributes
+    {
+        public int? Order;
+    }
+
+    internal static class CardPotency
+    {
+        private static readonly AccessTools.FieldRef<StatModifier, ModifierData> ModifierDataOf =
+            AccessTools.FieldRefAccess<StatModifier, ModifierData>("modifierData");
+        private static readonly AccessTools.FieldRef<ModifierData, float> BaseValueOf =
+            AccessTools.FieldRefAccess<ModifierData, float>("value");
+        private static readonly AccessTools.FieldRef<ModifierData, ModifierType> ModifierTypeOf =
+            AccessTools.FieldRefAccess<ModifierData, ModifierType>("type");
+
+        private static readonly Dictionary<int, ConfigEntry<float>> PotencyByCardId = new Dictionary<int, ConfigEntry<float>>();
+
+        // Card entries are bound once the card catalog exists (first refresh), grouped by skill.
+        public static void BindCards(IEnumerable<Skill> cards)
+        {
+            HashSet<string> usedKeys = new HashSet<string>();
+            foreach (Skill card in cards.OrderBy(card => card.id))
+            {
+                if (PotencyByCardId.ContainsKey(card.id))
+                {
+                    continue;
+                }
+                string key = SanitizeKey(card.skillTitle);
+                if (string.IsNullOrEmpty(key) || !usedKeys.Add(card.category + "/" + key))
+                {
+                    key = $"{key} ({card.id})";
+                }
+                ModifierData modifierData = ModifierDataOf(card.statModifier);
+                string baseValue = modifierData == null ? "?" : DescribeValue(BaseValueOf(modifierData), ModifierTypeOf(modifierData));
+                ConfigEntry<float> potency = Plugin.Settings.Bind(card.category.ToString(), key, 1f, new ConfigDescription(
+                    $"{card.statModifier.StatType}, base {baseValue}. Multiplies this card's bonus.",
+                    new AcceptableValueRange<float>(0f, 10f),
+                    new ConfigurationManagerAttributes { Order = -card.id }));
+                potency.SettingChanged += (sender, args) => CardBonuses.RefreshAllPlayers(logCards: false);
+                PotencyByCardId[card.id] = potency;
+            }
+        }
+
+        public static float Multiplier(Skill card)
+        {
+            float cardPotency = PotencyByCardId.TryGetValue(card.id, out ConfigEntry<float> potency) ? potency.Value : 1f;
+            return Plugin.GlobalPotency.Value * cardPotency;
+        }
+
+        // A fresh modifier per application: ModifierData caches its first Modifier together with the source it
+        // was first asked for, so reusing the card's own StatModifier would ignore the source passed afterwards.
+        public static StatModifier Scaled(Skill card)
+        {
+            ModifierData modifierData = ModifierDataOf(card.statModifier);
+            if (modifierData == null)
+            {
+                return card.statModifier;
+            }
+            float scaledValue = BaseValueOf(modifierData) * Multiplier(card);
+            return new StatModifier(card.statModifier.StatType, new ModifierData(scaledValue, ModifierTypeOf(modifierData)));
+        }
+
+        public static string Describe(Skill card)
+        {
+            ModifierData modifierData = ModifierDataOf(card.statModifier);
+            if (modifierData == null)
+            {
+                return card.statModifier.StatType.ToString();
+            }
+            float multiplier = Multiplier(card);
+            string scaled = DescribeValue(BaseValueOf(modifierData) * multiplier, ModifierTypeOf(modifierData));
+            return $"{card.statModifier.StatType} {scaled} (x{multiplier.ToString("0.##", CultureInfo.InvariantCulture)})";
+        }
+
+        private static string DescribeValue(float value, ModifierType modifierType)
+        {
+            return modifierType == ModifierType.AdditiveMultiplier
+                ? (value * 100f).ToString("+0.#;-0.#", CultureInfo.InvariantCulture) + "%"
+                : value.ToString("+0.##;-0.##", CultureInfo.InvariantCulture);
+        }
+
+        private static string SanitizeKey(string title)
+        {
+            if (title == null)
+            {
+                return null;
+            }
+            char[] forbidden = { '=', '\n', '\t', '\\', '"', '\'', '[', ']' };
+            return new string(title.Where(character => !forbidden.Contains(character)).ToArray()).Trim();
         }
     }
 
@@ -74,6 +178,7 @@ namespace PassiveSkillCards
             }
 
             List<Skill> allCards = cardCatalog.skills.Where(card => card != null && card.id != -1 && card.statModifier != null).ToList();
+            CardPotency.BindCards(allCards);
             foreach (Skill card in allCards)
             {
                 stats.RemoveStats(PassiveSource(card.id), card.statModifier);
@@ -86,7 +191,7 @@ namespace PassiveSkillCards
             List<Skill> unlockedCards = skillData.unlockedSkillIds.Distinct().Select(cardCatalog.GetSkill).Where(card => card?.statModifier != null).ToList();
             foreach (Skill card in unlockedCards)
             {
-                stats.ApplyStats(PassiveSource(card.id), card.statModifier);
+                stats.ApplyStats(PassiveSource(card.id), CardPotency.Scaled(card));
             }
 
             List<Skill> equippedCards = new List<Skill>();
@@ -97,7 +202,7 @@ namespace PassiveSkillCards
                 {
                     continue;
                 }
-                stats.ApplyStats(HandSource(slotIndex), card.statModifier);
+                stats.ApplyStats(HandSource(slotIndex), CardPotency.Scaled(card));
                 equippedCards.Add(card);
             }
 
@@ -106,25 +211,32 @@ namespace PassiveSkillCards
                 Plugin.Log.LogInfo($"{player.name}: {unlockedCards.Count} passive cards, {equippedCards.Count} equipped.");
                 foreach (Skill card in unlockedCards)
                 {
-                    Plugin.Log.LogInfo($"  Passive [{card.id}] {card.skillTitle} ({card.category}): {card.statModifier.StatType}");
+                    Plugin.Log.LogInfo($"  Passive [{card.id}] {card.skillTitle} ({card.category}): {CardPotency.Describe(card)}");
                 }
                 foreach (Skill card in equippedCards)
                 {
-                    Plugin.Log.LogInfo($"  Equipped [{card.id}] {card.skillTitle}: {card.statModifier.StatType}");
+                    Plugin.Log.LogInfo($"  Equipped [{card.id}] {card.skillTitle}: {CardPotency.Describe(card)}");
                 }
             }
         }
 
         public static void RefreshAllPlayers(bool logCards)
         {
-            InputDevicesManager inputDevices = LazyLoadSingleton<InputDevicesManager>.Instance;
-            for (int playerIndex = 1; playerIndex <= 2; playerIndex++)
+            try
             {
-                PlayerCharacterController player = inputDevices.GetPlayerCharacterController(playerIndex);
-                if (player != null)
+                InputDevicesManager inputDevices = LazyLoadSingleton<InputDevicesManager>.Instance;
+                for (int playerIndex = 1; playerIndex <= 2; playerIndex++)
                 {
-                    Refresh(player, logCards);
+                    PlayerCharacterController player = inputDevices?.GetPlayerCharacterController(playerIndex);
+                    if (player != null)
+                    {
+                        Refresh(player, logCards);
+                    }
                 }
+            }
+            catch (Exception exception)
+            {
+                Plugin.Log.LogWarning($"Card refresh skipped: {exception.Message}");
             }
         }
     }
