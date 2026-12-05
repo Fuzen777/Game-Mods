@@ -27,7 +27,7 @@ namespace PassiveSkillCards
     {
         public const string PluginGuid = "fuzen.mirthwood.passiveskillcards";
         public const string PluginName = "Passive Skill Cards";
-        public const string PluginVersion = "0.1.1";
+        public const string PluginVersion = "0.1.2";
 
         internal static ManualLogSource Log;
         internal static ConfigFile Settings;
@@ -121,6 +121,37 @@ namespace PassiveSkillCards
             float multiplier = Multiplier(card);
             string scaled = DescribeValue(BaseValueOf(modifierData) * multiplier, ModifierTypeOf(modifierData));
             return $"{card.statModifier.StatType} {scaled} (x{multiplier.ToString("0.##", CultureInfo.InvariantCulture)})";
+        }
+
+        // Line appended to the in-game card description, e.g. "+25% Crop Growth Speed (x2)".
+        public static string CardTextLine(Skill card)
+        {
+            ModifierData modifierData = ModifierDataOf(card.statModifier);
+            if (modifierData == null)
+            {
+                return null;
+            }
+            float multiplier = Multiplier(card);
+            string value = DescribeValue(BaseValueOf(modifierData) * multiplier, ModifierTypeOf(modifierData));
+            string potency = Mathf.Approximately(multiplier, 1f) ? "" : $" (x{multiplier.ToString("0.##", CultureInfo.InvariantCulture)})";
+            return $"<b>{value} {ReadableStatName(card.statModifier.StatType)}</b>{potency}";
+        }
+
+        // "Resource_YieldAmountWoodChance" -> "Resource Yield Amount Wood Chance".
+        private static string ReadableStatName(StatType statType)
+        {
+            string name = statType.ToString().Replace('_', ' ');
+            System.Text.StringBuilder readable = new System.Text.StringBuilder(name.Length + 8);
+            for (int index = 0; index < name.Length; index++)
+            {
+                char character = name[index];
+                if (index > 0 && char.IsUpper(character) && char.IsLower(name[index - 1]))
+                {
+                    readable.Append(' ');
+                }
+                readable.Append(character);
+            }
+            return readable.ToString();
         }
 
         private static string DescribeValue(float value, ModifierType modifierType)
@@ -269,6 +300,23 @@ namespace PassiveSkillCards
             __instance.handSwapCooldowns[handIndex] = (int)(DayNightCycle.Instance.Now + ___handSwapCooldownDays);
             CardBonuses.Refresh(LazyLoadSingleton<InputDevicesManager>.Instance.GetPlayerCharacterController(playerIndex), logCards: false);
             return false;
+        }
+
+        // Card text: the game only shows a vague sentence, so append the live, potency-scaled value.
+        // The description is read each time a card view is filled, so it follows potency changes on redisplay.
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(Skill), nameof(Skill.DescriptionLocalized), MethodType.Getter)]
+        public static void DescriptionLocalizedPostfix(Skill __instance, ref string __result)
+        {
+            if (__instance?.statModifier == null || __instance.id == -1)
+            {
+                return;
+            }
+            string valueLine = CardPotency.CardTextLine(__instance);
+            if (valueLine != null)
+            {
+                __result = string.IsNullOrEmpty(__result) ? valueLine : __result + "\n" + valueLine;
+            }
         }
 
         // New unlocks become passive as soon as the unlock screen reveals them.
