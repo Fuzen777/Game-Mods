@@ -1,0 +1,21 @@
+# Passive Skill Cards
+
+> [!abstract]
+> BepInEx plugin for Mirthwood. Every unlocked skill card grants its bonus passively, and an equipped card grants it a second time. Built against the 15 November 2026 game update.
+
+## Build and Deploy
+
+- Build with `dotnet build -c Release -o build` (references the game at `D:\Games\Mirthwood`, override with `-p:GameDirectory=...`).
+- Copy `build\PassiveSkillCards.dll` to `D:\Games\Mirthwood\BepInEx\plugins\PassiveSkillCards\`.
+
+## How It Works
+
+- A card is a single stat modifier (`Skill.statModifier`); the hand only decides which ones vanilla applies.
+- The mod replaces vanilla's card stat handling: on load (`ApplySkillCardModifiers`), on equip and unequip (`SetHandSkill`) and after an unlock screen (`SkillsMenuController.UnlockCards`), it removes and re-applies every card bonus.
+- Each card has its own passive source and each hand slot its own source, so removal is exact. This also fixes two vanilla bugs: card bonuses loaded from a save shared the skill-level source (a skill level-up could wipe them), and unequipping a card loaded from a save did not remove its bonus.
+- A card counts once the unlock screen has revealed it (`unlockedSkillIds`).
+- On load, the log lists every passive and equipped card with its stat.
+
+## 0.1.0
+
+- First version.
