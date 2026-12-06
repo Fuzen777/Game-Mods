@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>Autoloot</AssemblyName>
+    <RootNamespace>Autoloot</RootNamespace>
+    <Version>0.1.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <MSBuildWarningsAsMessages>MSB3277</MSBuildWarningsAsMessages>
+    <GameDirectory Condition="'$(GameDirectory)' == ''">D:\Games\Mirthwood</GameDirectory>
+    <ManagedDirectory>$(GameDirectory)\Mirthwood_Data\Managed</ManagedDirectory>
+    <BepInExCoreDirectory>$(GameDirectory)\BepInEx\core</BepInExCoreDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="$(BepInExCoreDirectory)\BepInEx.dll" Private="false" />
+    <Reference Include="$(BepInExCoreDirectory)\0Harmony.dll" Private="false" />
+    <Reference Include="$(ManagedDirectory)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(ManagedDirectory)\UnityEngine.dll" Private="false" />
+    <Reference Include="$(ManagedDirectory)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(ManagedDirectory)\Assembly-ComponentSaveSystem.dll" Private="false" />
+  </ItemGroup>
+
+</Project>
