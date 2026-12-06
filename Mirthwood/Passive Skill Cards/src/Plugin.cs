@@ -28,7 +28,7 @@ namespace PassiveSkillCards
     {
         public const string PluginGuid = "fuzen.mirthwood.passiveskillcards";
         public const string PluginName = "Passive Skill Cards";
-        public const string PluginVersion = "0.1.3";
+        public const string PluginVersion = "0.1.4";
 
         internal static ManualLogSource Log;
         internal static ConfigFile Settings;
@@ -124,6 +124,8 @@ namespace PassiveSkillCards
             return $"{card.statModifier.StatType} {scaled} (x{multiplier.ToString("0.##", CultureInfo.InvariantCulture)})";
         }
 
+        private const string ValueColor = "#2E9E4F";
+
         // Line appended to the in-game card description, e.g. "+25% Crop Growth Speed (x2)".
         public static string CardTextLine(Skill card)
         {
@@ -135,7 +137,7 @@ namespace PassiveSkillCards
             float multiplier = Multiplier(card);
             string value = DescribeValue(BaseValueOf(modifierData) * multiplier, ModifierTypeOf(modifierData));
             string potency = Mathf.Approximately(multiplier, 1f) ? "" : $" (x{multiplier.ToString("0.##", CultureInfo.InvariantCulture)})";
-            return $"<b>{value} {ReadableStatName(card.statModifier.StatType)}</b>{potency}";
+            return $"<b><color={ValueColor}>{value}</color> {ReadableStatName(card.statModifier.StatType)}</b>{potency}";
         }
 
         // "Resource_YieldAmountWoodChance" -> "Resource Yield Amount Wood Chance".
@@ -255,7 +257,7 @@ namespace PassiveSkillCards
         public static void OnPotencyChanged(ConfigEntryBase entry)
         {
             int refreshedPlayers = RefreshAllPlayers(logCards: false);
-            Plugin.Log.LogInfo($"Potency changed: [{entry.Definition.Section}] {entry.Definition.Key} = {entry.BoxedValue}, refreshed {refreshedPlayers} player(s).");
+            Plugin.Log.LogDebug($"Potency changed: [{entry.Definition.Section}] {entry.Definition.Key} = {entry.BoxedValue}, refreshed {refreshedPlayers} player(s).");
         }
 
         public static int RefreshAllPlayers(bool logCards)

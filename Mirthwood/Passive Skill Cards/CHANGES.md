@@ -16,6 +16,11 @@
 - A card counts once the unlock screen has revealed it (`unlockedSkillIds`).
 - On load, the log lists every passive and equipped card with its stat.
 
+## 0.1.4
+
+- Card Text - The value on each card is green (`#2E9E4F`).
+- Live potency changes confirmed working; the per-change log line moved to debug level, since a slider drag writes one line per step.
+
 ## 0.1.3
 
 - Card Text - Rich text is turned on for the card description box (prefix on `SkillPreviewData.DisplaySkill`), so the value line renders bold instead of showing raw tags.
