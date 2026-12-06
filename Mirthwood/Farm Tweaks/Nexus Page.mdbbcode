@@ -22,6 +22,7 @@ A few quality-of-life changes for your farm, each one adjustable or off.
 - **Bigger watering can**: waters 5x5 instead of 3x3 by default.
 - **Wider sickle**: harvests crops and cuts grass in twice the radius.
 - **Bulk processing**: one click on a recipe queues as many batches as your ingredients, fuel and queue allow.
+- **Easier minigame**: a bigger, slower zone and a wider pull window for fishing and jousting, a faster catch bar for fishing, or skip fishing's minigame entirely.
 
 ---
 
@@ -33,6 +34,7 @@ Press **F1** in game (Configuration Manager).
 - **Extra Tiles**: tiles added to each side of the watered area (0 to 5, default 1).
 - **Crop Harvest Radius** and **Grass Cut Radius**: sickle radius multipliers (1 to 5, default 2).
 - **Max per Click**: batches queued per click (1 to 100, default 100; 1 is vanilla).
+- **Minigame**: Target Zone Size (default 1.5), Zone Speed (0.75), Pull Window (1.5), Catch Speed (1.5), Drain Speed (0.5; 0 means fish never escape) and Skip Fishing Minigame (off). 1 is vanilla for each.
 
 ---
 

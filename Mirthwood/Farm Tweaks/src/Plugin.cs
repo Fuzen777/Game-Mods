@@ -10,6 +10,7 @@ using UnityEngine;
 using _Mirthwood.Scripts.Demo.Crafting;
 using _Mirthwood.Scripts.Demo.Tools;
 using _Mirthwood.Scripts.Runtime.Demo.Items.Placement;
+using _Mirthwood.Scripts.Runtime.Demo.Minigame;
 using _Mirthwood.Scripts.Runtime.Demo.Spawning;
 using _Mirthwood.Scripts.Runtime.Demo.Spawning.Grass;
 
@@ -20,7 +21,7 @@ namespace FarmTweaks
     {
         public const string PluginGuid = "fuzen.mirthwood.farmtweaks";
         public const string PluginName = "Farm Tweaks";
-        public const string PluginVersion = "1.0.0";
+        public const string PluginVersion = "1.0.1";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> NoFarmRegrowth;
@@ -28,6 +29,12 @@ namespace FarmTweaks
         internal static ConfigEntry<float> SickleHarvestRadius;
         internal static ConfigEntry<float> SickleGrassRadius;
         internal static ConfigEntry<int> ProcessorMaxPerClick;
+        internal static ConfigEntry<float> MinigameZoneSize;
+        internal static ConfigEntry<float> MinigameZoneSpeed;
+        internal static ConfigEntry<float> MinigameCatchSpeed;
+        internal static ConfigEntry<float> MinigameDrainSpeed;
+        internal static ConfigEntry<float> MinigamePullWindow;
+        internal static ConfigEntry<bool> MinigameSkipFishing;
 
         private readonly Harmony harmony = new Harmony(PluginGuid);
 
@@ -50,10 +57,29 @@ namespace FarmTweaks
                 "Batches queued by one click on a recipe, stopping early when the queue is full or ingredients or fuel run out. 1 is vanilla.",
                 new AcceptableValueRange<int>(1, 100)));
 
+            MinigameZoneSize = Config.Bind("Minigame", "Target Zone Size", 1.5f, new ConfigDescription(
+                "Multiplier on the zone the needle must stay in, for fishing and jousting. 1 is vanilla.",
+                new AcceptableValueRange<float>(1f, 4f)));
+            MinigameZoneSpeed = Config.Bind("Minigame", "Zone Speed", 0.75f, new ConfigDescription(
+                "Multiplier on how fast the zone moves, for fishing and jousting. 1 is vanilla.",
+                new AcceptableValueRange<float>(0.1f, 1f)));
+            MinigameCatchSpeed = Config.Bind("Minigame", "Catch Speed", 1.5f, new ConfigDescription(
+                "Fishing: multiplier on how fast the catch bar fills. 1 is vanilla.",
+                new AcceptableValueRange<float>(1f, 5f)));
+            MinigameDrainSpeed = Config.Bind("Minigame", "Drain Speed", 0.5f, new ConfigDescription(
+                "Fishing: multiplier on how fast the catch bar drains outside the zone. 0 means the fish can't escape. 1 is vanilla.",
+                new AcceptableValueRange<float>(0f, 1f)));
+            MinigamePullWindow = Config.Bind("Minigame", "Pull Window", 1.5f, new ConfigDescription(
+                "Multiplier on the timing window for a Strong Pull, for fishing and jousting. 1 is vanilla.",
+                new AcceptableValueRange<float>(1f, 4f)));
+            MinigameSkipFishing = Config.Bind("Minigame", "Skip Fishing Minigame", false,
+                "Every bite is caught at once, without the minigame.");
+
             harmony.PatchAll(typeof(FarmRegrowthPatches));
             harmony.PatchAll(typeof(ProcessorPatches));
             harmony.PatchAll(typeof(WateringCanPatches));
             harmony.PatchAll(typeof(SicklePatches));
+            harmony.PatchAll(typeof(MinigamePatches));
             Log.LogInfo($"{PluginName} {PluginVersion} patched {harmony.GetPatchedMethods().Count()} methods.");
         }
     }
@@ -272,6 +298,53 @@ namespace FarmTweaks
             {
                 repeating = false;
             }
+        }
+    }
+
+    // ---------- Minigame ----------
+
+    [HarmonyPatch]
+    internal static class MinigamePatches
+    {
+        private static readonly System.Func<object, object> CloneOf =
+            AccessTools.MethodDelegate<System.Func<object, object>>(AccessTools.Method(typeof(object), "MemberwiseClone"));
+        private const float MaxZoneSize = 0.75f;
+
+        // Fishing and jousting share this minigame. Fishing passes a fresh copy, but jousting passes its own
+        // settings object every pass, so the eased settings are always a clone. Fishing repositions the
+        // minigame; jousting doesn't.
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(MiniGameMenuController), nameof(MiniGameMenuController.RunMiniGame))]
+        public static void RunMiniGamePrefix(ref MiniGameSettings data, bool reposition)
+        {
+            if (data == null)
+            {
+                return;
+            }
+            bool isFishing = reposition;
+            MiniGameSettings eased = (MiniGameSettings)CloneOf(data);
+
+            eased.rotationTargetAreaSize = Mathf.Min(eased.rotationTargetAreaSize * Plugin.MinigameZoneSize.Value,
+                Mathf.Max(MaxZoneSize, data.rotationTargetAreaSize));
+            eased.rotationSpeedMin *= Plugin.MinigameZoneSpeed.Value;
+            eased.rotationSpeedMax *= Plugin.MinigameZoneSpeed.Value;
+            eased.boostSuccessThreshold = 1f + (eased.boostSuccessThreshold - 1f) * Plugin.MinigamePullWindow.Value;
+            eased.boostPartialSuccessThreshold = 1f + (eased.boostPartialSuccessThreshold - 1f) * Plugin.MinigamePullWindow.Value;
+
+            // Jousting scores a pass against its own unscaled boost score, so the score knobs stay fishing-only.
+            if (isFishing)
+            {
+                eased.rotationScorePerSecond *= Plugin.MinigameCatchSpeed.Value;
+                eased.boostSuccessScore *= Plugin.MinigameCatchSpeed.Value;
+                eased.rotationScoreLossPerSecond *= Plugin.MinigameDrainSpeed.Value;
+                if (Plugin.MinigameSkipFishing.Value)
+                {
+                    // The score starts at 1, so the first frame already counts as a catch.
+                    eased.KeepScore = true;
+                    eased.ScoreSuccess = 0f;
+                }
+            }
+            data = eased;
         }
     }
 }

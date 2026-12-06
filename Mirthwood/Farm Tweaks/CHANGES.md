@@ -1,7 +1,7 @@
 # Farm Tweaks
 
 > [!abstract]
-> BepInEx plugin for Mirthwood: no spawner regrowth on the farm, a larger watering can area, a wider sickle and bulk queueing in processors. Built against the 15 November 2026 game update.
+> BepInEx plugin for Mirthwood: no spawner regrowth on the farm, a larger watering can area, a wider sickle, bulk queueing in processors and an easier fishing and jousting minigame. Built against the 15 November 2026 game update.
 
 ## Build and Deploy
 
@@ -15,7 +15,12 @@
 - Watering Can - A postfix on `WateringPot.WateringHalfSize` adds tiles in each direction. The preview is scaled relative to the level-1 area, so it is corrected once per preview in the `UseWateringPot` coroutine.
 - Sickle - The crop radius is the tool's `useRadius`, widened during `Scythe.Use` only. Grass uses a fixed 1.25 radius passed to `GrassManager`, scaled by a prefix.
 - Processors - A postfix on `RefinerUIWindow.OnRecipeSelected` replays vanilla's single-batch step until it stops queueing (queue full, ingredients or fuel gone) or the per-click cap is reached, so every vanilla check, fuel cost and UI refresh still applies.
+- Minigame - A prefix on `MiniGameMenuController.RunMiniGame` swaps in an eased clone of the settings (jousting passes its own settings object every pass, so editing it would compound). Fishing is told apart by `reposition` (true for fishing, false for jousting). Score knobs stay fishing-only: jousting rates a pass against its own unscaled `boostSuccessScore`. Skip sets `ScoreSuccess` to 0; the score starts at 1, so the first frame is a catch.
 - Tool collider buffers are raised from 50 to 256 so larger areas don't miss targets.
+
+## 1.0.1
+
+- Minigame - New settings for the fishing and jousting minigame: Target Zone Size (1.5), Zone Speed (0.75) and Pull Window (1.5) for both, Catch Speed (1.5), Drain Speed (0.5) and Skip Fishing Minigame (off) for fishing.
 
 ## 1.0.0
 
