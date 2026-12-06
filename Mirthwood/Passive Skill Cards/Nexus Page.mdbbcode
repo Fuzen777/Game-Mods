@@ -1,5 +1,6 @@
 ---
 bbcodeFormat: nexus
+nexusQuoteHeadings: all
 ---
 <div style="text-align: center">
 
@@ -8,42 +9,37 @@ bbcodeFormat: nexus
 </div>
 <div style="text-align: center">
 
-*<span style="color: #e6a050">Every card you unlock keeps working, equipped or not.</span>*
+*<span style="color: #e6a050">You unlocked them all, you might as well use them all.</span>*
 
 </div>
 
-Every skill card you have unlocked grants its bonus at all times. Your five equipped cards still matter: an equipped card grants its bonus a second time.
+You unlock a lot of skill cards in Mirthwood, and the game lets you equip five. The rest just sit there, and the ones you do equip don’t change much.
+
+With this mod, every card you’ve unlocked grants its bonus at all times. Your five slots still matter : an equipped card counts twice. And if the bonuses still feel too small, you can multiply them.
 
 ---
 
 ## Features
 
-- **Passive cards**: every unlocked card applies, with no limit.
-- **Equipped cards stack**: an equipped card counts twice.
-- **Card potency**: a global multiplier, plus one multiplier per card, grouped by skill. Changes apply at once.
-- **Real numbers on cards**: each card shows its actual bonus with your potency applied, e.g. **+25% Crop Growth (x2)**.
-- **Vanilla fixes**: card bonuses loaded from a save no longer get lost on a skill level-up, and unequipping such a card now removes its bonus.
+- **Card Potency** - a global multiplier, plus one per card, grouped by skill (0 to 10 each). Changes apply at once.
+- **Real Numbers on Cards** - each card shows its actual bonus with your potency applied, like **+25% Crop Growth (×2)**.
+- **Vanilla Fixes** - two bugs fixed on the way : card bonuses loaded from a save no longer get lost on a skill level-up, and unequipping such a card now removes its bonus.
+
+Press **F1** in game (Configuration Manager) for the settings. The per-card entries show up once a save has been loaded.
 
 ---
 
-## Settings
+## Technical
 
-Press **F1** in game (Configuration Manager).
-
-- **Global Potency**: multiplies every card's bonus (0 to 10, default 1).
-- **One entry per card**, grouped by skill (0 to 10, default 1). Cards appear in the list once a save has been loaded.
-
----
-
-## Requirements
+### Requirements
 
 - [BepInEx Mirthwood Pre-Configured](https://www.nexusmods.com/mirthwood/mods/1)
 
-## Installation
+### Installation
 
-- **Vortex**: click **Mod Manager Download**.
-- **Manual**: extract the archive into your game's **BepInEx\plugins** folder.
+- **Vortex** - click **Mod Manager Download**.
+- **Manual** - extract the archive into your game’s **BepInEx\\plugins** folder.
 
-## Compatibility
+### Compatibility
 
-Built for the 15 November 2026 game update. It replaces the game's own card bonus handling, so it doesn't mix with other mods that change how skill cards apply.
+Built for the 15 November 2026 game update. It replaces the game’s own card bonus handling, and won’t mix with other mods that change how skill cards apply.

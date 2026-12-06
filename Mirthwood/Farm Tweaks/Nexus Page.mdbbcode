@@ -1,52 +1,41 @@
 ---
 bbcodeFormat: nexus
+nexusQuoteHeadings: all
 ---
 <div style="text-align: center">
 
 # <span style="color: #e6a050">Farm Tweaks</span>
-
-</div>
-<div style="text-align: center">
-
-*<span style="color: #e6a050">Less weeding, more farming.</span>*
+*<span style="color: #e6a050">Every time a farm chore annoyed me, this mod got bigger.</span>*
 
 </div>
 
-A few quality-of-life changes for your farm, each one adjustable or off.
+This one grew a feature at a time, whenever a farm chore annoyed me enough. Each change can be adjusted or turned off.
 
 ---
 
 ## Features
 
-- **No regrowth on the farm**: herbs, trees and stones no longer spawn inside your farm (the area where you can build). What is already there stays.
-- **Bigger watering can**: waters 5x5 instead of 3x3 by default.
-- **Wider sickle**: harvests crops and cuts grass in twice the radius.
-- **Bulk processing**: one click on a recipe queues as many batches as your ingredients, fuel and queue allow.
-- **Easier minigame**: a bigger, slower zone and a wider pull window for fishing and jousting, a faster catch bar for fishing, or skip fishing's minigame entirely.
+- **No Regrowth on the Farm** - herbs, trees and stones stop spawning inside your farm (and other area where you can build). What’s already there stays.
+- **Bigger Watering Can** - waters 5×5 instead of 3×3 by default.
+- **Wider Sickle** - harvests crops and cuts grass in twice the radius.
+- **Bulk Processing** - one click on a recipe queues as many batches as your ingredients, fuel and queue allow. Intended for use with EasyLife or similar mods that add more slots to queues.
+- **Easier Minigames** - a bigger, slower zone and a wider pull window for fishing and jousting, and a faster catch bar for fishing. You can also skip the fishing minigame entirely.
+
+Press **F1** in game (Configuration Manager) for the settings. The minigame ones are multipliers, where 1 is vanilla.
 
 ---
 
-## Settings
+## Technical
 
-Press **F1** in game (Configuration Manager).
-
-- **No Farm Regrowth**: on by default.
-- **Extra Tiles**: tiles added to each side of the watered area (0 to 5, default 1).
-- **Crop Harvest Radius** and **Grass Cut Radius**: sickle radius multipliers (1 to 5, default 2).
-- **Max per Click**: batches queued per click (1 to 100, default 100; 1 is vanilla).
-- **Minigame**: Target Zone Size (default 1.5), Zone Speed (0.75), Pull Window (1.5), Catch Speed (1.5), Drain Speed (0.5; 0 means fish never escape) and Skip Fishing Minigame (off). 1 is vanilla for each.
-
----
-
-## Requirements
+### Requirements
 
 - [BepInEx Mirthwood Pre-Configured](https://www.nexusmods.com/mirthwood/mods/1)
 
-## Installation
+### Installation
 
-- **Vortex**: click **Mod Manager Download**.
-- **Manual**: extract the archive into your game's **BepInEx\plugins** folder.
+- **Vortex** - click **Mod Manager Download**.
+- **Manual** - extract the archive into your game’s **BepInEx\\plugins** folder.
 
-## Compatibility
+### Compatibility
 
 Built for the 15 November 2026 game update.
