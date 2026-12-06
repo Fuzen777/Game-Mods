@@ -16,6 +16,11 @@
 - A card counts once the unlock screen has revealed it (`unlockedSkillIds`).
 - On load, the log lists every passive and equipped card with its stat.
 
+## 0.1.3
+
+- Card Text - Rich text is turned on for the card description box (prefix on `SkillPreviewData.DisplaySkill`), so the value line renders bold instead of showing raw tags.
+- Diagnostics - Each potency change made in Configuration Manager is logged with how many players were refreshed. Live changes did not apply in 0.1.2, and this shows whether the refresh runs at all.
+
 ## 0.1.2
 
 - Card Text - Each card's in-game description gets a line with its live, potency-scaled value, e.g. "+25% Crop Growth Speed (x2)" (postfix on `Skill.DescriptionLocalized`). A card already on screen updates the next time it is displayed.

@@ -10,6 +10,7 @@ using StatSystem;
 using UnityEngine;
 using _Mirthwood.Scripts.Demo.Combat;
 using _Mirthwood.Scripts.Demo.Menus;
+using _Mirthwood.Scripts.Demo.Menus.Views;
 using _Mirthwood.Scripts.Demo.Utils;
 using _Mirthwood.Scripts.Demo.Weather;
 using _Mirthwood.Scripts.Runtime.Demo.ScriptableObjects;
@@ -27,7 +28,7 @@ namespace PassiveSkillCards
     {
         public const string PluginGuid = "fuzen.mirthwood.passiveskillcards";
         public const string PluginName = "Passive Skill Cards";
-        public const string PluginVersion = "0.1.2";
+        public const string PluginVersion = "0.1.3";
 
         internal static ManualLogSource Log;
         internal static ConfigFile Settings;
@@ -43,7 +44,7 @@ namespace PassiveSkillCards
                 "Multiplies the bonus of every card, on top of each card's own potency.",
                 new AcceptableValueRange<float>(0f, 10f),
                 new ConfigurationManagerAttributes { Order = 100 }));
-            GlobalPotency.SettingChanged += (sender, args) => CardBonuses.RefreshAllPlayers(logCards: false);
+            GlobalPotency.SettingChanged += (sender, args) => CardBonuses.OnPotencyChanged(GlobalPotency);
             harmony.PatchAll(typeof(CardPatches));
             Log.LogInfo($"{PluginName} {PluginVersion} patched {harmony.GetPatchedMethods().Count()} methods.");
         }
@@ -87,7 +88,7 @@ namespace PassiveSkillCards
                     $"{card.statModifier.StatType}, base {baseValue}. Multiplies this card's bonus.",
                     new AcceptableValueRange<float>(0f, 10f),
                     new ConfigurationManagerAttributes { Order = -card.id }));
-                potency.SettingChanged += (sender, args) => CardBonuses.RefreshAllPlayers(logCards: false);
+                potency.SettingChanged += (sender, args) => CardBonuses.OnPotencyChanged(potency);
                 PotencyByCardId[card.id] = potency;
             }
         }
@@ -251,8 +252,15 @@ namespace PassiveSkillCards
             }
         }
 
-        public static void RefreshAllPlayers(bool logCards)
+        public static void OnPotencyChanged(ConfigEntryBase entry)
         {
+            int refreshedPlayers = RefreshAllPlayers(logCards: false);
+            Plugin.Log.LogInfo($"Potency changed: [{entry.Definition.Section}] {entry.Definition.Key} = {entry.BoxedValue}, refreshed {refreshedPlayers} player(s).");
+        }
+
+        public static int RefreshAllPlayers(bool logCards)
+        {
+            int refreshedPlayers = 0;
             try
             {
                 InputDevicesManager inputDevices = LazyLoadSingleton<InputDevicesManager>.Instance;
@@ -262,13 +270,15 @@ namespace PassiveSkillCards
                     if (player != null)
                     {
                         Refresh(player, logCards);
+                        refreshedPlayers++;
                     }
                 }
             }
             catch (Exception exception)
             {
-                Plugin.Log.LogWarning($"Card refresh skipped: {exception.Message}");
+                Plugin.Log.LogWarning($"Card refresh skipped: {exception}");
             }
+            return refreshedPlayers;
         }
     }
 
@@ -300,6 +310,17 @@ namespace PassiveSkillCards
             __instance.handSwapCooldowns[handIndex] = (int)(DayNightCycle.Instance.Now + ___handSwapCooldownDays);
             CardBonuses.Refresh(LazyLoadSingleton<InputDevicesManager>.Instance.GetPlayerCharacterController(playerIndex), logCards: false);
             return false;
+        }
+
+        // The card's description box has rich text off; the value line uses <b>.
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(SkillPreviewData), nameof(SkillPreviewData.DisplaySkill))]
+        public static void DisplaySkillPrefix(SkillCardView cardView)
+        {
+            if (cardView?.skillDescription != null)
+            {
+                cardView.skillDescription.richText = true;
+            }
         }
 
         // Card text: the game only shows a vague sentence, so append the live, potency-scaled value.
