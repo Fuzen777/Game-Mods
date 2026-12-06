@@ -28,7 +28,7 @@ namespace PassiveSkillCards
     {
         public const string PluginGuid = "fuzen.mirthwood.passiveskillcards";
         public const string PluginName = "Passive Skill Cards";
-        public const string PluginVersion = "0.1.5";
+        public const string PluginVersion = "0.1.6";
 
         internal static ManualLogSource Log;
         internal static ConfigFile Settings;
@@ -140,10 +140,61 @@ namespace PassiveSkillCards
             return $"<b><color={ValueColor}>{value}</color> {ReadableStatName(card.statModifier.StatType)}</b>{potency}";
         }
 
-        // "Resource_YieldAmountWoodChance" -> "Resource Yield Amount Wood Chance".
+        // Short labels for the stats cards use; any other stat falls back to its readable enum name.
+        private static readonly Dictionary<StatType, string> ShortStatNames = new Dictionary<StatType, string>
+        {
+            { StatType.Combat_Armor, "Armor" },
+            { StatType.Combat_CritChance, "Crit Chance" },
+            { StatType.Combat_DamageMelee, "Melee Damage" },
+            { StatType.Combat_DamageRanged, "Ranged Damage" },
+            { StatType.Combat_DamageRangedNight_Mult, "Night Ranged Damage" },
+            { StatType.Combat_BowDrawSpeed, "Draw Speed" },
+            { StatType.Combat_DevestatingBlowChance, "Devastating Blow" },
+            { StatType.Combat_RangedPoisonDamage, "Poison Damage" },
+            { StatType.Combat_NakedDamage_Mult, "Naked Damage" },
+            { StatType.Vitals_MaxHealth, "Max Health" },
+            { StatType.Vitals_HungerDrain, "Hunger Drain" },
+            { StatType.Vitals_FoodEffectiveness, "Food Effect" },
+            { StatType.Crop_GrowthSpeed, "Crop Growth" },
+            { StatType.Crop_GrowthSpeedOrchard, "Orchard Growth" },
+            { StatType.Crop_YieldAmountChance, "Crop Yield" },
+            { StatType.Animal_BondingSpeed, "Bonding Speed" },
+            { StatType.Animal_YieldAmountProductsChance, "Animal Products" },
+            { StatType.Animal_YieldAmountMeatChance, "Meat Yield" },
+            { StatType.Animal_YieldAmountWildDropsChance, "Hunting Drops" },
+            { StatType.Resource_YieldAmountWoodChance, "Wood Yield" },
+            { StatType.Resource_YieldAmountOreChance, "Ore Yield" },
+            { StatType.Resource_YieldAmountGemsChance, "Gem Yield" },
+            { StatType.Resource_YieldAmountHerbsChance, "Herb Yield" },
+            { StatType.Resource_YieldAmountFishChance, "Fish Yield" },
+            { StatType.Trade_PriceModifierSell, "Sell Price" },
+            { StatType.Trade_PriceModifierBuy, "Buy Price" },
+            { StatType.Craft_ItemRequirements, "Crafting Cost" },
+            { StatType.Craft_RefinerSpeed, "Refiner Speed" },
+            { StatType.Social_SuccessRateChat, "Chat Success" },
+            { StatType.Social_SuccessRateJest, "Jest Success" },
+            { StatType.Social_SuccessRateRomance, "Romance Success" },
+            { StatType.Social_SuccessRateInfluence, "Influence Success" },
+        };
+
+        // Short label if known, else "Combat_DamageSword_Mult" -> "Damage Sword".
         private static string ReadableStatName(StatType statType)
         {
-            string name = statType.ToString().Replace('_', ' ');
+            if (ShortStatNames.TryGetValue(statType, out string shortName))
+            {
+                return shortName;
+            }
+            string name = statType.ToString();
+            int prefixEnd = name.IndexOf('_');
+            if (prefixEnd >= 0)
+            {
+                name = name.Substring(prefixEnd + 1);
+            }
+            if (name.EndsWith("Mult"))
+            {
+                name = name.Substring(0, name.Length - 4).TrimEnd('_');
+            }
+            name = name.Replace('_', ' ');
             System.Text.StringBuilder readable = new System.Text.StringBuilder(name.Length + 8);
             for (int index = 0; index < name.Length; index++)
             {
