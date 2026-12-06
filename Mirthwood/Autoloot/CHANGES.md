@@ -17,6 +17,13 @@
 - A crop is a pickup with a `Growable` the player planted (`isPlayers`); Include Crops (off by default) decides whether those are harvested.
 - Containers and pickups are rescanned every 2 s; range checks run every 0.25 s and pause while the game is paused.
 
+## 0.1.1
+
+- Chests - New Auto-Loot Chests setting (on) and Chest Radius (3): chests, barrels, sacks and wild loot bags in range are looted automatically.
+- Stealing - Never auto-looted: a container or pickup is stealing when its interaction is labelled "Steal" (the game draws it in red) or its loot effect lowers morality (`ModifyMoralityRenownEffect` with negative morality, found by walking nested effects). Pickups were not checked in 0.1.0.
+- Bodies - Spawned loot bags (`lootBag …(Clone)`, dropped by enemies, wolves, bears) now count as bodies; 0.1.0 classified them as chests and never auto-looted them.
+- The classification log shows each container's label, once per kind of container.
+
 ## 0.1.0
 
 - First version.
