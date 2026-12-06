@@ -7,6 +7,7 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
+using _Mirthwood.Scripts.Demo.Crafting;
 using _Mirthwood.Scripts.Demo.Tools;
 using _Mirthwood.Scripts.Runtime.Demo.Items.Placement;
 using _Mirthwood.Scripts.Runtime.Demo.Spawning;
@@ -19,13 +20,14 @@ namespace FarmTweaks
     {
         public const string PluginGuid = "fuzen.mirthwood.farmtweaks";
         public const string PluginName = "Farm Tweaks";
-        public const string PluginVersion = "0.1.0";
+        public const string PluginVersion = "0.2.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> NoFarmRegrowth;
         internal static ConfigEntry<int> WateringExtraTiles;
         internal static ConfigEntry<float> SickleHarvestRadius;
         internal static ConfigEntry<float> SickleGrassRadius;
+        internal static ConfigEntry<int> ProcessorMaxPerClick;
 
         private readonly Harmony harmony = new Harmony(PluginGuid);
 
@@ -44,7 +46,12 @@ namespace FarmTweaks
                 "Multiplier on the grass-cutting radius (1.25 in vanilla).",
                 new AcceptableValueRange<float>(1f, 5f)));
 
+            ProcessorMaxPerClick = Config.Bind("Processors", "Max per Click", 100, new ConfigDescription(
+                "Batches queued by one click on a recipe, stopping early when the queue is full or ingredients or fuel run out. 1 is vanilla.",
+                new AcceptableValueRange<int>(1, 100)));
+
             harmony.PatchAll(typeof(FarmRegrowthPatches));
+            harmony.PatchAll(typeof(ProcessorPatches));
             harmony.PatchAll(typeof(WateringCanPatches));
             harmony.PatchAll(typeof(SicklePatches));
             Log.LogInfo($"{PluginName} {PluginVersion} patched {harmony.GetPatchedMethods().Count()} methods.");
@@ -220,6 +227,51 @@ namespace FarmTweaks
         public static void CutGrassAtPlayerPrefix(ref float size)
         {
             size *= Plugin.SickleGrassRadius.Value;
+        }
+    }
+
+    // ---------- Processors ----------
+
+    [HarmonyPatch]
+    internal static class ProcessorPatches
+    {
+        private static readonly AccessTools.FieldRef<RefinerUIWindow, Refiner> RefinerOf = AccessTools.FieldRefAccess<RefinerUIWindow, Refiner>("_refiner");
+        private static readonly System.Action<RefinerUIWindow, RefinerRecipe> SelectRecipe =
+            AccessTools.MethodDelegate<System.Action<RefinerUIWindow, RefinerRecipe>>(AccessTools.Method(typeof(RefinerUIWindow), "OnRecipeSelected"));
+        private static bool repeating;
+
+        // A click runs vanilla's single-batch step once; repeat that same step (queue space, ingredient, fuel
+        // checks, fuel cost, UI refresh and recipe-started event included) until it stops queueing.
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(RefinerUIWindow), "OnRecipeSelected")]
+        public static void OnRecipeSelectedPostfix(RefinerUIWindow __instance, RefinerRecipe recipe)
+        {
+            if (repeating)
+            {
+                return;
+            }
+            repeating = true;
+            try
+            {
+                for (int batch = 1; batch < Plugin.ProcessorMaxPerClick.Value; batch++)
+                {
+                    Refiner refiner = RefinerOf(__instance);
+                    if (refiner == null || refiner.QueueCount >= refiner.Data.maxQueue)
+                    {
+                        break;
+                    }
+                    int queuedBefore = refiner.QueueCount;
+                    SelectRecipe(__instance, recipe);
+                    if (refiner.QueueCount <= queuedBefore)
+                    {
+                        break;
+                    }
+                }
+            }
+            finally
+            {
+                repeating = false;
+            }
         }
     }
 }
