@@ -16,6 +16,10 @@
 - A card counts once the unlock screen has revealed it (`unlockedSkillIds`).
 - On load, the log lists every passive and equipped card with its stat.
 
+## 0.1.5
+
+- Card Text - Value color changed to a light green (`#B4F0A0`); the darker green was unreadable on the mid-tone card backgrounds.
+
 ## 0.1.4
 
 - Card Text - The value on each card is green (`#2E9E4F`).

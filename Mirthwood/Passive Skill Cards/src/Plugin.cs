@@ -28,7 +28,7 @@ namespace PassiveSkillCards
     {
         public const string PluginGuid = "fuzen.mirthwood.passiveskillcards";
         public const string PluginName = "Passive Skill Cards";
-        public const string PluginVersion = "0.1.4";
+        public const string PluginVersion = "0.1.5";
 
         internal static ManualLogSource Log;
         internal static ConfigFile Settings;
@@ -124,7 +124,7 @@ namespace PassiveSkillCards
             return $"{card.statModifier.StatType} {scaled} (x{multiplier.ToString("0.##", CultureInfo.InvariantCulture)})";
         }
 
-        private const string ValueColor = "#2E9E4F";
+        private const string ValueColor = "#B4F0A0";
 
         // Line appended to the in-game card description, e.g. "+25% Crop Growth Speed (x2)".
         public static string CardTextLine(Skill card)
