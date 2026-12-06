@@ -26,7 +26,7 @@ namespace Autoloot
     {
         public const string PluginGuid = "fuzen.mirthwood.autoloot";
         public const string PluginName = "Autoloot";
-        public const string PluginVersion = "0.1.1";
+        public const string PluginVersion = "1.0.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> TakeAllOnOpen;

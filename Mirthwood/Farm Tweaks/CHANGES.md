@@ -17,6 +17,10 @@
 - Processors - A postfix on `RefinerUIWindow.OnRecipeSelected` replays vanilla's single-batch step until it stops queueing (queue full, ingredients or fuel gone) or the per-click cap is reached, so every vanilla check, fuel cost and UI refresh still applies.
 - Tool collider buffers are raised from 50 to 256 so larger areas don't miss targets.
 
+## 1.0.0
+
+- First Nexus release.
+
 ## 0.2.0
 
 - Processors - One click on a recipe queues as many batches as possible (Max per Click, default 100, 1 is vanilla).

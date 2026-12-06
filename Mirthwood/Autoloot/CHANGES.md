@@ -17,6 +17,10 @@
 - A crop is a pickup with a `Growable` the player planted (`isPlayers`); Include Crops (off by default) decides whether those are harvested.
 - Containers and pickups are rescanned every 2 s; range checks run every 0.25 s and pause while the game is paused.
 
+## 1.0.0
+
+- First Nexus release.
+
 ## 0.1.1
 
 - Chests - New Auto-Loot Chests setting (on) and Chest Radius (3): chests, barrels, sacks and wild loot bags in range are looted automatically.

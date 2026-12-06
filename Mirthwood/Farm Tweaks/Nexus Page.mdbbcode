@@ -1,0 +1,50 @@
+---
+bbcodeFormat: nexus
+---
+<div style="text-align: center">
+
+# <span style="color: #e6a050">Farm Tweaks</span>
+
+</div>
+<div style="text-align: center">
+
+*<span style="color: #e6a050">Less weeding, more farming.</span>*
+
+</div>
+
+A few quality-of-life changes for your farm, each one adjustable or off.
+
+---
+
+## Features
+
+- **No regrowth on the farm**: herbs, trees and stones no longer spawn inside your farm (the area where you can build). What is already there stays.
+- **Bigger watering can**: waters 5x5 instead of 3x3 by default.
+- **Wider sickle**: harvests crops and cuts grass in twice the radius.
+- **Bulk processing**: one click on a recipe queues as many batches as your ingredients, fuel and queue allow.
+
+---
+
+## Settings
+
+Press **F1** in game (Configuration Manager).
+
+- **No Farm Regrowth**: on by default.
+- **Extra Tiles**: tiles added to each side of the watered area (0 to 5, default 1).
+- **Crop Harvest Radius** and **Grass Cut Radius**: sickle radius multipliers (1 to 5, default 2).
+- **Max per Click**: batches queued per click (1 to 100, default 100; 1 is vanilla).
+
+---
+
+## Requirements
+
+- [BepInEx Mirthwood Pre-Configured](https://www.nexusmods.com/mirthwood/mods/1)
+
+## Installation
+
+- **Vortex**: click **Mod Manager Download**.
+- **Manual**: extract the archive into your game's **BepInEx\plugins** folder.
+
+## Compatibility
+
+Built for the 15 November 2026 game update.

@@ -1,0 +1,40 @@
+---
+bbcodeFormat: nexus
+---
+<div style="text-align: center">
+
+# <span style="color: #e6a050">Better Archery</span>
+
+</div>
+<div style="text-align: center">
+
+*<span style="color: #e6a050">Arrows that hit what you aim at.</span>*
+
+</div>
+
+In vanilla, your arrows often fly over the enemy the bow has picked, and barely follow a moving target. With this mod, an arrow's arc ends on the target's body, and the arrow homes in on targets that move. It works the same with mouse and gamepad.
+
+---
+
+## Settings
+
+Press **F1** in game (Configuration Manager).
+
+- **Arc Ends on Target**: on by default.
+- **Homing Strength**: how fast arrows steer toward a moving target (0 to 10, default 2; vanilla is 0.1, 0 turns homing off).
+- **Apply to Enemies**: off by default. Turn it on and enemy archers get the same help.
+
+---
+
+## Requirements
+
+- [BepInEx Mirthwood Pre-Configured](https://www.nexusmods.com/mirthwood/mods/1)
+
+## Installation
+
+- **Vortex**: click **Mod Manager Download**.
+- **Manual**: extract the archive into your game's **BepInEx\plugins** folder.
+
+## Compatibility
+
+Built for the 15 November 2026 game update.

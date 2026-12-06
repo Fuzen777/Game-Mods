@@ -16,6 +16,10 @@
 - A card counts once the unlock screen has revealed it (`unlockedSkillIds`).
 - On load, the log lists every passive and equipped card with its stat.
 
+## 1.0.0
+
+- First Nexus release.
+
 ## 0.1.6
 
 - Card Text - Short stat names on the value line (e.g. "Gem Yield" instead of "Resource Yield Amount Gems Chance"), so long lines no longer squeeze the card text. Stats without a short name drop their category prefix and "Mult" suffix.

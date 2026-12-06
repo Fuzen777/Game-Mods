@@ -1,0 +1,49 @@
+---
+bbcodeFormat: nexus
+---
+<div style="text-align: center">
+
+# <span style="color: #e6a050">Passive Skill Cards</span>
+
+</div>
+<div style="text-align: center">
+
+*<span style="color: #e6a050">Every card you unlock keeps working, equipped or not.</span>*
+
+</div>
+
+Every skill card you have unlocked grants its bonus at all times. Your five equipped cards still matter: an equipped card grants its bonus a second time.
+
+---
+
+## Features
+
+- **Passive cards**: every unlocked card applies, with no limit.
+- **Equipped cards stack**: an equipped card counts twice.
+- **Card potency**: a global multiplier, plus one multiplier per card, grouped by skill. Changes apply at once.
+- **Real numbers on cards**: each card shows its actual bonus with your potency applied, e.g. **+25% Crop Growth (x2)**.
+- **Vanilla fixes**: card bonuses loaded from a save no longer get lost on a skill level-up, and unequipping such a card now removes its bonus.
+
+---
+
+## Settings
+
+Press **F1** in game (Configuration Manager).
+
+- **Global Potency**: multiplies every card's bonus (0 to 10, default 1).
+- **One entry per card**, grouped by skill (0 to 10, default 1). Cards appear in the list once a save has been loaded.
+
+---
+
+## Requirements
+
+- [BepInEx Mirthwood Pre-Configured](https://www.nexusmods.com/mirthwood/mods/1)
+
+## Installation
+
+- **Vortex**: click **Mod Manager Download**.
+- **Manual**: extract the archive into your game's **BepInEx\plugins** folder.
+
+## Compatibility
+
+Built for the 15 November 2026 game update. It replaces the game's own card bonus handling, so it doesn't mix with other mods that change how skill cards apply.

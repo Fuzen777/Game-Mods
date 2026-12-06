@@ -17,7 +17,7 @@ namespace BetterArchery
     {
         public const string PluginGuid = "fuzen.mirthwood.betterarchery";
         public const string PluginName = "Better Archery";
-        public const string PluginVersion = "0.1.0";
+        public const string PluginVersion = "1.0.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> ArcEndsOnTarget;

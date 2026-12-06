@@ -1,0 +1,51 @@
+---
+bbcodeFormat: nexus
+---
+<div style="text-align: center">
+
+# <span style="color: #e6a050">Autoloot</span>
+
+</div>
+<div style="text-align: center">
+
+*<span style="color: #e6a050">Walk by, loot's in your bag.</span>*
+
+</div>
+
+Loots chests, bodies and pickups around you, and takes everything at once when you open a container. Stealing is never automatic: anything labeled **Steal** or that would cost morality is left for you to decide.
+
+---
+
+## Features
+
+- **Take All on Open**: opening a chest, barrel or body takes every item at once. Items that don't fit stay in the loot list.
+- **Auto-loot bodies**: animal bodies and the loot bags enemies drop, once everything fits in your inventory.
+- **Auto-loot chests**: chests, barrels, sacks and wild loot bags in range.
+- **Auto-pickup**: plants, herbs and dropped items in range. Trees, rocks and ore need a tool and are never touched.
+- **Your crops are safe**: crops you planted are left alone unless you turn on Include Crops.
+
+---
+
+## Settings
+
+Press **F1** in game (Configuration Manager). Each feature can be turned off.
+
+- **Body Radius**: 5 m by default.
+- **Chest Radius**: 3 m by default.
+- **Pickup Radius**: 5 m by default.
+- **Include Crops**: off by default.
+
+---
+
+## Requirements
+
+- [BepInEx Mirthwood Pre-Configured](https://www.nexusmods.com/mirthwood/mods/1)
+
+## Installation
+
+- **Vortex**: click **Mod Manager Download**.
+- **Manual**: extract the archive into your game's **BepInEx\plugins** folder.
+
+## Compatibility
+
+Built for the 15 November 2026 game update. Pickups go through the game's own gathering, so yield bonuses from other mods still apply.

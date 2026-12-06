@@ -20,6 +20,10 @@
 - `magnetism` is set from Homing Strength.
 - Player arrows only by default; Apply to Enemies extends it to enemy archers.
 
+## 1.0.0
+
+- First Nexus release.
+
 ## 0.1.0
 
 - First version.
