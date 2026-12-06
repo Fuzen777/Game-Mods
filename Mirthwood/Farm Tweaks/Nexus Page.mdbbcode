@@ -15,7 +15,7 @@ This one grew a feature at a time, whenever a farm chore annoyed me enough. Each
 
 ## Features
 
-- **No Regrowth on the Farm** - herbs, trees and stones stop spawning inside your farm (and other area where you can build). What’s already there stays.
+- **No Regrowth on the Farm** - herbs, trees and stones stop spawning inside your farm (and other areas where you can build). What’s already there stays.
 - **Bigger Watering Can** - waters 5×5 instead of 3×3 by default.
 - **Wider Sickle** - harvests crops and cuts grass in twice the radius.
 - **Bulk Processing** - one click on a recipe queues as many batches as your ingredients, fuel and queue allow. Intended for use with EasyLife or similar mods that add more slots to queues.
