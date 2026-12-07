@@ -1,22 +1,22 @@
 # Enshrouded Mods
 
-Source of Fuzen777's Enshrouded mods, shared so other modders can read how they work. Each folder is one mod, with its own `CHANGES.md` that records what was changed and what was seen in game, including what was learned about the game along the way.
+Source of Fuzen777's Enshrouded mods, shared so other modders can read how they work. They are all Kiln mods, written in C#. Each folder is one mod, with its own `CHANGES.md` that records what was changed and what was seen in game, including what was learned about the game along the way.
 
 | Mod | Loader | What it does |
 |---|---|---|
 | [Auto Doors Kiln](Auto%20Doors%20Kiln) | Kiln (C#) | Doors open and close by themselves, by sending the game's own `ToggleInteractionEvent` from an ECS program |
 | [Calibrate](Calibrate) | Kiln (C#) | Build your own balance: settings for every spell, weapon gem and skill, and a Spell Stats window (formerly Better Spells) |
 | [Grimoire](Grimoire) | Kiln (C#) | Spells and arrows kept out of the backpack in slots of their own, equipped and listed in your own order |
-| [Focus Gain](Focus%20Gain) | Shroudforge (Lua) | More focus per hit from felling axes, pickaxes and weapons, and a wider felling axe special |
+| [Focus Gain](Focus%20Gain) | Kiln (C#) | More focus per hit from felling axes, pickaxes and weapons, a wider felling axe spin, cheaper specials and focus for each kill (a Shroudforge Lua mod up to 1.0.5, whose source stays in `src/tool-focus`) |
 | [Perennial Crops](Perennial%20Crops) | Kiln (C#) | Planted crops keep producing after harvest, the way the game's own perennials do, with area harvest of the same kind and a Shift+F6 settings window |
 | [Pocket Light](Pocket%20Light) | Kiln (C#) | A light on your character with nothing to equip |
 | [Streamlined Logistics](Streamlined%20Logistics) | Kiln (C#) | One list of what the linked chests hold, from anywhere, with moves between them and the backpack |
 
 ## Building
 
-Each mod builds with its own `Scripts\Build.ps1` (PowerShell 7, Windows). Kiln mods compile against Kiln's assemblies in `<game>\kiln\host`; the scripts and project files default to the author's game folder (`D:\SteamLibrary\steamapps\common\Enshrouded`), so pass `-GamePath`/`-GameFolder` to the script, or `-p:KilnHost=<game>\kiln\host` to `dotnet build`, for yours.
+Each mod builds with its own `Scripts\Build.ps1` (`Scripts\Build-Kiln.ps1` for Calibrate and Focus Gain; PowerShell 7, Windows). The mods compile against Kiln's assemblies in `<game>\kiln\host`; the scripts and project files default to the author's game folder (`D:\SteamLibrary\steamapps\common\Enshrouded`), so pass `-GamePath`/`-GameFolder` to the script, or `-p:KilnHost=<game>\kiln\host` to `dotnet build`, for yours.
 
-This repository is a mirror of the `My Mods` folder of the author's own workspace, published from there; history starts when that folder was created (2026-11-23).
+This folder of [Game-Mods](https://github.com/Fuzen777/Game-Mods) mirrors the `My Mods` folder of the author's own workspace, published from there; history starts when that folder was created (2026-11-23).
 
 ## License
 
