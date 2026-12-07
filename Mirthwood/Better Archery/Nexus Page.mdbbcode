@@ -10,6 +10,12 @@ nexusQuoteHeadings: all
 
 </div>
 
+<div style="text-align: center">
+
+*The source code for all my Mirthwood mods is available on [**GitHub**](https://github.com/Fuzen777/Game-Mods/tree/main/Mirthwood) (MIT)*
+
+</div>
+
 In vanilla, the bow picks a target for you, and then the arrow flies right over it. It barely follows anything that moves, either.
 
 With this mod, an arrow’s arc ends on the target’s body, and the arrow homes in on targets that move. It works the same with mouse and gamepad.

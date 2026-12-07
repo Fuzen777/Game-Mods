@@ -13,6 +13,12 @@ nexusQuoteHeadings: all
 
 </div>
 
+<div style="text-align: center">
+
+*The source code for all my Mirthwood mods is available on [**GitHub**](https://github.com/Fuzen777/Game-Mods/tree/main/Mirthwood) (MIT)*
+
+</div>
+
 Looting in Mirthwood means clicking every chest, every body and every plant, one by one. That got old, so now it happens as I walk by.
 
 Chests, bodies and pickups around you are looted automatically, and opening a container takes everything at once. Stealing is never automatic : anything labeled **Steal**, or that would cost you morality, is left for you to decide.
