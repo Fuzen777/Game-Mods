@@ -191,7 +191,7 @@ public sealed partial class BetterSpellsMod : Mod
     private List<GameDataEntry> _bowItems = new List<GameDataEntry>();
     private volatile uint[] _arrowIconItems = new uint[SpellCatalog.ArrowWindowSpells.Count];
     private volatile int _selectedArrow;
-    // The window's tab: 0 Spells, 1 Gems, 2 Skills, 3 Settings, 4 Arrows (shown before Settings).
+    // The window's tab: 0 Spells, 1 Gems, 2 Skills, 3 Settings, 4 Arrows (shown right after Spells). Ids, not the order shown.
     private volatile int _tab;
     private const int SpellsTab = 0;
     private const int GemsTab = 1;
@@ -576,14 +576,21 @@ public sealed partial class BetterSpellsMod : Mod
         _hoveredThisFrame = null;
         FollowSettingsWindow(tab == SpellsTab && spells[selected].IconItem != null, selected);
 
-        // The tabs: spells, weapon gems with their own General card, and skill-tree skills.
-        float tabWidth = (float)Math.Ceiling(new[] { "Spells", "Gems", "Skills", "Arrows", "Settings" }.Max(name => ui.MeasureText(name).Width) + 1.2f * _textHeight);
+        // The tabs: spells, arrows and bows, weapon gems with their own General card, skill-tree skills, and the mod's settings.
+        float tabWidth = (float)Math.Ceiling(new[] { "Spells", "Arrows", "Gems", "Skills", "Settings" }.Max(name => ui.MeasureText(name).Width) + 1.2f * _textHeight);
         if (ModeButton(ui, "Spells##tab", tab == SpellsTab, tabWidth))
         {
             _tab = SpellsTab;
         }
         _contentLeft = ui.LastItem.MinX;
         _contentRight = ui.LastItem.MaxX;
+        ui.SameLine(0f, _controlGap);
+        if (ModeButton(ui, "Arrows##tab", arrowsTab, tabWidth))
+        {
+            _tab = ArrowsTab;
+        }
+        ui.Tooltip("Arrows and bows: damage, speed, lifetime and the arrows' effects. Applies to arrows shot afterwards.");
+        _contentRight = Math.Max(_contentRight, ui.LastItem.MaxX);
         ui.SameLine(0f, _controlGap);
         if (ModeButton(ui, "Gems##tab", gemsTab, tabWidth))
         {
@@ -597,13 +604,6 @@ public sealed partial class BetterSpellsMod : Mod
             _tab = SkillsTab;
         }
         ui.Tooltip("Skill-tree skills and attribute nodes. A change applies after returning to the main menu and loading the world again.");
-        _contentRight = Math.Max(_contentRight, ui.LastItem.MaxX);
-        ui.SameLine(0f, _controlGap);
-        if (ModeButton(ui, "Arrows##tab", arrowsTab, tabWidth))
-        {
-            _tab = ArrowsTab;
-        }
-        ui.Tooltip("Arrows and bows: damage, speed, lifetime and the arrows' effects. Applies to arrows shot afterwards.");
         _contentRight = Math.Max(_contentRight, ui.LastItem.MaxX);
         ui.SameLine(0f, _controlGap);
         if (ModeButton(ui, "Settings##tab", tab == SettingsTab, tabWidth))

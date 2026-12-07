@@ -1,6 +1,15 @@
 ---
 lintDisable: [ MD041 ]
 ---
+## 1.6.4
+
+```
+Arrows tab - a new tab right after Spells. All Arrows sets the damage, speed and lifetime of every arrow, and each kind of arrow has a card of its own: Standard, Cutting, Blunt, Eternal, Poison, Explosive, Shroud, Stun and Flare. Changes apply to arrows shot afterwards.
+Arrow effects - Poison Arrows' poison damage and duration, Explosive Arrows' explosion radius, terrain damage, crater size and damage to structures, Shroud Arrows' zone damage, duration and area, and how long a Flare Arrow's light lasts.
+Eternal Arrows - new Mana Cost setting, the mana each shot costs.
+Skills - skill stats the game stores as negative numbers, such as Quick Charge's charge time, now follow their multiplier too.
+```
+
 ## 1.6.0
 
 ```

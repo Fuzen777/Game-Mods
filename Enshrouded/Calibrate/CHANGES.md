@@ -5,6 +5,11 @@ A **Kiln mod** (`src\better-spells-kiln`, id `better-spells`, C#) that changes t
 > [!note] History
 > Up to 2.0.9 Better Spells was a Shroudforge Lua mod (called Lasting Spells until 1.0.6) that applied its settings at game start, with a companion, **Better Spells Live** (id `better-spells-live`, its own versions headed Live below, tags `better-spells-live/vX.Y.Z`), that applied some of them while playing. 3.0.0 moved every setting of both into the Kiln mod, and the two Shroudforge mods were retired. Their sources, tests, probes and build script were removed on 21 Nov 2026 and are in the repository's history under the tags `better-spells/v2.0.9` and `better-spells-live/v1.0.5`, so paths in the older entries below, such as `src\better-spells`, `tests\test_live.py` or `Scripts\Build.ps1`, name files of that history. The Kiln Proof entry below is the small mod that tested the move. The spellbook became its own mod, Grimoire, on 24 Nov 2026.
 
+## 1.6.4
+
+- **Arrows tab next to Spells** (the user's ask, 8 Dec 2026): the tabs are now Spells, Arrows, Gems, Skills, Settings. Only the buttons moved: the tab ids are unchanged and the open tab is not saved, so nothing else is affected.
+- **First patch released on purpose** (the user's ask, a test run of Kiln's update check): released with `New-KilnRelease.ps1 -AllowPatch`, so it is treated as an upload. `Changelog.mdbbcode` covers 1.6.1 to 1.6.4 (the Arrows tab and its effects, Eternal Arrows Mana Cost, negative skill stats, the tab move). Not seen in game yet.
+
 ## 1.6.3 (not uploaded)
 
 - **Negative skill stats fixed** (the user's test, 7 Dec 2026: Quick Charge at x2.5 still gave -30% at level 3, and the Skills card's green number never moved): the Skills tab multiplied node configs with `SpellRules.Multiplied`, which leaves a value of 0 or below as the game has it (right for spell values, wrong for skills). Quick Charge's Charge Time is -0.1 per level, so it was never changed, nor any other skill stat stored as a negative number. Skill stats now use `SpellRules.SkillMultiplied` (plain multiplication, any sign). Applies after loading the world again, like every node stat. Not seen in game yet.
