@@ -9,5 +9,12 @@
   "apiVersion": "0.2.40",
   "side": "both",
   "clients": "none",
-  "entryAssembly": "AutoDoorsKiln.dll"
+  "entryAssembly": "AutoDoorsKiln.dll",
+  "updates": {
+    "provider": "github",
+    "repository": "Fuzen777/Game-Mods",
+    "tagPattern": "enshrouded/auto-doors/v{version}",
+    "asset": "auto-doors-{version}.zip",
+    "channel": "stable"
+  }
 }

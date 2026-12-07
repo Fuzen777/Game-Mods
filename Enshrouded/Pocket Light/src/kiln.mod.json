@@ -8,5 +8,12 @@
   ],
   "apiVersion": "0.2.37",
   "side": "client",
-  "entryAssembly": "PocketLight.dll"
+  "entryAssembly": "PocketLight.dll",
+  "updates": {
+    "provider": "github",
+    "repository": "Fuzen777/Game-Mods",
+    "tagPattern": "enshrouded/pocket-light/v{version}",
+    "asset": "pocket-light-{version}.zip",
+    "channel": "stable"
+  }
 }

@@ -10,5 +10,12 @@
   "side": "both",
   "clients": "mod",
   "boot": true,
-  "entryAssembly": "PerennialCrops.dll"
+  "entryAssembly": "PerennialCrops.dll",
+  "updates": {
+    "provider": "github",
+    "repository": "Fuzen777/Game-Mods",
+    "tagPattern": "enshrouded/perennial-crops/v{version}",
+    "asset": "perennial-crops-{version}.zip",
+    "channel": "stable"
+  }
 }

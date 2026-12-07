@@ -8,5 +8,12 @@
   ],
   "apiVersion": "0.2.21",
   "side": "both",
-  "entryAssembly": "StreamlinedLogistics.dll"
+  "entryAssembly": "StreamlinedLogistics.dll",
+  "updates": {
+    "provider": "github",
+    "repository": "Fuzen777/Game-Mods",
+    "tagPattern": "enshrouded/streamlined-logistics/v{version}",
+    "asset": "streamlined-logistics-{version}.zip",
+    "channel": "stable"
+  }
 }

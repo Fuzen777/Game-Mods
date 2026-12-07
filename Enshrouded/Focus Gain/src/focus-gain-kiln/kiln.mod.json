@@ -9,5 +9,12 @@
   "apiVersion": "0.2.17",
   "side": "both",
   "clients": "none",
-  "entryAssembly": "FocusGain.dll"
+  "entryAssembly": "FocusGain.dll",
+  "updates": {
+    "provider": "github",
+    "repository": "Fuzen777/Game-Mods",
+    "tagPattern": "enshrouded/focus-gain/v{version}",
+    "asset": "focus-gain-{version}.zip",
+    "channel": "stable"
+  }
 }
