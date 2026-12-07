@@ -18,7 +18,7 @@
 - Minigame - A prefix on `MiniGameMenuController.RunMiniGame` swaps in an eased clone of the settings (jousting passes its own settings object every pass, so editing it would compound). Fishing is told apart by `reposition` (true for fishing, false for jousting). Score knobs stay fishing-only: jousting rates a pass against its own unscaled `boostSuccessScore`. Skip sets `ScoreSuccess` to 0; the score starts at 1, so the first frame is a catch.
 - Tool collider buffers are raised from 50 to 256 so larger areas don't miss targets.
 
-## 1.0.1
+## 1.1.0
 
 - Minigame - New settings for the fishing and jousting minigame: Target Zone Size (1.5), Zone Speed (0.75) and Pull Window (1.5) for both, Catch Speed (1.5), Drain Speed (0.5) and Skip Fishing Minigame (off) for fishing.
 

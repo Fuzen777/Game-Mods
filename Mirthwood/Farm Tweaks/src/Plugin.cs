@@ -21,7 +21,7 @@ namespace FarmTweaks
     {
         public const string PluginGuid = "fuzen.mirthwood.farmtweaks";
         public const string PluginName = "Farm Tweaks";
-        public const string PluginVersion = "1.0.1";
+        public const string PluginVersion = "1.1.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> NoFarmRegrowth;
