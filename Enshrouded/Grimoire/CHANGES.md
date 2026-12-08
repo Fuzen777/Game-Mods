@@ -4,6 +4,13 @@ Kiln mod (C#, id `grimoire`) that keeps spells and arrows out of the backpack in
 
 It was the spellbook of Better Spells (3.3.0-dev.1 to dev.11, 23 and 24 Nov 2026); that history, with what was found in game, is in `..\Better Spells\CHANGES.md`.
 
+## 1.4.1 (not uploaded)
+
+- **HUD Lists Off notice** (two Nexus reports, 8 Dec 2026: the HUD's scroll list showed only the equipped arrow or spell, so one player thought switching needs F3; another saw it come back after reinstalling Kiln and their mods). Grimoire's rows reach the HUD only through Kiln's `ui.ammo.list` row. Kiln turns it off on a game build it has not measured (an older Kiln after a game update: Patch #2 needed Kiln 0.2.0-dev.32.10, kiln#176) or when one of its hooks faults (another mod hooking the same list code). The game's own list then holds only the equipped stack, since the rest is in the grimoire, and nothing said why. The F3 window now shows **HUD Lists Off: Update Kiln** at the top while the row is off (checked each frame, it can go off mid-session), with the reason from Kiln in its tooltip, and kiln.log gets one warning per game start. The start-up line about it is a warning now too.
+
+> [!warning]
+> Not yet seen in game (the notice only shows when Kiln's HUD list is off).
+
 ## 1.4.0
 
 - **Nexus upload of 1.3.1** (asked 8 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 1.3.1, everything since the last upload.

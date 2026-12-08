@@ -192,7 +192,7 @@ internal sealed class Book : IDisposable
         }
         else
         {
-            Log.Info($"{Tag}: the HUD list can't follow the grimoire on this build: {Capabilities.Why(Ui.AmmoList.ListCapability)}");
+            Log.Warn($"{Tag}: the HUD list can't follow the grimoire on this build (it shows only the equipped stack): {Capabilities.Why(Ui.AmmoList.ListCapability)}");
         }
         try
         {

@@ -41,6 +41,9 @@ public sealed class GrimoireMod : Mod
     // The tab to select at the next frame (-1: none), set when the screen opens; the tab drawn last, for the settings below it.
     private int _pendingTab = -1;
     private int _shownTab;
+    // HUD Lists Off notice (1.4.1): logged once per game start.
+    private int _hudListsOffLogged;
+    private static readonly Color WarningColor = new Color(255, 190, 80, 255);
 
     public override void OnLoad()
     {
@@ -361,6 +364,25 @@ public sealed class GrimoireMod : Mod
         ui.Tooltip("The HUD lists show only what is in the grimoire, and the one you have equipped. Off: the other spells and arrows in your backpack come after the grimoire's.");
     }
 
+    // HUD Lists Off (1.4.1, two Nexus reports 8 Dec 2026: the HUD's scroll list showed only the equipped arrow or spell). Grimoire's rows
+    // reach the HUD only through Kiln's ui.ammo.list row, which Kiln turns off on a game build it has not measured (an older Kiln after a
+    // game update), or when a hook faults (another mod hooking the same list code). The game's own list then holds only the equipped
+    // stack, the rest being in the grimoire, and nothing said why. Checked each frame: the row can go off during a session.
+    private void DrawHudListsOff(UiDraw ui)
+    {
+        if (!Client.Available || !Client.IsClient || Ui.AmmoList.Available)
+        {
+            return;
+        }
+        string why = $"{Capabilities.Why(Ui.AmmoList.ListCapability)}";
+        if (Interlocked.Exchange(ref _hudListsOffLogged, 1) == 0)
+        {
+            Log.Warn($"the HUD's spell and arrow lists can't show the grimoire: Kiln's ui.ammo.list is off ({why}). Update Kiln; if it is up to date, look for another mod that hooks the HUD lists");
+        }
+        ui.Text(WarningColor, "HUD Lists Off: Update Kiln");
+        ui.Tooltip($"Kiln can't show the grimoire in the HUD's spell and arrow lists right now ({why}), so scrolling there shows only the one equipped. Update Kiln; if it is up to date, another mod may be hooking the same HUD lists. Meanwhile, switch from this window.");
+    }
+
     // The screen: a tab per book, then the settings (Mod Enabled and the shown book's slots).
     private void DrawWindow(UiDraw ui)
     {
@@ -375,6 +397,7 @@ public sealed class GrimoireMod : Mod
         {
             return;
         }
+        DrawHudListsOff(ui);
         float settingsHeight = ui.MeasureText("X").Height * 7.5f;
         int pending = Volatile.Read(ref _pendingTab);
         if (ui.BeginTabBar("##books"))
