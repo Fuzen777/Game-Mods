@@ -1,6 +1,17 @@
 ---
 lintDisable: [ MD041 ]
 ---
+## 1.3.0
+
+```
+Wild Plants - wild plants are vanilla again: they disappear once harvested instead of growing back, also when another mod harvests them (Kiln Auto Loot, area harvest mods). Only the crops you plant grow back. In a world you host.
+Repot - wild plants no longer offer Repot. Your planted crops keep it.
+Area Harvest - only takes your planted crops, never the wild plants around them.
+Shroudforge in Kiln mode - the mod now reads the game's crops in that mode too, so your crops grow back as usual.
+Requirements - now needs Kiln 0.2.0-dev.32.28 or newer.
+What's New - Kiln shows what changed in the mod after you update it, in one window at the main menu and on the mod's page in the Kiln menu.
+```
+
 ## 1.2.0
 
 ```

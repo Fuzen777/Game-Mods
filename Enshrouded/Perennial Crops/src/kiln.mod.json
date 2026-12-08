@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.2.3",
+  "version": "1.3.0",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -26,28 +26,15 @@
   },
   "changelog": [
     {
-      "version": "1.2.3",
+      "version": "1.3.0",
       "date": "2026-12-08",
       "notes": [
-        "Repot - wild plants of the kinds the mod changes no longer offer Repot. Your planted crops keep it. Wild plants are fixed as you come near them, in a world you host."
-      ]
-    },
-    {
-      "version": "1.2.2",
-      "date": "2026-12-08",
-      "notes": [
-        "Wild Plants - wild plants harvested by another mod (Kiln Auto Loot, an area harvest mod) now disappear too, and a wild plant harvested right after it loaded in is no longer missed. Both could leave a wild plant regrowing in 1.2.1."
-      ]
-    },
-    {
-      "version": "1.2.1",
-      "date": "2026-12-08",
-      "notes": [
-        "Wild Plants - wild cattails, reeds, pumpkins, mushrooms and other wild plants of the kinds you can plant are the game's own again: they disappear once harvested instead of growing back. Only the crops you plant grow back. In a world you host.",
+        "Wild Plants - wild plants are vanilla again: they disappear once harvested instead of growing back, also when another mod harvests them (Kiln Auto Loot, area harvest mods). Only the crops you plant grow back. In a world you host.",
+        "Repot - wild plants no longer offer Repot. Your planted crops keep it.",
         "Area Harvest - only takes your planted crops, never the wild plants around them.",
-        "Shroudforge in Kiln mode - with Kiln 0.2.0-dev.32.28 or newer, the mod reads the game's crops in that mode too, so your crops grow back as usual.",
+        "Shroudforge in Kiln mode - the mod now reads the game's crops in that mode too, so your crops grow back as usual.",
         "Requirements - now needs Kiln 0.2.0-dev.32.28 or newer.",
-        "What's New - Kiln 0.2.0-dev.32.28 or newer now shows what changed in the mod after you update it, in one window at the main menu and on the mod's page in the Kiln menu."
+        "What's New - Kiln shows what changed in the mod after you update it, in one window at the main menu and on the mod's page in the Kiln menu."
       ]
     },
     {

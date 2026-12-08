@@ -118,3 +118,11 @@ The 64 planted growth roots of game build 26430625: 5 perennials, 40 one-shot cr
 > [!warning]
 > Not yet seen in game. Unknowns: that `defaultVerbId` is what shows Repot (it is the only offer difference from vanilla, but the game's texts can't be read offline), that the game's programs don't write it back (`Kept`), and that harvesting a wild plant still works with its own verb on the copied offer.
 
+---
+
+## 1.3.0
+
+- **Nexus upload of 1.2.3** (the user tested it in game and asked to package it, 8 Dec 2026). Wild plants vanish after any loot, Repot only on planted crops, verified in a quick test. `Changelog.mdbbcode` covers 1.2.1 to 1.2.3; the hand entries for those patches drop out of the manifest's `changelog` (Sync-KilnChangelog.ps1). Nexus page: wild plants stay vanilla, the co-op Repot limitation, Kiln 0.2.0-dev.32.28, the Kiln-mode paragraph and the shared-stage limitation removed.
+- **Diagnostics turned down**: `offer check:` lines, wild-plant decisions and each verb rewrite go to Debug; warnings stay (a failed or overwritten rewrite, Kiln still unable to tell); one Info line at the first rewrite of a world. A missing service is now only warned about after a minute (the test log showed `world.tracked_writes not available` 5 s before it came up).
+- **Seen in the 1.2.3 test**: the rewrites answered `Written, kept True, replicated False, saved False` with 13 game writers of `InteractionOfferRuntime` (`interaction_loot_refill` among them) not writing it back: the game neither saves nor sends the change, so it is done again each session, and a joined player may still see Repot (not tested). Harvest events on the changed crops arrive as `InteractEvent` and then `LootEvent` (kind Container).
+

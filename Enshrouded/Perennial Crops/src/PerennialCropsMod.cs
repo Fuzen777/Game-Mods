@@ -39,6 +39,7 @@ public sealed class PerennialCropsMod : Mod
     private const double VerbScanHalfMeters = 15.0;
     private const int VerbWritesPerScan = 16;
     private const string OfferComponent = "InteractionOfferRuntime";
+    private const long VerbMissingWarnMilliseconds = 60_000;
     private const string CropsCapability = "queries.crops";
 
     private ModConfig<CropSettings>? _crops;
@@ -72,6 +73,8 @@ public sealed class PerennialCropsMod : Mod
     private Dictionary<string, uint> _ownVerbs = new Dictionary<string, uint>(StringComparer.Ordinal);
     private readonly HashSet<uint> _verbSettled = new HashSet<uint>();
     private long _verbNextScan;
+    private long? _verbMissingSince;
+    private int _verbWritten;
     private bool? _verbReady;
     private bool _verbMissingLogged;
     private int _verbLines;
@@ -385,6 +388,7 @@ public sealed class PerennialCropsMod : Mod
         _cropsMissingLogged = false;
         _verbReady = null;
         _verbMissingLogged = false;
+        _verbMissingSince = null;
         Forget();
     }
 
@@ -405,6 +409,7 @@ public sealed class PerennialCropsMod : Mod
         _verbSettled.Clear();
         _verbNextScan = 0;
         _verbLines = 0;
+        _verbWritten = 0;
         _offerLines = 0;
     }
 
@@ -616,24 +621,17 @@ public sealed class PerennialCropsMod : Mod
 
     private static string Answer(bool? planted) => planted switch { true => "planted", false => "wild", null => "nothing yet" };
 
-    /// <summary>One line per decision: the first ones of a world at Info (Warn for a failure), the rest at Debug.</summary>
+    /// <summary>One line per decision at Debug; a failure at Warn (the first ones of a world).</summary>
     private void WildLine(WildWatch watch, string what, bool warn = false)
     {
         string line = $"{watch.Template} {watch.Plant.Value} ({watch.Via}): {what}";
-        if (_wildLines >= WildInfoLines)
+        if (!warn || _wildLines >= WildInfoLines)
         {
             Log.Debug(line);
             return;
         }
         _wildLines++;
-        if (warn)
-        {
-            Log.Warn(line);
-        }
-        else
-        {
-            Log.Info(line);
-        }
+        Log.Warn(line);
     }
 
     // ---- wild plants' verb ----------------------------------------------------------------------------------------------------
@@ -665,7 +663,10 @@ public sealed class PerennialCropsMod : Mod
         }
         if (missing.Count > 0)
         {
-            if (!_verbMissingLogged)
+            // Kiln's world services come up a few seconds after the world: said once, and only when still missing after a minute.
+            long now = Environment.TickCount64;
+            _verbMissingSince ??= now;
+            if (!_verbMissingLogged && now - _verbMissingSince.Value >= VerbMissingWarnMilliseconds)
             {
                 _verbMissingLogged = true;
                 Log.Warn($"wild plants keep the Repot prompt here: {string.Join(", ", missing)} not available");
@@ -673,12 +674,13 @@ public sealed class PerennialCropsMod : Mod
             return false;
         }
         _verbReady = true;
-        Log.Info($"wild plants: the crop's own verb goes back on wild plants of {_ownVerbs.Count} ripe stages near players; planted crops keep Repot");
+        Log.Info($"wild plants: no Repot on wild plants of {_ownVerbs.Count} ripe stages, put back as players come near; planted crops keep it");
         return true;
     }
 
     /// <summary>About once a second: around each player, a wild plant of a made perennial stage that still carries the copied verb (Repot) gets
-    /// its crop's own verb back through a tracked write, which the game saves and sends. Planted crops keep Repot.</summary>
+    /// its crop's own verb back through a tracked write. The game neither saves nor sends that component (seen in game: saved False, replicated
+    /// False), so it is done again in each session, and a joined player's game may still show Repot. Planted crops keep Repot.</summary>
     private void ScanWildVerbs()
     {
         if (_ownVerbs.Count == 0 || !Lifecycle.IsServerRunning)
@@ -752,7 +754,12 @@ public sealed class PerennialCropsMod : Mod
             string line = $"{head}: {result.Status}, kept {result.Kept}, replicated {result.ReplicationTracked}, saved {result.SaveTracked}, " +
                           $"game writers {result.GameWriterCount}{(result.GameWriterCount > 0 ? " (" + string.Join(", ", result.GameWriters) + ")" : "")}" +
                           $"{(string.IsNullOrEmpty(result.Reason) ? "" : ": " + result.Reason)}";
-            VerbLine(line, !result.Ok);
+            bool failed = !result.Ok || result.Kept == false;
+            VerbLine(line, failed);
+            if (!failed && ++_verbWritten == 1)
+            {
+                Log.Info($"wild plants: Repot taken off the first one ({template}); more go as you come near them");
+            }
         }
         catch (Exception error) when (error is ArgumentException || error is KilnUnavailableException || error is InvalidOperationException)
         {
@@ -760,25 +767,19 @@ public sealed class PerennialCropsMod : Mod
         }
     }
 
+    /// <summary>Each rewrite at Debug; a failed or overwritten one at Warn (the first ones of a world).</summary>
     private void VerbLine(string line, bool warn)
     {
-        if (_verbLines >= WildInfoLines)
+        if (!warn || _verbLines >= WildInfoLines)
         {
             Log.Debug(line);
             return;
         }
         _verbLines++;
-        if (warn)
-        {
-            Log.Warn(line);
-        }
-        else
-        {
-            Log.Info(line);
-        }
+        Log.Warn(line);
     }
 
-    /// <summary>Diagnostics for the Repot prompt: which event a harvest or a repot of a changed crop arrives as, with its offer and verb.</summary>
+    /// <summary>Diagnostics for the Repot prompt (Debug): which event a harvest or a repot of a changed crop arrives as, with its offer and verb.</summary>
     [Subscribe]
     private void OnInteract(InteractEvent e)
     {
@@ -802,7 +803,7 @@ public sealed class PerennialCropsMod : Mod
         _offerLines++;
         string verb = Ecs.Available && Ecs.TryGet(host, out Ecs.InteractionOfferRuntime offer) ? offer.defaultVerbId.value.ToString() : "?";
         string planted = _cropsReady == true ? Answer(Planted(host)) : "not asked";
-        Log.Info($"offer check: {what} on {template} {host.Value}: offer {offerId}, kind {kind}, verb {verb}, Kiln says {planted}");
+        Log.Debug($"offer check: {what} on {template} {host.Value}: offer {offerId}, kind {kind}, verb {verb}, Kiln says {planted}");
     }
 
     private sealed record WildWatch(EntityId Plant, string Template, string Via, long Since)

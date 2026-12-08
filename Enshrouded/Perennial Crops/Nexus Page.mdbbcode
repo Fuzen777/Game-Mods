@@ -34,6 +34,7 @@ Every planted crop keeps producing after you harvest it, the way bananas, coconu
 
 - Every one-shot crop you plant becomes perennial and gives its full harvest each time it regrows.
 - The game’s own perennials (banana, coconut, coffee, date palm, hazelnut) use the same regrowth time as the rest.
+- Wild plants stay vanilla : they disappear once harvested, whether you picked them yourself or a mod like Kiln Auto Loot did, and they don’t offer **Repot**. Only what you planted grows back (and keeps **Repot**). This part only works in a world you host.
 - **Hide While Regrowing** (on by default) - a harvested crop shows no produce until it has some again, so you can tell which ones are ready.
 - **Growth Time** and **Regrowth Time** - 10 minutes each by default. Growth Time only applies with **Sync Growth Time** on; off, everything grows at the game’s own pace.
 
@@ -67,7 +68,7 @@ Both only take plants you planted, in the same square as Area Harvest.
 
 ### Requirements
 
-- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.32.17 or newer**.
+- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.32.28 or newer**.
 
 ### Installation
 
@@ -81,14 +82,12 @@ Coming from Eternal Harvest : turn it off first. Its ripe crops in your save c
 
 Every player joining your world needs Kiln and this mod. Area harvest, Hit Plants and Fell Trees only run in a world you host.
 
-If your Shroudforge mods run in Kiln mode, the mod can’t read the game’s crops, so it loads with every crop left vanilla. Switch Shroudforge back to its default to get perennial crops.
-
 *<span style="color: #7a8291">I tested it in single-player.</span>*
 
 ### Known Limitations
 
 - Artichokes stay one-shot : their harvest is random, and a regrowing crop can only give a fixed one.
-- Some crops share their ripe stage with the wild plant (cattails, reed, pumpkin, yellow fog mushroom, the wetland and Albaneve crops), so wild ones of those kinds regrow as well instead of disappearing. This is a Kiln limitation : a private copy for planted crops needs Kiln to support it first. That being said, it’s hardly an issue : wild plants are already regenerated on a timer anyway.
+- In co-op, players who join you may still see **Repot** on wild plants : Kiln doesn’t send that change to them yet. I haven’t tested it with someone joining.
 
 ---
 
