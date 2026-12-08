@@ -35,6 +35,7 @@ Every planted crop keeps producing after you harvest it, the way bananas, coconu
 - Every one-shot crop you plant becomes perennial and gives its full harvest each time it regrows.
 - The game’s own perennials (banana, coconut, coffee, date palm, hazelnut) use the same regrowth time as the rest.
 - Wild plants stay vanilla : they disappear once harvested, whether you picked them yourself or a mod like Kiln Auto Loot did, and they don’t offer **Repot**. Only what you planted grows back (and keeps **Repot**). This part only works in a world you host.
+- **Crops Regrow** (on by default) - turn it off to keep only the harvesting side : crops are used up when harvested and need replanting, as in vanilla, while Area Harvest, Hit Plants and Fell Trees keep working. The game’s own perennials still regrow as in vanilla.
 - **Hide While Regrowing** (on by default) - a harvested crop shows no produce until it has some again, so you can tell which ones are ready.
 - **Growth Time** and **Regrowth Time** - 10 minutes each by default. Growth Time only applies with **Sync Growth Time** on; off, everything grows at the game’s own pace.
 

@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -26,9 +26,10 @@
   },
   "changelog": [
     {
-      "version": "1.3.0",
+      "version": "1.4.0",
       "date": "2026-12-08",
       "notes": [
+        "Crops Regrow - new setting, on by default. Turn it off and planted crops are used up when harvested and need replanting, as in the game, while Area Harvest, Hit Plants and Fell Trees keep working. Applies at the next start of the game.",
         "Wild Plants - wild plants are vanilla again: they disappear once harvested instead of growing back, also when another mod harvests them (Kiln Auto Loot, area harvest mods). Only the crops you plant grow back. In a world you host.",
         "Repot - wild plants no longer offer Repot. Your planted crops keep it.",
         "Area Harvest - only takes your planted crops, never the wild plants around them.",

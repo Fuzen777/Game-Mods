@@ -49,7 +49,8 @@ public sealed class CropPlan
 
     public List<string> Report { get; } = new List<string>();
 
-    /// <summary>The ripe stages that refill (made perennial or already perennial), by template name: what area harvest takes.</summary>
+    /// <summary>The ripe stages that refill (made perennial or already perennial), by template name: what area harvest takes. With Crops Regrow off,
+    /// the ripe stages that would have been made perennial, left one-shot.</summary>
     public List<string> PerennialStages { get; } = new List<string>();
 
     /// <summary>The ripe stages this mod made perennial (not the game's own perennials), by template name. Many are the template wild plants use
@@ -75,11 +76,14 @@ public sealed class CropPlan
 
     public int GrowthOnly { get; set; }
 
+    /// <summary>With Crops Regrow off: one-shot crops left as the game's own, which area harvest still takes.</summary>
+    public int LeftOneShot { get; set; }
+
     public int Skipped { get; set; }
 
     public string Summary =>
-        $"{GrowthRoots} planted growth roots: {MadePerennial} crops made perennial, {AlreadyPerennial} already perennial, " +
-        $"{GrowthOnly} with growth time only, {Skipped} skipped";
+        $"{GrowthRoots} planted growth roots: {MadePerennial} crops made perennial, {LeftOneShot} left one-shot (Crops Regrow off), " +
+        $"{AlreadyPerennial} already perennial, {GrowthOnly} with growth time only, {Skipped} skipped";
 }
 
 /// <summary>
@@ -127,8 +131,11 @@ public static class CropPlanner
     private static readonly Regex KeyUnsafe = new Regex("[^a-z0-9_.-]+", RegexOptions.CultureInvariant);
 
     /// <param name="growthSeconds">The growth time of every planted growth root; null keeps the game's own growth times.</param>
-    public static CropPlan Plan(Func<string, GameRecord?> read, double? growthSeconds, double regrowthSeconds, bool hideWhileRegrowing)
+    /// <param name="regrow">False (Crops Regrow off): no ripe stage is changed, crops stay one-shot and the game's perennials keep their own
+    /// regrowth; the plan still lists the ripe stages area harvest takes, and growth times still apply.</param>
+    public static CropPlan Plan(Func<string, GameRecord?> read, double? growthSeconds, double regrowthSeconds, bool hideWhileRegrowing, bool regrow = true)
     {
+        hideWhileRegrowing &= regrow;
         if (growthSeconds is double wanted && !(wanted >= 1) || !(regrowthSeconds >= 1))
         {
             throw new ArgumentOutOfRangeException(nameof(growthSeconds), "growth and regrowth times are at least 1 second");
@@ -241,6 +248,13 @@ public static class CropPlanner
             }
 
             JsonElement? nativeRefill = Component(stage.Value, Refill);
+            if (nativeRefill != null && !regrow)
+            {
+                plan.AlreadyPerennial++;
+                plan.PerennialStages.Add(stageName);
+                plan.Report.Add($"PLANT {rootName}: {timing}; already perennial ({stageName}), the game's regrowth {Seconds(NativeSeconds(nativeRefill.Value, "waitTime"))}");
+                continue;
+            }
             if (nativeRefill != null)
             {
                 var stagePatch = new TemplatePatch(KeyFor("refill", stageName), stage.ResourceId, stageName);
@@ -276,6 +290,13 @@ public static class CropPlanner
             {
                 plan.GrowthOnly++;
                 plan.Report.Add($"PLANT {rootName}: {timing}; stays one-shot ({unsupported.Message})");
+                continue;
+            }
+            if (!regrow)
+            {
+                plan.LeftOneShot++;
+                plan.PerennialStages.Add(stageName);
+                plan.Report.Add($"PLANT {rootName}: {timing}; stays one-shot ({stageName}, Crops Regrow off), area harvest takes it");
                 continue;
             }
             GameRecord refillDonor = yield.Count == 1 ? hazelnut : banana;

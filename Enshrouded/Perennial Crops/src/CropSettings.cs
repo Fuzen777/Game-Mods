@@ -11,9 +11,14 @@ public sealed class CropSettings
     public const int DefaultSeconds = 600;
 
     [ConfigKey("enabled")]
-    [Comment("Mod Enabled. Planted crops keep producing after harvest. Off: every crop is the game's own again. Applies at the next start of the game.")]
+    [Comment("Mod Enabled. Planted crops keep producing after harvest. Off: every crop is the game's own again and area harvest is off. Applies at the next start of the game.")]
     [RequiresRestart]
     public bool Enabled { get; set; } = true;
+
+    [ConfigKey("cropsRegrow")]
+    [Comment("Crops Regrow. Planted crops keep producing after harvest. Off: crops are used up when harvested and need replanting, as in the game, and area harvest still works. Applies at the next start of the game.")]
+    [RequiresRestart]
+    public bool CropsRegrow { get; set; } = true;
 
     [ConfigKey("syncGrowthTime")]
     [Comment("Sync Growth Time. Every planted crop and tree takes Growth Time to ripen. Off: each keeps the game's own growth time. Applies at the next start of the game.")]
@@ -42,11 +47,11 @@ public sealed class CropSettings
 public sealed class HarvestSettings
 {
     [ConfigKey("areaHarvest")]
-    [Comment("Area Harvest. Harvesting a perennial crop by hand also harvests the ripe ones of the same kind around it.")]
+    [Comment("Area Harvest. Harvesting a planted crop by hand also harvests the ripe ones of the same kind around it.")]
     public bool AreaHarvest { get; set; } = true;
 
     [ConfigKey("harvestAnyCrop")]
-    [Comment("Harvest Any Crop. Area harvest takes every ripe perennial crop around, whatever its kind.")]
+    [Comment("Harvest Any Crop. Area harvest takes every ripe planted crop around, whatever its kind.")]
     public bool HarvestAnyCrop { get; set; } = false;
 
     [ConfigKey("hitPlants")]

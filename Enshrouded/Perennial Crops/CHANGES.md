@@ -126,3 +126,13 @@ The 64 planted growth roots of game build 26430625: 5 perennials, 40 one-shot cr
 - **Diagnostics turned down**: `offer check:` lines, wild-plant decisions and each verb rewrite go to Debug; warnings stay (a failed or overwritten rewrite, Kiln still unable to tell); one Info line at the first rewrite of a world. A missing service is now only warned about after a minute (the test log showed `world.tracked_writes not available` 5 s before it came up).
 - **Seen in the 1.2.3 test**: the rewrites answered `Written, kept True, replicated False, saved False` with 13 game writers of `InteractionOfferRuntime` (`interaction_loot_refill` among them) not writing it back: the game neither saves nor sends the change, so it is done again each session, and a joined player may still see Repot (not tested). Harvest events on the changed crops arrive as `InteractEvent` and then `LootEvent` (kind Container).
 
+---
+
+## 1.4.0
+
+- **Crops Regrow** (new crop setting `cropsRegrow`, on; a Nexus user asked for area harvest without regrowth, 8 Dec 2026): off, OnBoot stages no ripe-stage patch (no refill, no hide toggle, no Repot copy), so the 39 one-shot crops keep `DestroyOnLoot` and the 5 game perennials keep their own regrowth; Sync Growth Time still patches the growth roots. The plan still lists the same 44 ripe stages for area harvest (`LeftOneShot` counts the 39) and the hit plants and trees; no refill items, made stages or own verbs, so the wild-plant watch and verb scan stay idle. A wild trigger crop starts no area harvest (asked `Crops.IsPlanted` when no stage was made perennial). Like the other crop settings it applies at the next start. The window hides Regrowth Time and Hide While Regrowing while it is off.
+- **1.3.0 folded in**: its GitHub release went out but it never reached Nexus, so its changelog lines ship under 1.4.0.
+- Tests: Crops Regrow off leaves only growth patches (none with Sync Growth Time off), 39 left one-shot, 5 game perennials, the same 44 area harvest stages.
+
+> [!warning]
+> Not yet seen in game. Unverified: that an area harvest (`Gameplay.Inject.Loot`) of a one-shot crop destroys it as a hand harvest does.

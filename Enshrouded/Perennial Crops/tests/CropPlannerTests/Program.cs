@@ -228,6 +228,18 @@ Check(!HarvestRules.Takes(Tomato, null, stages, true) && !HarvestRules.Takes(nul
 Check(HarvestRules.AreaMeters(0) == 1 && HarvestRules.AreaMeters(500) == 100 && HarvestRules.AreaMeters(double.NaN) == 30, "area size held to 1 to 100 m, 30 m by default");
 Check(HarvestRules.InSquare(0, 0, 15, -15, 30) && !HarvestRules.InSquare(0, 0, 15.01, 0, 30), "the square's edges count, outside doesn't");
 
+// Crops Regrow off: no ripe stage is changed, area harvest still takes the same 44 stages, growth times still apply.
+CropPlan oneShot = CropPlanner.Plan(Read, 600, 600, true, regrow: false);
+Console.WriteLine(oneShot.Summary);
+Check(oneShot.MadePerennial == 0 && oneShot.LeftOneShot == 39 && oneShot.AlreadyPerennial == 5, $"Crops Regrow off: 39 left one-shot, 5 game perennials (got {oneShot.LeftOneShot}, {oneShot.AlreadyPerennial})");
+Check(oneShot.Patches.All(p => p.Key.StartsWith("growth-", StringComparison.Ordinal)), "Crops Regrow off: only growth roots are patched");
+Check(oneShot.Patches.Count == plan.Patches.Count(p => p.Key.StartsWith("growth-", StringComparison.Ordinal)), "Crops Regrow off: every growth root still gets Growth Time");
+Check(oneShot.Items.Count == 0 && oneShot.MadePerennialStages.Count == 0 && oneShot.OwnVerbs.Count == 0, "Crops Regrow off: no refill items, no wild removal, no verbs");
+Check(new HashSet<string>(oneShot.PerennialStages, StringComparer.Ordinal).SetEquals(stages), "Crops Regrow off: area harvest takes the same 44 ripe stages");
+Check(oneShot.HitStages.Count == plan.HitStages.Count, "Crops Regrow off: the same hit plants and trees");
+CropPlan untouched = CropPlanner.Plan(Read, null, 600, true, regrow: false);
+Check(untouched.Patches.Count == 0, $"Crops Regrow and Sync Growth Time off: no template patched (got {untouched.Patches.Count})");
+
 reader.StandardInput.Close();
 reader.WaitForExit(10_000);
 if (args.Contains("--report"))

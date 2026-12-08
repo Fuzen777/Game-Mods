@@ -1,9 +1,10 @@
 ---
 lintDisable: [ MD041 ]
 ---
-## 1.3.0
+## 1.4.0
 
 ```
+Crops Regrow - new setting, on by default. Turn it off and planted crops are used up when harvested and need replanting, as in the game, while Area Harvest, Hit Plants and Fell Trees keep working. Applies at the next start of the game.
 Wild Plants - wild plants are vanilla again: they disappear once harvested instead of growing back, also when another mod harvests them (Kiln Auto Loot, area harvest mods). Only the crops you plant grow back. In a world you host.
 Repot - wild plants no longer offer Repot. Your planted crops keep it.
 Area Harvest - only takes your planted crops, never the wild plants around them.

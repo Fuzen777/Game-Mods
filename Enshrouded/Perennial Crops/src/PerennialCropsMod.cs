@@ -109,7 +109,7 @@ public sealed class PerennialCropsMod : Mod
         CropPlan plan;
         try
         {
-            plan = CropPlanner.Plan(read, growth, settings.RegrowthSeconds, settings.HideWhileRegrowing);
+            plan = CropPlanner.Plan(read, growth, settings.RegrowthSeconds, settings.HideWhileRegrowing, settings.CropsRegrow);
         }
         catch (InvalidOperationException e)
         {
@@ -161,8 +161,10 @@ public sealed class PerennialCropsMod : Mod
         {
             Log.Info(line);
         }
-        Log.Info($"{plan.Summary}; growth {(growth is double g ? g + " s for every plant" : "the game's own")}, regrowth {settings.RegrowthSeconds} s, " +
-                 $"hide while regrowing {(settings.HideWhileRegrowing ? "on" : "off")}; {plan.Patches.Count} templates patched");
+        string regrowth = settings.CropsRegrow
+            ? $"regrowth {settings.RegrowthSeconds} s, hide while regrowing {(settings.HideWhileRegrowing ? "on" : "off")}"
+            : "Crops Regrow off (crops are used up when harvested, area harvest only)";
+        Log.Info($"{plan.Summary}; growth {(growth is double g ? g + " s for every plant" : "the game's own")}, {regrowth}; {plan.Patches.Count} templates patched");
     }
 
     public override void OnLoad()
@@ -322,9 +324,9 @@ public sealed class PerennialCropsMod : Mod
         {
             return;
         }
-        if (wildLoot && Planted(e.Host) == false)
+        if ((wildLoot || _madeStages.Count == 0) && Planted(e.Host) == false)
         {
-            // A wild plant sharing a ripe stage this mod made perennial: no area harvest from it.
+            // A wild plant sharing a ripe stage area harvest takes (made perennial, or left one-shot with Crops Regrow off): no area harvest from it.
             return;
         }
         HarvestSettings? settings = _harvest?.Value;
@@ -511,7 +513,9 @@ public sealed class PerennialCropsMod : Mod
         if (Capabilities.Is(CropsCapability) && Capabilities.Is("kiln.spawn"))
         {
             _cropsReady = true;
-            Log.Info($"wild plants: removed once looted for the {_madeStages.Count} ripe stages this mod made perennial; planted crops refill");
+            Log.Info(_madeStages.Count > 0
+                ? $"wild plants: removed once looted for the {_madeStages.Count} ripe stages this mod made perennial; planted crops refill"
+                : "wild plants: area harvest leaves them alone");
             return true;
         }
         if (!_cropsMissingLogged)
@@ -1008,6 +1012,12 @@ public sealed class PerennialCropsMod : Mod
         {
             Change(_crops, "enabled", enabled);
         }
+        bool regrow = crops.CropsRegrow;
+        if (ui.Checkbox("Crops Regrow", ref regrow))
+        {
+            Change(_crops, "cropsRegrow", regrow);
+        }
+        ui.Tooltip("Planted crops keep producing after harvest. Off: crops are used up when harvested and need replanting, as in the game. Area harvest still works.");
         bool sync = crops.SyncGrowthTime;
         if (ui.Checkbox("Sync Growth Time", ref sync))
         {
@@ -1022,15 +1032,18 @@ public sealed class PerennialCropsMod : Mod
                 Change(_crops, "growthSeconds", growth);
             }
         }
-        int regrowth = crops.RegrowthSeconds;
-        if (ui.Slider("Regrowth Time (s)", ref regrowth, CropSettings.MinSeconds, 7200))
+        if (regrow)
         {
-            Change(_crops, "regrowthSeconds", regrowth);
-        }
-        bool hide = crops.HideWhileRegrowing;
-        if (ui.Checkbox("Hide While Regrowing", ref hide))
-        {
-            Change(_crops, "hideWhileRegrowing", hide);
+            int regrowth = crops.RegrowthSeconds;
+            if (ui.Slider("Regrowth Time (s)", ref regrowth, CropSettings.MinSeconds, 7200))
+            {
+                Change(_crops, "regrowthSeconds", regrowth);
+            }
+            bool hide = crops.HideWhileRegrowing;
+            if (ui.Checkbox("Hide While Regrowing", ref hide))
+            {
+                Change(_crops, "hideWhileRegrowing", hide);
+            }
         }
         ui.TextDisabled("Ctrl+Click A Slider To Type A Value");
         if (_bootCrops != null && !SameCrops(_bootCrops, crops))
@@ -1045,7 +1058,7 @@ public sealed class PerennialCropsMod : Mod
         {
             Change(_harvest, "areaHarvest", area);
         }
-        ui.Tooltip("Harvesting a perennial crop by hand also harvests the ripe ones around it, in a world you host.");
+        ui.Tooltip("Harvesting a planted crop by hand also harvests the ripe ones around it, in a world you host.");
         bool any = harvest.HarvestAnyCrop;
         if (ui.Checkbox("Harvest Any Crop", ref any))
         {
@@ -1087,12 +1100,13 @@ public sealed class PerennialCropsMod : Mod
     }
 
     private static bool SameCrops(CropSettings a, CropSettings b) =>
-        a.Enabled == b.Enabled && a.SyncGrowthTime == b.SyncGrowthTime && (!a.SyncGrowthTime || a.GrowthSeconds == b.GrowthSeconds)
-        && a.RegrowthSeconds == b.RegrowthSeconds && a.HideWhileRegrowing == b.HideWhileRegrowing;
+        a.Enabled == b.Enabled && a.CropsRegrow == b.CropsRegrow && a.SyncGrowthTime == b.SyncGrowthTime && (!a.SyncGrowthTime || a.GrowthSeconds == b.GrowthSeconds)
+        && (!a.CropsRegrow || a.RegrowthSeconds == b.RegrowthSeconds && a.HideWhileRegrowing == b.HideWhileRegrowing);
 
     private static CropSettings Copy(CropSettings s) => new CropSettings
     {
         Enabled = s.Enabled,
+        CropsRegrow = s.CropsRegrow,
         SyncGrowthTime = s.SyncGrowthTime,
         GrowthSeconds = s.GrowthSeconds,
         RegrowthSeconds = s.RegrowthSeconds,
