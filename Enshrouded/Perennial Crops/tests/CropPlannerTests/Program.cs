@@ -94,6 +94,15 @@ int sharedWithWild = made.Count(n => n.StartsWith("Scatter_Loot_", StringCompari
 Console.WriteLine($"{sharedWithWild} made perennial ripe stages are Scatter_Loot_ templates wild plants share");
 Check(sharedWithWild == 14, $"14 of them Scatter_Loot_ templates wild plants share (got {sharedWithWild})");
 Check(made.Contains("Scatter_Loot_AncientLand_Plant_Cabbage_01_d") && made.Contains("T1_Plant_Growth_Tomato_Seedling_2_harvest"), "cabbage and tomato among them");
+// The crops' own verbs, put back on wild plants (the copied hazelnut offer carries the planted perennials' Repot verb).
+Console.WriteLine($"own verbs: {plan.OwnVerbs.Count} stages, verbs {string.Join(", ", plan.OwnVerbs.Values.Distinct())}");
+Check(plan.OwnVerbs.Count == 39, $"every made perennial stage has its own verb recorded (got {plan.OwnVerbs.Count})");
+Check(plan.OwnVerbs.Keys.All(made.Contains), "own verbs only for made perennial stages");
+Check(plan.OwnVerbs.GetValueOrDefault("T6_Plant_Growth_Rice_01_d_Harvest") == 1577711826u, "rice: its own harvest verb 1577711826");
+Check(!plan.OwnVerbs.Values.Contains(2799584360u), "never the planted perennials' Repot verb");
+Check(plan.OwnVerbs.GetValueOrDefault("Scatter_Loot_AncientLand_Plant_Cabbage_01_d") == CropPlanner.HarvestVerb, "cabbage (no offer of its own): the one-shot crops' harvest verb");
+Check(plan.OwnVerbs.GetValueOrDefault("Scatter_Loot_coldheights_Pumpkin_01c") == 48836331u, "pumpkin: its own verb 48836331");
+
 // Watching a looted plant of a made perennial stage (hand loot, another mod's injected loot, an auto loot's pickup), one step at a time.
 Check(HarvestRules.DecideWild(false, false, true, 0, null) == WildDecision.Remove, "wild and emptied: removed at once, even with no loot answer (an auto loot)");
 Check(HarvestRules.DecideWild(false, false, false, 100, 100) == WildDecision.Wait, "wild, loot accepted 0.1 s ago, produce not gone yet: wait");

@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -10,6 +10,9 @@
   "dependencies": {
     "kiln": ">=0.2.0-dev.32.28"
   },
+  "writes": [
+    "InteractionOfferRuntime"
+  ],
   "side": "both",
   "clients": "mod",
   "boot": true,
@@ -22,6 +25,13 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.2.3",
+      "date": "2026-12-08",
+      "notes": [
+        "Repot - wild plants of the kinds the mod changes no longer offer Repot. Your planted crops keep it. Wild plants are fixed as you come near them, in a world you host."
+      ]
+    },
     {
       "version": "1.2.2",
       "date": "2026-12-08",

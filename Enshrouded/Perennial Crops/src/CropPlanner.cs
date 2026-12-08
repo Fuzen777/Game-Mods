@@ -56,6 +56,10 @@ public sealed class CropPlan
     /// too (a `Scatter_Loot_*` cattail): the running mod removes a wild one when it is looted, as the game's DestroyOnLoot did.</summary>
     public List<string> MadePerennialStages { get; } = new List<string>();
 
+    /// <summary>The interaction verb each made perennial stage had before the copy from the hazelnut bush (template name to the verb's id). The
+    /// hazelnut's verb is the planted perennials' Repot; the running mod puts the crop's own verb back on wild plants of those stages.</summary>
+    public SortedDictionary<string, uint> OwnVerbs { get; } = new SortedDictionary<string, uint>(StringComparer.Ordinal);
+
     /// <summary>The planted plants harvested with a hit (trees, bushes, Aloe, cactus): growth root name to the ripe stage's template name, what area
     /// harvest hits with Kiln's Harvesting.Hit.</summary>
     public SortedDictionary<string, string> HitRoots { get; } = new SortedDictionary<string, string>(StringComparer.Ordinal);
@@ -85,6 +89,9 @@ public sealed class CropPlan
 /// </summary>
 public static class CropPlanner
 {
+    /// <summary>The interaction verb of the game's one-shot crops (tomato, rice, corn...): the plain harvest prompt.</summary>
+    public const uint HarvestVerb = 1577711826;
+
     public const string HazelnutDonor = "Scatter_Loot_DeepWoods_Hazelnut_d_nuts_harvest_Playerplanted_Refill";
     public const string BananaDonor = "Scatter_Loot_Wetland_Above_Bananaplant_01_e_fruits_harvest_PlayerPlanted_Refill";
     public const string ChestDonor = "Base_Chest_Player_Storage";
@@ -300,6 +307,12 @@ public static class CropPlanner
             plan.MadePerennial++;
             plan.PerennialStages.Add(stageName);
             plan.MadePerennialStages.Add(stageName);
+            // A stage with no offer of its own (cabbage: hit for its drops) gets the one-shot crops' harvest verb.
+            uint ownVerb = VerbOf(stage.Value) is uint verb && verb != 0 ? verb : HarvestVerb;
+            if (ownVerb != VerbOf(hazelnut.Value))
+            {
+                plan.OwnVerbs[stageName] = ownVerb;
+            }
             string produce = string.Join(", ", yield.Select(y => $"{y.Count} x {ItemName(read, y.Item)}"));
             plan.Report.Add($"PLANT {rootName}: {timing}; made perennial ({stageName}): {produce} every {Seconds(regrowthSeconds)}");
         }
@@ -456,6 +469,21 @@ public static class CropPlanner
             }
         }
         return null;
+    }
+
+    /// <summary>A template's interaction verb (InteractionOfferRuntime.defaultVerbId), or null.</summary>
+    public static uint? VerbOf(JsonElement template)
+    {
+        JsonElement? offer = Component(template, "InteractionOfferRuntime");
+        if (offer == null || !offer.Value.TryGetProperty("defaultVerbId", out JsonElement verb))
+        {
+            return null;
+        }
+        if (verb.ValueKind == JsonValueKind.Object && verb.TryGetProperty("value", out JsonElement inner))
+        {
+            verb = inner;
+        }
+        return verb.ValueKind == JsonValueKind.Number && verb.TryGetUInt32(out uint id) ? id : null;
     }
 
     /// <summary>A reference member as a GUID; null for none.</summary>

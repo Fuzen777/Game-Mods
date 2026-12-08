@@ -106,3 +106,15 @@ The 64 planted growth roots of game build 26430625: 5 perennials, 40 one-shot cr
 > [!warning]
 > Not yet seen in game. Open question from the 1.2.1 log: the two removed rice plants (`T6_Plant_Growth_Rice_01_d_Harvest`, Kiln said wild) should be wild rice; if they were planted, Kiln's crop answer is wrong for rice.
 
+---
+
+## 1.2.3 (not uploaded)
+
+- **Repot on wild plants** (the user, 8 Dec 2026: wild rice offered Repot, which normally only planted crops do; planted tomatoes show Repot and it works, so the user chose to keep it on planted crops). Cause: since 1.0.0 the refill parts copied from the hazelnut bush include its `InteractionOfferRuntime`, whose `defaultVerbId` 2799584360 only the game's 5 planted perennials have (every one-shot crop has 1577711826, the mushrooms and pumpkin 48836331), so all 39 made-perennial stages offered Repot, wild ones included.
+- Fix: OnBoot records each made stage's own verb (`OwnVerbs` in `plan.json`; cabbage, which has no offer of its own, gets 1577711826). About once a second, around each player (30 m box), a plant of those stages still carrying another verb is asked `Crops.IsPlanted`: planted keeps Repot; wild gets its own verb back by a tracked write (`World.WriteField(plant, "InteractionOfferRuntime", "defaultVerbId.value", own)`, manifest `"writes": ["InteractionOfferRuntime"]`), which the game saves and replicates; unknown is asked again at the next look. At most 16 writes per look; each entity is settled once per world.
+- Diagnostics for the one game test: each rewrite logs its `Status`, `Kept`, `ReplicationTracked`, `SaveTracked` and the game's own writers (first 40 at Info); `offer check:` lines (first 40) log every loot (hand or injected) and `InteractEvent` on a changed or game perennial crop with its offer id, kind, current verb and Kiln's planted answer, to judge the fallback (cancel the repot's `InteractEvent` on wild plants) if the verb doesn't stick.
+- Tests: 39 own verbs recorded, rice 1577711826, pumpkin 48836331, cabbage the harvest verb, never 2799584360.
+
+> [!warning]
+> Not yet seen in game. Unknowns: that `defaultVerbId` is what shows Repot (it is the only offer difference from vanilla, but the game's texts can't be read offline), that the game's programs don't write it back (`Kept`), and that harvesting a wild plant still works with its own verb on the copied offer.
+

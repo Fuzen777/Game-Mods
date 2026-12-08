@@ -34,6 +34,11 @@ public sealed class PerennialCropsMod : Mod
     private const int HitsPerStep = 8;
     // Decision lines logged per world at Info; the rest go to Debug.
     private const int WildInfoLines = 40;
+    // Wild plants' verb: how often the area around each player is looked at, how far (half a side, m), and how many writes per look.
+    private const long VerbScanMilliseconds = 1_000;
+    private const double VerbScanHalfMeters = 15.0;
+    private const int VerbWritesPerScan = 16;
+    private const string OfferComponent = "InteractionOfferRuntime";
     private const string CropsCapability = "queries.crops";
 
     private ModConfig<CropSettings>? _crops;
@@ -63,6 +68,14 @@ public sealed class PerennialCropsMod : Mod
     // whether Kiln says planted or wild, and a wild one is removed once its produce has left (HarvestRules.DecideWild).
     private readonly Dictionary<uint, WildWatch> _wildWatch = new Dictionary<uint, WildWatch>();
     private int _wildLines;
+    // The made perennial stages' own verbs (the copied hazelnut offer carries the planted perennials' Repot): put back on wild plants.
+    private Dictionary<string, uint> _ownVerbs = new Dictionary<string, uint>(StringComparer.Ordinal);
+    private readonly HashSet<uint> _verbSettled = new HashSet<uint>();
+    private long _verbNextScan;
+    private bool? _verbReady;
+    private bool _verbMissingLogged;
+    private int _verbLines;
+    private int _offerLines;
     private UiWindow? _window;
     private KeyBinding? _windowKey;
 
@@ -137,6 +150,7 @@ public sealed class PerennialCropsMod : Mod
         File.WriteAllText(planPath, JsonSerializer.Serialize(new PlanRecord(Copy(settings), items, plan.PerennialStages)
         {
             MadePerennialStages = new List<string>(plan.MadePerennialStages),
+            OwnVerbs = new Dictionary<string, uint>(plan.OwnVerbs, StringComparer.Ordinal),
             HitRoots = new Dictionary<string, string>(plan.HitRoots, StringComparer.Ordinal),
             HitStages = new Dictionary<string, bool>(plan.HitStages, StringComparer.Ordinal),
         }));
@@ -178,6 +192,7 @@ public sealed class PerennialCropsMod : Mod
         _bootCrops = plan.Settings;
         _perennialStages = new HashSet<string>(plan.PerennialStages ?? new List<string>(), StringComparer.Ordinal);
         _madeStages = new HashSet<string>(plan.MadePerennialStages ?? new List<string>(), StringComparer.Ordinal);
+        _ownVerbs = new Dictionary<string, uint>(plan.OwnVerbs ?? new Dictionary<string, uint>(), StringComparer.Ordinal);
         _hitRoots = new Dictionary<string, string>(plan.HitRoots ?? new Dictionary<string, string>(), StringComparer.Ordinal);
         _hitStages = new Dictionary<string, bool>(plan.HitStages ?? new Dictionary<string, bool>(), StringComparer.Ordinal);
         StartAreaHarvest();
@@ -290,6 +305,10 @@ public sealed class PerennialCropsMod : Mod
         // Every loot counts for wild plants, injected ones too: Kiln Auto Loot and other area harvest mods loot through Gameplay.Inject, and in 1.2.1
         // those wild plants were left regrowing.
         bool wildLoot = Lifecycle.IsServerRunning && WatchWild(e.Host, e.Injected || e.BypassInteraction ? "injected loot" : "loot", accepted: false);
+        if (Lifecycle.IsServerRunning)
+        {
+            DiagnoseOffer(e.Injected || e.BypassInteraction ? "injected loot" : "loot", e.Host, e.OfferId, e.Kind.ToString());
+        }
         if (e.Injected || e.BypassInteraction)
         {
             // Our own requests (and other mods') coming through: that crop is taken care of.
@@ -364,6 +383,8 @@ public sealed class PerennialCropsMod : Mod
         _hitMissingLogged = false;
         _cropsReady = null;
         _cropsMissingLogged = false;
+        _verbReady = null;
+        _verbMissingLogged = false;
         Forget();
     }
 
@@ -381,6 +402,10 @@ public sealed class PerennialCropsMod : Mod
         _hitAt.Clear();
         _wildWatch.Clear();
         _wildLines = 0;
+        _verbSettled.Clear();
+        _verbNextScan = 0;
+        _verbLines = 0;
+        _offerLines = 0;
     }
 
     private void OnTick(in TickInfo _)
@@ -388,6 +413,7 @@ public sealed class PerennialCropsMod : Mod
         SendPending();
         SendHits();
         StepWildWatch();
+        ScanWildVerbs();
     }
 
     private void QueueAround(EntityId player, EntityId trigger, EntityInfo triggerCrop, HarvestSettings settings, bool lootAll)
@@ -608,6 +634,175 @@ public sealed class PerennialCropsMod : Mod
         {
             Log.Info(line);
         }
+    }
+
+    // ---- wild plants' verb ----------------------------------------------------------------------------------------------------
+
+    /// <summary>Whether wild plants' verb can be put back here: Kiln's tracked writes (the manifest's "writes"), the world's components and the
+    /// players' positions. Said once per world when not.</summary>
+    private bool VerbWriteReady()
+    {
+        if (_verbReady is bool known)
+        {
+            return known;
+        }
+        var missing = new List<string>();
+        if (!World.Available || !Capabilities.Is("world.tracked_writes"))
+        {
+            missing.Add("world.tracked_writes");
+        }
+        if (!Ecs.Available || !Ecs.Supports<Ecs.InteractionOfferRuntime>())
+        {
+            missing.Add("InteractionOfferRuntime reads");
+        }
+        if (!Players.Available)
+        {
+            missing.Add("kiln.players");
+        }
+        if (!Capabilities.Is("queries.overlap_origins"))
+        {
+            missing.Add("queries.overlap_origins");
+        }
+        if (missing.Count > 0)
+        {
+            if (!_verbMissingLogged)
+            {
+                _verbMissingLogged = true;
+                Log.Warn($"wild plants keep the Repot prompt here: {string.Join(", ", missing)} not available");
+            }
+            return false;
+        }
+        _verbReady = true;
+        Log.Info($"wild plants: the crop's own verb goes back on wild plants of {_ownVerbs.Count} ripe stages near players; planted crops keep Repot");
+        return true;
+    }
+
+    /// <summary>About once a second: around each player, a wild plant of a made perennial stage that still carries the copied verb (Repot) gets
+    /// its crop's own verb back through a tracked write, which the game saves and sends. Planted crops keep Repot.</summary>
+    private void ScanWildVerbs()
+    {
+        if (_ownVerbs.Count == 0 || !Lifecycle.IsServerRunning)
+        {
+            return;
+        }
+        long now = Environment.TickCount64;
+        if (now < _verbNextScan)
+        {
+            return;
+        }
+        _verbNextScan = now + VerbScanMilliseconds;
+        if (!CropsReady() || !VerbWriteReady())
+        {
+            return;
+        }
+        int started = 0;
+        foreach (Player player in Players.All)
+        {
+            if (Players.PositionOf(player.Entity) is not WorldPosition center)
+            {
+                continue;
+            }
+            EntityQueryResult found = Queries.EntitiesInBox(center, new WorldPosition(VerbScanHalfMeters, VerbScanHalfMeters, VerbScanHalfMeters),
+                player.Entity, Queries.MaxEntities);
+            if (!found.Ok)
+            {
+                continue;
+            }
+            foreach (EntityId plant in found.Entities)
+            {
+                if (started >= VerbWritesPerScan)
+                {
+                    return;
+                }
+                if (plant.Value == 0 || _verbSettled.Contains(plant.Value))
+                {
+                    continue;
+                }
+                string? template = Spawn.Inspect(plant)?.TemplateName;
+                if (template == null || !_ownVerbs.TryGetValue(template, out uint own) || !Ecs.TryGet(plant, out Ecs.InteractionOfferRuntime offer))
+                {
+                    _verbSettled.Add(plant.Value);
+                    continue;
+                }
+                uint current = offer.defaultVerbId.value;
+                bool? planted = current == own ? null : Planted(plant);
+                if (current == own || planted == true)
+                {
+                    _verbSettled.Add(plant.Value);
+                    continue;
+                }
+                if (planted == null)
+                {
+                    // Kiln can't tell yet: asked again at the next look.
+                    continue;
+                }
+                _verbSettled.Add(plant.Value);
+                started++;
+                _ = RewriteVerb(plant, template, current, own);
+            }
+        }
+    }
+
+    private async System.Threading.Tasks.Task RewriteVerb(EntityId plant, string template, uint from, uint own)
+    {
+        string head = $"wild {template} {plant.Value}: verb {from} -> {own} (the crop's own)";
+        try
+        {
+            WorldWriteResult result = await World.WriteField(plant, OfferComponent, "defaultVerbId.value", own);
+            string line = $"{head}: {result.Status}, kept {result.Kept}, replicated {result.ReplicationTracked}, saved {result.SaveTracked}, " +
+                          $"game writers {result.GameWriterCount}{(result.GameWriterCount > 0 ? " (" + string.Join(", ", result.GameWriters) + ")" : "")}" +
+                          $"{(string.IsNullOrEmpty(result.Reason) ? "" : ": " + result.Reason)}";
+            VerbLine(line, !result.Ok);
+        }
+        catch (Exception error) when (error is ArgumentException || error is KilnUnavailableException || error is InvalidOperationException)
+        {
+            VerbLine($"{head}: not written: {error.Message}", true);
+        }
+    }
+
+    private void VerbLine(string line, bool warn)
+    {
+        if (_verbLines >= WildInfoLines)
+        {
+            Log.Debug(line);
+            return;
+        }
+        _verbLines++;
+        if (warn)
+        {
+            Log.Warn(line);
+        }
+        else
+        {
+            Log.Info(line);
+        }
+    }
+
+    /// <summary>Diagnostics for the Repot prompt: which event a harvest or a repot of a changed crop arrives as, with its offer and verb.</summary>
+    [Subscribe]
+    private void OnInteract(InteractEvent e)
+    {
+        if (Lifecycle.IsServerRunning)
+        {
+            DiagnoseOffer("interact", e.Host, e.OfferId, e.Kind.ToString());
+        }
+    }
+
+    private void DiagnoseOffer(string what, EntityId host, uint offerId, string kind)
+    {
+        if (host.Value == 0 || _offerLines >= WildInfoLines || _ownVerbs.Count == 0 && _perennialStages.Count == 0 || !Capabilities.Is("kiln.spawn"))
+        {
+            return;
+        }
+        string? template = Spawn.Inspect(host)?.TemplateName;
+        if (template == null || !_ownVerbs.ContainsKey(template) && !_perennialStages.Contains(template))
+        {
+            return;
+        }
+        _offerLines++;
+        string verb = Ecs.Available && Ecs.TryGet(host, out Ecs.InteractionOfferRuntime offer) ? offer.defaultVerbId.value.ToString() : "?";
+        string planted = _cropsReady == true ? Answer(Planted(host)) : "not asked";
+        Log.Info($"offer check: {what} on {template} {host.Value}: offer {offerId}, kind {kind}, verb {verb}, Kiln says {planted}");
     }
 
     private sealed record WildWatch(EntityId Plant, string Template, string Via, long Since)
@@ -922,5 +1117,8 @@ public sealed class PerennialCropsMod : Mod
 
         /// <summary>The ripe stages this mod made perennial, which wild plants may share (null in a plan from 1.2.0 or older).</summary>
         public List<string>? MadePerennialStages { get; init; }
+
+        /// <summary>Their own verbs before the copy (null in a plan from 1.2.2 or older).</summary>
+        public Dictionary<string, uint>? OwnVerbs { get; init; }
     }
 }
