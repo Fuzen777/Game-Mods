@@ -32,8 +32,8 @@ public sealed class PerennialCropsMod : Mod
     private const string TooManyPending = "Gameplay.Inject: too many pending requests";
     // Harvesting hits sent per step: a big area of trees falls over a few steps instead of all at once.
     private const int HitsPerStep = 8;
-    // A looted wild plant is removed once its produce has left, or this long after the game accepted the loot (a template without the empty state).
-    private const long WildRemoveMilliseconds = 1_500;
+    // Decision lines logged per world at Info; the rest go to Debug.
+    private const int WildInfoLines = 40;
     private const string CropsCapability = "queries.crops";
 
     private ModConfig<CropSettings>? _crops;
@@ -59,9 +59,9 @@ public sealed class PerennialCropsMod : Mod
     private HashSet<string> _madeStages = new HashSet<string>(StringComparer.Ordinal);
     private bool? _cropsReady;
     private bool _cropsMissingLogged;
-    // Wild plants looted by hand: waiting for the game's answer, then for their produce to leave (removed once empty, or after WildRemoveMilliseconds).
-    private readonly Dictionary<uint, long> _wildLooted = new Dictionary<uint, long>();
-    private readonly Dictionary<uint, (EntityId Plant, long AcceptedAt)> _wildAccepted = new Dictionary<uint, (EntityId, long)>();
+    // Plants of a ripe stage this mod made perennial that something looted (by hand, another mod's injected loot, an auto loot): asked each step
+    // whether Kiln says planted or wild, and a wild one is removed once its produce has left (HarvestRules.DecideWild).
+    private readonly Dictionary<uint, WildWatch> _wildWatch = new Dictionary<uint, WildWatch>();
     private int _wildLines;
     private UiWindow? _window;
     private KeyBinding? _windowKey;
@@ -201,8 +201,7 @@ public sealed class PerennialCropsMod : Mod
         _queuedAt.Clear();
         _hitPending.Clear();
         _hitAt.Clear();
-        _wildLooted.Clear();
-        _wildAccepted.Clear();
+        _wildWatch.Clear();
         _windowKey?.Dispose();
         _windowKey = null;
     }
@@ -288,6 +287,9 @@ public sealed class PerennialCropsMod : Mod
     [Subscribe]
     private void OnLoot(LootEvent e)
     {
+        // Every loot counts for wild plants, injected ones too: Kiln Auto Loot and other area harvest mods loot through Gameplay.Inject, and in 1.2.1
+        // those wild plants were left regrowing.
+        bool wildLoot = Lifecycle.IsServerRunning && WatchWild(e.Host, e.Injected || e.BypassInteraction ? "injected loot" : "loot", accepted: false);
         if (e.Injected || e.BypassInteraction)
         {
             // Our own requests (and other mods') coming through: that crop is taken care of.
@@ -298,15 +300,10 @@ public sealed class PerennialCropsMod : Mod
         {
             return;
         }
-        if (_madeStages.Count > 0 && CropsReady())
+        if (wildLoot && Planted(e.Host) == false)
         {
-            string? template = Spawn.Inspect(e.Host)?.TemplateName;
-            if (template != null && _madeStages.Contains(template) && HarvestRules.RemovesWhenLooted(template, _madeStages, Planted(e.Host)))
-            {
-                // A wild plant sharing a ripe stage this mod made perennial: removed once looted, as the game's DestroyOnLoot did. No area harvest.
-                _wildLooted[e.Host.Value] = Environment.TickCount64;
-                return;
-            }
+            // A wild plant sharing a ripe stage this mod made perennial: no area harvest from it.
+            return;
         }
         HarvestSettings? settings = _harvest?.Value;
         if (settings == null || !settings.AreaHarvest || !HarvestReady())
@@ -338,13 +335,17 @@ public sealed class PerennialCropsMod : Mod
     [Subscribe]
     private void OnResult(InteractionResultEvent e)
     {
-        if (_wildLooted.Remove(e.Host.Value))
+        if (_wildWatch.TryGetValue(e.Host.Value, out WildWatch? watch))
         {
             if (e.Accepted)
             {
-                _wildAccepted[e.Host.Value] = (e.Host, Environment.TickCount64);
+                watch.AcceptedAt ??= Environment.TickCount64;
             }
-            return;
+            else if (watch.AcceptedAt == null)
+            {
+                _wildWatch.Remove(e.Host.Value);
+                WildLine(watch, "loot declined by the game: left alone");
+            }
         }
         if (!_queuedAt.Remove(e.Host.Value) || e.Accepted || _declineLines >= MaxDiagnosticLines)
         {
@@ -378,15 +379,15 @@ public sealed class PerennialCropsMod : Mod
         _queuedAt.Clear();
         _hitPending.Clear();
         _hitAt.Clear();
-        _wildLooted.Clear();
-        _wildAccepted.Clear();
+        _wildWatch.Clear();
+        _wildLines = 0;
     }
 
     private void OnTick(in TickInfo _)
     {
         SendPending();
         SendHits();
-        RemoveLootedWild();
+        StepWildWatch();
     }
 
     private void QueueAround(EntityId player, EntityId trigger, EntityInfo triggerCrop, HarvestSettings settings, bool lootAll)
@@ -504,42 +505,116 @@ public sealed class PerennialCropsMod : Mod
         }
     }
 
-    /// <summary>Removes the wild plants whose loot the game accepted, once their produce has left (or after a short wait).</summary>
-    private void RemoveLootedWild()
+    /// <summary>Starts watching a looted entity when its template is a ripe stage this mod made perennial (true when it is watched).</summary>
+    private bool WatchWild(EntityId entity, string via, bool accepted)
     {
-        if (_wildAccepted.Count == 0)
+        if (entity.Value == 0 || _madeStages.Count == 0)
+        {
+            return false;
+        }
+        if (_wildWatch.TryGetValue(entity.Value, out WildWatch? known))
+        {
+            if (accepted)
+            {
+                known.AcceptedAt ??= Environment.TickCount64;
+            }
+            return true;
+        }
+        if (!CropsReady())
+        {
+            return false;
+        }
+        string? template = Spawn.Inspect(entity)?.TemplateName;
+        if (template == null || !_madeStages.Contains(template))
+        {
+            return false;
+        }
+        long now = Environment.TickCount64;
+        _wildWatch[entity.Value] = new WildWatch(entity, template, via, now) { AcceptedAt = accepted ? now : null };
+        return true;
+    }
+
+    /// <summary>Each step: asks Kiln whether each watched plant is planted or wild, and removes a looted wild one once its produce has left.</summary>
+    private void StepWildWatch()
+    {
+        if (_wildWatch.Count == 0)
         {
             return;
         }
         long now = Environment.TickCount64;
-        Expire(_wildLooted, now);
-        foreach ((uint id, (EntityId plant, long acceptedAt)) in _wildAccepted.ToList())
+        foreach (WildWatch watch in _wildWatch.Values.ToList())
         {
-            bool empty = Ecs.Available && Ecs.TryGet(plant, out Ecs.InventoryEmptyState inventory) && inventory.isEmpty;
-            if (!empty && now - acceptedAt < WildRemoveMilliseconds)
+            bool gone = Spawn.Inspect(watch.Plant) == null;
+            bool? planted = gone ? null : Planted(watch.Plant);
+            if (planted != null)
+            {
+                watch.LastAnswer = planted;
+            }
+            bool empty = !gone && Ecs.Available && Ecs.TryGet(watch.Plant, out Ecs.InventoryEmptyState inventory) && inventory.isEmpty;
+            WildDecision decision = HarvestRules.DecideWild(gone, planted, empty, now - watch.Since, watch.AcceptedAt is long at ? now - at : (long?)null);
+            if (decision == WildDecision.Wait)
             {
                 continue;
             }
-            _wildAccepted.Remove(id);
-            string name = Spawn.Inspect(plant)?.TemplateName ?? "entity " + id;
-            try
+            _wildWatch.Remove(watch.Plant.Value);
+            double seconds = (now - watch.Since) / 1000.0;
+            switch (decision)
             {
-                bool removed = Spawn.Destroy(plant);
-                if (_wildLines < MaxDiagnosticLines)
-                {
-                    _wildLines++;
-                    Log.Info(removed ? $"wild {name} looted: removed" : $"wild {name} looted: already gone");
-                }
-            }
-            catch (Exception error) when (error is InvalidOperationException || error is KilnUnavailableException || error is ArgumentException)
-            {
-                if (_wildLines < MaxDiagnosticLines)
-                {
-                    _wildLines++;
-                    Log.Warn($"wild {name} looted but not removed (it will regrow): {error.Message}");
-                }
+                case WildDecision.Planted:
+                    // Every planted harvest lands here (area harvest sends dozens): Debug only.
+                    Log.Debug($"{watch.Template} {watch.Plant.Value} ({watch.Via}): planted: refills");
+                    break;
+                case WildDecision.Gone:
+                    WildLine(watch, $"gone after {seconds:0.0} s (Kiln said {Answer(watch.LastAnswer)})");
+                    break;
+                case WildDecision.Unknown:
+                    WildLine(watch, $"Kiln couldn't tell planted from wild for {seconds:0.0} s: left alone (it refills)", warn: true);
+                    break;
+                case WildDecision.NotLooted:
+                    WildLine(watch, $"wild, but its produce never left in {seconds:0.0} s: left alone");
+                    break;
+                case WildDecision.Remove:
+                    try
+                    {
+                        bool removed = Spawn.Destroy(watch.Plant);
+                        WildLine(watch, removed ? $"wild: removed ({(empty ? "emptied" : "loot accepted")}, {seconds:0.0} s)" : "wild: already gone");
+                    }
+                    catch (Exception error) when (error is InvalidOperationException || error is KilnUnavailableException || error is ArgumentException)
+                    {
+                        WildLine(watch, $"wild, but not removed (it will regrow): {error.Message}", warn: true);
+                    }
+                    break;
             }
         }
+    }
+
+    private static string Answer(bool? planted) => planted switch { true => "planted", false => "wild", null => "nothing yet" };
+
+    /// <summary>One line per decision: the first ones of a world at Info (Warn for a failure), the rest at Debug.</summary>
+    private void WildLine(WildWatch watch, string what, bool warn = false)
+    {
+        string line = $"{watch.Template} {watch.Plant.Value} ({watch.Via}): {what}";
+        if (_wildLines >= WildInfoLines)
+        {
+            Log.Debug(line);
+            return;
+        }
+        _wildLines++;
+        if (warn)
+        {
+            Log.Warn(line);
+        }
+        else
+        {
+            Log.Info(line);
+        }
+    }
+
+    private sealed record WildWatch(EntityId Plant, string Template, string Via, long Since)
+    {
+        public long? AcceptedAt { get; set; }
+
+        public bool? LastAnswer { get; set; }
     }
 
     // ---- area harvest of plants harvested with a hit -----------------------------------------------------------------------
@@ -582,6 +657,11 @@ public sealed class PerennialCropsMod : Mod
     [Subscribe]
     private void OnPickup(ItemPickupEvent e)
     {
+        if (Lifecycle.IsServerRunning)
+        {
+            // Produce arrived from a plant: it was looted, whatever looted it (a mod moving the items itself posts no loot request).
+            WatchWild(e.Source, "pickup", accepted: true);
+        }
         HarvestSettings? settings = _harvest?.Value;
         if (settings == null || !settings.AreaHarvest || !settings.HitPlants && !settings.FellTrees || !Lifecycle.IsServerRunning
             || e.Source.Value == 0 || e.Receiver.Value == 0 || _hitStages.Count == 0)

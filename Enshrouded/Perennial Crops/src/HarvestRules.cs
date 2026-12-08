@@ -39,14 +39,40 @@ public static class HarvestRules
         return anyCrop || string.Equals(harvested, candidate, StringComparison.Ordinal);
     }
 
+    /// <summary>How long a looted wild plant is removed after the game accepted its loot, when its empty state can't be read (ms).</summary>
+    public const long WildRemoveAfterAcceptMs = 1_500;
+
+    /// <summary>How long Kiln's "can't tell" is asked again before a looted plant is left alone (ms): Kiln reads the crops in a pass of its own,
+    /// so an entity looted before that pass saw it answers unknown for a moment.</summary>
+    public const long WildUnknownGiveUpMs = 5_000;
+
+    /// <summary>How long a looted wild plant is watched for its produce to leave before it is left alone (a loot the game never carried out).</summary>
+    public const long WildWatchGiveUpMs = 10_000;
+
     /// <summary>
-    /// Whether a looted entity is a wild plant to remove, as the game's DestroyOnLoot did before this mod took it off the shared template: its
-    /// template is one this mod made perennial, and Kiln says it is not a planted crop (<paramref name="planted"/> false). Kiln's "don't know"
-    /// (null) leaves it alone: a planted crop must never be removed.
+    /// One step of watching a plant of a ripe stage this mod made perennial, after something looted it (a hand loot, another mod's injected loot,
+    /// an auto loot): <paramref name="planted"/> is Kiln's answer now (null: can't tell), <paramref name="empty"/> whether its produce has left,
+    /// <paramref name="sinceAcceptedMs"/> the time since the game accepted a loot of it (null: no answer seen).
     /// </summary>
-    public static bool RemovesWhenLooted(string? template, IReadOnlySet<string> madePerennialStages, bool? planted)
+    public static WildDecision DecideWild(bool gone, bool? planted, bool empty, long sinceWatchMs, long? sinceAcceptedMs)
     {
-        return planted == false && !string.IsNullOrEmpty(template) && madePerennialStages.Contains(template);
+        if (gone)
+        {
+            return WildDecision.Gone;
+        }
+        if (planted == true)
+        {
+            return WildDecision.Planted;
+        }
+        if (planted == null)
+        {
+            return sinceWatchMs >= WildUnknownGiveUpMs ? WildDecision.Unknown : WildDecision.Wait;
+        }
+        if (empty || sinceAcceptedMs >= WildRemoveAfterAcceptMs)
+        {
+            return WildDecision.Remove;
+        }
+        return sinceWatchMs >= WildWatchGiveUpMs ? WildDecision.NotLooted : WildDecision.Wait;
     }
 
     /// <summary>Whether area harvest may take (or start from) a crop: anything but a plant Kiln says is wild. Without Kiln's crop answers (null)
@@ -68,4 +94,21 @@ public static class HarvestRules
         double half = sideMeters / 2.0;
         return Math.Abs(x - centerX) <= half && Math.Abs(z - centerZ) <= half;
     }
+}
+
+/// <summary>What to do with a watched plant this step (see <see cref="HarvestRules.DecideWild"/>).</summary>
+public enum WildDecision
+{
+    /// <summary>Ask again next step.</summary>
+    Wait,
+    /// <summary>Wild and looted: remove it, as the game's DestroyOnLoot did.</summary>
+    Remove,
+    /// <summary>A planted crop: it refills; stop watching.</summary>
+    Planted,
+    /// <summary>Kiln still can't tell after a while: leave it alone.</summary>
+    Unknown,
+    /// <summary>Wild, but its produce never left: the loot didn't happen; leave it alone.</summary>
+    NotLooted,
+    /// <summary>The entity is gone already.</summary>
+    Gone,
 }

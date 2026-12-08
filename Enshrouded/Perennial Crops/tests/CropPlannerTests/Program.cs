@@ -94,11 +94,18 @@ int sharedWithWild = made.Count(n => n.StartsWith("Scatter_Loot_", StringCompari
 Console.WriteLine($"{sharedWithWild} made perennial ripe stages are Scatter_Loot_ templates wild plants share");
 Check(sharedWithWild == 14, $"14 of them Scatter_Loot_ templates wild plants share (got {sharedWithWild})");
 Check(made.Contains("Scatter_Loot_AncientLand_Plant_Cabbage_01_d") && made.Contains("T1_Plant_Growth_Tomato_Seedling_2_harvest"), "cabbage and tomato among them");
-Check(HarvestRules.RemovesWhenLooted("Scatter_Loot_AncientLand_Plant_Cabbage_01_d", made, false), "wild cabbage: removed when looted");
-Check(!HarvestRules.RemovesWhenLooted("Scatter_Loot_AncientLand_Plant_Cabbage_01_d", made, true), "planted cabbage: kept");
-Check(!HarvestRules.RemovesWhenLooted("Scatter_Loot_AncientLand_Plant_Cabbage_01_d", made, null), "cabbage Kiln can't tell: kept");
-Check(!HarvestRules.RemovesWhenLooted(CropPlanner.HazelnutDonor, made, false), "a wild plant of a template the mod didn't change: the game's own way");
-Check(!HarvestRules.RemovesWhenLooted(null, made, false), "no template name: kept");
+// Watching a looted plant of a made perennial stage (hand loot, another mod's injected loot, an auto loot's pickup), one step at a time.
+Check(HarvestRules.DecideWild(false, false, true, 0, null) == WildDecision.Remove, "wild and emptied: removed at once, even with no loot answer (an auto loot)");
+Check(HarvestRules.DecideWild(false, false, false, 100, 100) == WildDecision.Wait, "wild, loot accepted 0.1 s ago, produce not gone yet: wait");
+Check(HarvestRules.DecideWild(false, false, false, 1_600, 1_500) == WildDecision.Remove, "wild, loot accepted 1.5 s ago (no empty state to read): removed");
+Check(HarvestRules.DecideWild(false, false, false, 9_000, null) == WildDecision.Wait, "wild, no answer and still full after 9 s: wait");
+Check(HarvestRules.DecideWild(false, false, false, 10_000, null) == WildDecision.NotLooted, "wild, still full after 10 s: the loot didn't happen, left alone");
+Check(HarvestRules.DecideWild(false, true, true, 0, 0) == WildDecision.Planted, "planted and emptied: refills, never removed");
+Check(HarvestRules.DecideWild(false, null, true, 4_900, 4_900) == WildDecision.Wait, "Kiln can't tell yet (its pass hasn't seen the plant): asked again, not left alone at once");
+Check(HarvestRules.DecideWild(false, null, true, 5_000, 5_000) == WildDecision.Unknown, "Kiln still can't tell after 5 s: left alone");
+Check(HarvestRules.DecideWild(false, null, false, 300, null) == WildDecision.Wait && HarvestRules.DecideWild(false, false, true, 300, null) == WildDecision.Remove,
+    "unknown on the first step, wild on the next: removed");
+Check(HarvestRules.DecideWild(true, null, false, 0, null) == WildDecision.Gone, "gone already: nothing to do");
 Check(!HarvestRules.AreaTakes(false) && HarvestRules.AreaTakes(true) && HarvestRules.AreaTakes(null), "area harvest: never a wild plant, planted or unknown taken");
 
 // Plants harvested with a hit: the 19 felled or chopped, 13 of them trees. Never the perennials (their ripe stage has a MiningNode next to the refill).

@@ -93,3 +93,16 @@ The 64 planted growth roots of game build 26430625: 5 perennials, 40 one-shot cr
 
 > [!warning]
 > Not yet seen in game: what `Spawn.Destroy` does to a world-placed wild plant across a save (whether it comes back as after the game's own loot).
+
+---
+
+## 1.2.2 (not uploaded)
+
+- **Wild plants still regrowing sometimes** (the user, 8 Dec 2026, on 1.2.1, no pattern seen). kiln.log of that session: only two wild removals all session (`wild T6_Plant_Growth_Rice_01_d_Harvest looted: removed`, 01:32:41), while Kiln Auto Loot 0.2.31 ran with `plants` and `crops` on (its plant and crop harvests look like Gameplay.Inject loots: its DLL counts `kiln: injects=` and does "loot-all like a harvest") and XHL Area Harvest 0.1.2 harvested "via stock loot events" (01:34:57). 1.2.1 skipped every injected `LootEvent` (`e.Injected || e.BypassInteraction` returned before the wild check, as for area harvest), so a wild plant harvested by those mods kept the refill and showed as regrowing. Second gap: a wild check that Kiln answered "can't tell" (`Crops.IsPlanted` null, e.g. before its pass has seen a plant that just loaded in) left the plant alone at once.
+- Fix: every loot of a made-perennial stage starts a watch, injected ones included, and so does produce arriving from one (`ItemPickupEvent.Source`, for a mod that moves the items itself). Each step the watch asks `Crops.IsPlanted` again and decides (`HarvestRules.DecideWild`): planted, stop; wild, remove (`Spawn.Destroy`) once the inventory is empty or 1.5 s after the game accepted the loot; unknown, ask again for up to 5 s before leaving it alone; wild but still full after 10 s (a declined or never-run loot), leave it. A declined loot ends the watch.
+- Logging: one line per decision (`<template> <entity> (<loot | injected loot | pickup>): wild: removed (emptied, 0.2 s)`, `Kiln couldn't tell ... left alone`, `... produce never left ...`), the first 40 of a world at Info, then Debug; planted crops at Debug only (area harvest sends dozens).
+- Tests: `RemovesWhenLooted` replaced by `DecideWild`'s cases (removed when emptied without a loot answer, the 1.5 s, 5 s and 10 s limits, unknown then wild, planted never removed).
+
+> [!warning]
+> Not yet seen in game. Open question from the 1.2.1 log: the two removed rice plants (`T6_Plant_Growth_Rice_01_d_Harvest`, Kiln said wild) should be wild rice; if they were planted, Kiln's crop answer is wrong for rice.
+
