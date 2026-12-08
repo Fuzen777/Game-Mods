@@ -60,7 +60,7 @@ public sealed class LightSettings
 
     [ConfigKey(LightRules.OffInShroudKey)]
     [Comment("Off in Shroud. Switches the light off when you enter the Shroud and back on when you leave, if it was on; the Toggle Light key still works inside.")]
-    public bool OffInShroud { get; set; } = true;
+    public bool OffInShroud { get; set; } = false;
 
     [ConfigKey(LightRules.OffInBasesKey)]
     [Comment("Off in Bases. Switches the light off when you enter a base (a Flame Altar's area) and back on when you leave, if it was on; the Toggle Light key still works inside.")]

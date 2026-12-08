@@ -30,7 +30,7 @@ Pocket Light puts a light on your character, with nothing to equip. Press **K** 
 
 ### Switching on Its Own
 
-All three are on by default, and **K** still works whenever you want to override them.
+All but Off in Shroud are on by default, and **K** still works whenever you want to override them.
 
 - **Dusk to Dawn** - on at dusk, off once it’s light again, by the world’s clock.
 - **Off in Shroud** - goes off when you enter the Shroud, and back on when you leave.
@@ -42,7 +42,7 @@ The light only comes back on when you leave if entering is what switched it off.
 
 Off by default. It adds 25 lights on a 12 m grid around you, fixed to the world, so the ground is lit all around and not just where you stand. **Area Height** and **Area Brightness** set how high the grid sits and how bright it is.
 
-*<span style="color: #7a8291">In foggy places, each of those lights shows as a glowing ball in the fog. Kiln’s lights have no way to stay out of the fog yet ; until they do, a higher and dimmer grid softens it.</span>*
+*<span style="color: #7a8291">They don’t light up the fog, so foggy caves don’t fill with glowing balls, as long as Kiln’s overlay is on (it is by default).</span>*
 
 ### Settings
 
@@ -56,7 +56,7 @@ Both keys can be changed in the Keys tab of Kiln’s menu.
 
 ### Requirements
 
-- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.32.9 or newer**.
+- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.32.28 or newer**.
 
 ### Installation
 
