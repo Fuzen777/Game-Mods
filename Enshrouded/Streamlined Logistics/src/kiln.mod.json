@@ -1,12 +1,15 @@
 {
   "id": "streamlined-logistics",
   "name": "Streamlined Logistics",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "All your storage in one place: link chests and see, search, take and store their items from anywhere, favorites first; favorites stay in your backpack; quick deposit sends items to chests named for their category; stations can deposit their output there too. Formerly Remote Chests. Works in a world you host.",
   "authors": [
     "Fuzen777"
   ],
   "apiVersion": "0.2.21",
+  "dependencies": {
+    "kiln": ">=0.2.0-dev.32.28"
+  },
   "side": "both",
   "entryAssembly": "StreamlinedLogistics.dll",
   "updates": {
@@ -17,6 +20,14 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.4.3",
+      "date": "2026-12-08",
+      "notes": [
+        "Outline Through Walls - now on by default, and switched on once for everyone: Kiln 0.2.0-dev.32.28 fixed the frame rate cost that kept it off. Turn it off again in the Settings tab if you prefer the box and name.",
+        "Requirements - now needs Kiln 0.2.0-dev.32.28 or newer."
+      ]
+    },
     {
       "version": "1.4.2",
       "date": "2026-12-08",

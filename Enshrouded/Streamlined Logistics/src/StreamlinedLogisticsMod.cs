@@ -368,6 +368,7 @@ public sealed class StreamlinedLogisticsMod : Mod
     private CategoryTable? _catalogItemsTable;
     private string? _catalogItemsCategory;
     private long _catalogItemsRevision = -1;
+    private const string ThroughWallsMarker = "outline-through-walls-on.done";
     private List<(uint Id, string Name, string DebugName)> _catalogItemsIn = new();
     private Side _selectedSide;
     private string? _selectedKey;
@@ -377,6 +378,7 @@ public sealed class StreamlinedLogisticsMod : Mod
     {
         string? formerKey = TakeOverFormerMod();
         _settings = Config.Register<ChestSettings>(ConfigKind.Client, null);
+        TurnOnThroughWallsOnce();
         if (!Client.Available || !Client.IsClient || !Ui.Available)
         {
             Log.Warn($"loaded {Context.Info.Version}, but it can't show anything here: Kiln's client and UI services are not both available");
@@ -393,6 +395,38 @@ public sealed class StreamlinedLogisticsMod : Mod
         Context.Tick.Pre += OnTick;
         _subscribed = true;
         Log.Info($"loaded {Context.Info.Version}: {_openKey.Key} opens the screen in a world you host (item icons: {Ui.ItemIconsAvailable}, outlines: {OutlinesOn()})");
+    }
+
+    /// <summary>
+    /// Outline Through Walls was off by default (1.3.0 to 1.4.2) only to dodge a Kiln frame-rate bug, fixed in 0.2.0-dev.32.28 (kiln#202).
+    /// Kiln writes every default into the config file, so a player's saved false may be that old default rather than a choice: switched on
+    /// once, with a marker in the mod's data folder so a later choice of off is kept.
+    /// </summary>
+    private void TurnOnThroughWallsOnce()
+    {
+        string marker = Path.Combine(Context.DataDirectory, ThroughWallsMarker);
+        try
+        {
+            if (File.Exists(marker) || _settings == null)
+            {
+                return;
+            }
+            if (!_settings.Value.OutlineThroughWalls)
+            {
+                if (!_settings.TrySet("outlineThroughWalls", true, out string? error))
+                {
+                    Log.Warn($"Outline Through Walls could not be switched on: {error}");
+                    return;
+                }
+                Log.Info("Outline Through Walls switched on once: it was off only because of a Kiln frame-rate bug, fixed in Kiln 0.2.0-dev.32.28");
+            }
+            Directory.CreateDirectory(Context.DataDirectory);
+            File.WriteAllText(marker, "Outline Through Walls was switched on once by 1.4.3; a later choice is kept." + Environment.NewLine);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"Outline Through Walls: the one-time switch could not be recorded ({error.Message})");
+        }
     }
 
     public override void OnUnload()
@@ -3153,7 +3187,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         SettingSlider(ui, "highlightSeconds", "Highlight Time (s)", settings.HighlightSeconds, ChestRules.MinHighlightSeconds, ChestRules.MaxHighlightSeconds,
             "How long a chest clicked in the Chests list, or the chests of a quick deposit, stay marked.");
         SettingToggle(ui, "outlineThroughWalls", "Outline Through Walls", settings.OutlineThroughWalls,
-            "Lit chests also get their outline through walls and the ground, in the chest's own shape.\nOff: the game's outline where the chest is in sight, and a box with its name through walls.\nKiln 0.2.0-dev.32.13 and newer can cost a lot of frame rate with it on: leave it off until Kiln fixes it.");
+            "Lit chests also get their outline through walls and the ground, in the chest's own shape.\nOff: the game's outline where the chest is in sight, and a box with its name through walls.");
         ui.Separator("Display");
         SettingSlider(ui, "iconSizePercent", "Icon Size (%)", settings.IconSizePercent, ChestRules.MinIconSizePercent, ChestRules.MaxIconSizePercent,
             "The size of the item icons and grid cells in this screen.\nTo make the whole screen and its text larger, use Kiln's Size and Text Size (Settings > Kiln).");

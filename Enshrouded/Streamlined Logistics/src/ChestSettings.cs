@@ -107,8 +107,8 @@ public sealed class ChestSettings
     public int HighlightSeconds { get; set; } = ChestRules.DefaultHighlightSeconds;
 
     [ConfigKey("outlineThroughWalls")]
-    [Comment("Outline Through Walls. On: a lit chest's outline is also drawn through walls and the ground, in the chest's own shape. Off (the default): the game's outline shows where the chest is in sight, and a box and the chest's name show through walls. Kiln 0.2.0-dev.32.13 and newer can cost a lot of frame rate on Windows while such outlines show, so leave it off unless your Kiln is fixed.")]
-    public bool OutlineThroughWalls { get; set; }
+    [Comment("Outline Through Walls. On (the default): a lit chest's outline is also drawn through walls and the ground, in the chest's own shape. Off: the game's outline shows where the chest is in sight, and a box and the chest's name show through walls.")]
+    public bool OutlineThroughWalls { get; set; } = true;
 
     [ConfigKey("linkRadiusMeters")]
     [Comment("Link Radius (m). How far from your character Link Nearby Chests reaches.")]
