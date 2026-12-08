@@ -136,3 +136,13 @@ The 64 planted growth roots of game build 26430625: 5 perennials, 40 one-shot cr
 
 > [!warning]
 > Not yet seen in game. Unverified: that an area harvest (`Gameplay.Inject.Loot`) of a one-shot crop destroys it as a hand harvest does.
+
+---
+
+## 1.4.1 (not uploaded)
+
+- **Auto Replant** (server setting `autoReplant`, off; Fuzen 8 Dec 2026: keep the seedling economy instead of regrowth): only with Crops Regrow off. OnBoot maps each growth root to its seedling item (`Seedlings` in `plan.json`: items named `*Seedling*` whose `equipment.placedEntity` is the root's template; 63 of 64 roots, `T3_Plant_Growth_Steppes_bush_02` has none). In a hosted world the mod follows `CropStageEvent` (Kiln's crop watch, a walk every 8 steps, only while Auto Replant can run) and notes each ripe stage's root, template, position and yaw. Any `LootEvent` on such a stage (hand, area harvest, Kiln Auto Loot, other injected loots; `Crops.Of` as fallback) starts a watch; once the game's growth program has removed the root, one seedling is taken from the looting player (`Items.Take`), else asked of Streamlined Logistics (IMC `take-item` "id;item;count;player", answer `take-item-result` "id;1|0"; Replant From Linked Chests, on), and the root template is spawned again at the same place and yaw (`Spawn.TryEntity`, tag `perennial-crops-replant`, tracked). A refused spawn gives the seedling back. A root still there after 10 s (partial or declined loot) is dropped; no seedling = not replanted. Lines `auto replant:` in kiln.log (first 40 at Info).
+- Tests: Crops Regrow off maps at least 60 roots to a seedling, corn to `T1_Seedling_Grain_Corn`; Crops Regrow on does no lookup.
+
+> [!warning]
+> Not yet seen in game. Unknowns: whether a Kiln-spawned root is saved by the game and comes back after a restart (Kiln's lab world kept nothing Kiln spawned, docs/re/spawn.md); whether a spawned root differs from a hand-planted one (base ownership); `LootEvent` arriving before the root is gone.

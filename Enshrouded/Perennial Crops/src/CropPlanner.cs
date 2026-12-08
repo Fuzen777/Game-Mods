@@ -68,6 +68,10 @@ public sealed class CropPlan
     /// <summary>The ripe stages of <see cref="HitRoots"/>, by template name: true for a tree (felled), false for a plant or bush.</summary>
     public SortedDictionary<string, bool> HitStages { get; } = new SortedDictionary<string, bool>(StringComparer.Ordinal);
 
+    /// <summary>With Crops Regrow off: the seedling item that plants each growth root (root template name to the item's name), for Auto Replant.
+    /// Found through the items' placedEntity, among the items whose name holds "Seedling".</summary>
+    public SortedDictionary<string, string> Seedlings { get; } = new SortedDictionary<string, string>(StringComparer.Ordinal);
+
     public int GrowthRoots { get; set; }
 
     public int MadePerennial { get; set; }
@@ -179,6 +183,7 @@ public static class CropPlanner
             .OrderBy(n => n, StringComparer.Ordinal)
             .ToList();
         var patchedStages = new HashSet<Guid>();
+        var rootsByGuid = new Dictionary<Guid, string>();
         Func<uint, Guid?> itemsByRuntimeId = ItemsByRuntimeId(read);
 
         foreach (string rootName in roots)
@@ -195,6 +200,7 @@ public static class CropPlanner
                 continue;
             }
             plan.GrowthRoots++;
+            rootsByGuid[root.ResourceId] = rootName;
 
             // The growth time is the root's minDuration times the sum of the stages' growth factors: the whole time is spread over them.
             double factorSum = 0;
@@ -336,6 +342,14 @@ public static class CropPlanner
             }
             string produce = string.Join(", ", yield.Select(y => $"{y.Count} x {ItemName(read, y.Item)}"));
             plan.Report.Add($"PLANT {rootName}: {timing}; made perennial ({stageName}): {produce} every {Seconds(regrowthSeconds)}");
+        }
+        if (!regrow)
+        {
+            foreach (KeyValuePair<string, string> seedling in SeedlingItems(read, rootsByGuid))
+            {
+                plan.Seedlings[seedling.Key] = seedling.Value;
+            }
+            plan.Report.Add($"auto replant: {plan.Seedlings.Count} of {plan.GrowthRoots} planted growth roots have a seedling item");
         }
         return plan;
     }
@@ -515,6 +529,34 @@ public static class CropPlanner
             return null;
         }
         return Guid.TryParse(value.GetString(), out Guid guid) && guid != Guid.Empty ? guid : null;
+    }
+
+    /// <summary>The seedling item that plants each growth root: every item whose name holds "Seedling" and whose equipment's placedEntity is one of
+    /// <paramref name="rootsByGuid"/> (root template GUID to name). Root name to item name; the first item by name wins when two plant one root.</summary>
+    public static SortedDictionary<string, string> SeedlingItems(Func<string, GameRecord?> read, IReadOnlyDictionary<Guid, string> rootsByGuid)
+    {
+        var seedlings = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        if (read("names:resources/" + ItemType) is not GameRecord list
+            || !list.Value.TryGetProperty("resources", out JsonElement resources) || resources.ValueKind != JsonValueKind.Array)
+        {
+            return seedlings;
+        }
+        foreach (JsonElement resource in resources.EnumerateArray())
+        {
+            string? name = resource.TryGetProperty("name", out JsonElement n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+            if (name == null || name.IndexOf("Seedling", StringComparison.Ordinal) < 0 || Reference(resource, "resourceId") is not Guid guid)
+            {
+                continue;
+            }
+            GameRecord? info = read($"resource:{guid:D}/{ItemType}/0");
+            if (info == null || !info.Value.TryGetProperty("equipment", out JsonElement equipment)
+                || Reference(equipment, "placedEntity") is not Guid placed || !rootsByGuid.TryGetValue(placed, out string? rootName))
+            {
+                continue;
+            }
+            seedlings.TryAdd(rootName, name);
+        }
+        return seedlings;
     }
 
     /// <summary>The staged name of a patch: Kiln wants ^[a-z][a-z0-9_.-]{0,95}$.</summary>

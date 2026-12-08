@@ -379,6 +379,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         string? formerKey = TakeOverFormerMod();
         _settings = Config.Register<ChestSettings>(ConfigKind.Client, null);
         TurnOnThroughWallsOnce();
+        _takeItemRequests = Context.Messages.On(TakeItemMethod, OnTakeItemRequest);
         if (!Client.Available || !Client.IsClient || !Ui.Available)
         {
             Log.Warn($"loaded {Context.Info.Version}, but it can't show anything here: Kiln's client and UI services are not both available");
@@ -431,6 +432,8 @@ public sealed class StreamlinedLogisticsMod : Mod
 
     public override void OnUnload()
     {
+        _takeItemRequests?.Dispose();
+        _takeItemRequests = null;
         if (_subscribed)
         {
             Context.Tick.Pre -= OnTick;
@@ -1324,6 +1327,65 @@ public sealed class StreamlinedLogisticsMod : Mod
         {
             Log.Info($"favorite gear kept in player {player.Value}'s slots: {_slotKeepRules.Count} slot rule(s) ({added} added, {ended.Count} ended)");
         }
+    }
+
+    // ---- other mods: take an item from the linked chests ----------------------------------------------------------------------
+
+    private const string TakeItemMethod = "take-item";
+    private const string TakeItemResultMethod = "take-item-result";
+    private IDisposable? _takeItemRequests;
+
+    /// <summary>Another mod (Perennial Crops' Auto Replant) asks for items from the linked chests: payload "id;item;count;player", answered with
+    /// take-item-result "id;1" when they were taken (from one chest, all or nothing), else "id;0". Only in a world this game hosts.</summary>
+    private void OnTakeItemRequest(ImcMessage message)
+    {
+        string[] parts = (message.PayloadAs<string>() ?? "").Split(';');
+        if (parts.Length < 3 || parts[0].Length == 0)
+        {
+            return;
+        }
+        string id = parts[0];
+        if (!uint.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out uint item) || item == 0
+            || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int count) || count <= 0
+            || !Client.IsHosting || !Items.Available)
+        {
+            Mods.Send(message.Sender, TakeItemResultMethod, id + ";0");
+            return;
+        }
+        LoadStateOnce();
+        var itemId = new ItemId(item);
+        EntityId? source = null;
+        foreach (uint chest in FindLinkedContainers())
+        {
+            if (Items.Read(new EntityId(chest))?.Count(itemId) >= count)
+            {
+                source = new EntityId(chest);
+                break;
+            }
+        }
+        if (source is not EntityId from)
+        {
+            Mods.Send(message.Sender, TakeItemResultMethod, id + ";0");
+            return;
+        }
+        string sender = message.Sender;
+        _ = TakeForMod(sender, id, from, itemId, count);
+    }
+
+    private async Task TakeForMod(string sender, string id, EntityId chest, ItemId item, int count)
+    {
+        bool taken = false;
+        try
+        {
+            ItemsResult result = await Items.Take(chest, item, count);
+            taken = result.Ok;
+            Log.Info($"{sender} took {count} x {Items.Get(item)?.Name ?? item.Value.ToString(CultureInfo.InvariantCulture)} from linked chest {chest.Value}: {(taken ? "done" : result.Reason)}");
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+        {
+            Log.Warn($"{sender}'s take from linked chest {chest.Value} failed: {error.Message}");
+        }
+        Mods.Send(sender, TakeItemResultMethod, id + (taken ? ";1" : ";0"));
     }
 
     private HashSet<uint> FindLinkedContainers()

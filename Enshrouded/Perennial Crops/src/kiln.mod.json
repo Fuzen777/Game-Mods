@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -25,6 +25,14 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.4.1",
+      "date": "2026-12-08",
+      "notes": [
+        "Auto Replant - new setting, off by default, for Crops Regrow off. A harvested crop is replanted in its spot with one of its seedlings, from the backpack of whoever harvested it, also after area harvest and Kiln Auto Loot. No seedling: the spot stays empty. In a world you host.",
+        "Replant From Linked Chests - new setting, on by default. With Streamlined Logistics 1.5.1 or newer, Auto Replant takes the seedling from your linked chests when your backpack has none."
+      ]
+    },
     {
       "version": "1.4.0",
       "date": "2026-12-08",

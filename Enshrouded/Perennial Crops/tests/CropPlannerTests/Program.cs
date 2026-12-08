@@ -237,6 +237,11 @@ Check(oneShot.Patches.Count == plan.Patches.Count(p => p.Key.StartsWith("growth-
 Check(oneShot.Items.Count == 0 && oneShot.MadePerennialStages.Count == 0 && oneShot.OwnVerbs.Count == 0, "Crops Regrow off: no refill items, no wild removal, no verbs");
 Check(new HashSet<string>(oneShot.PerennialStages, StringComparer.Ordinal).SetEquals(stages), "Crops Regrow off: area harvest takes the same 44 ripe stages");
 Check(oneShot.HitStages.Count == plan.HitStages.Count, "Crops Regrow off: the same hit plants and trees");
+Console.WriteLine($"auto replant: {oneShot.Seedlings.Count} seedlings, e.g. corn {oneShot.Seedlings.GetValueOrDefault("T1_Plant_Growth_Corn")}");
+Check(oneShot.Seedlings.Count >= 60, $"Crops Regrow off: a seedling item for (nearly) every planted growth root (got {oneShot.Seedlings.Count} of {oneShot.GrowthRoots})");
+Check(oneShot.Seedlings.GetValueOrDefault("T1_Plant_Growth_Corn") == "T1_Seedling_Grain_Corn", "corn is planted by T1_Seedling_Grain_Corn");
+Check(oneShot.Seedlings.Values.All(i => i.Contains("Seedling", StringComparison.Ordinal)), "every replant item is a seedling");
+Check(plan.Seedlings.Count == 0, "Crops Regrow on: no seedling lookup");
 CropPlan untouched = CropPlanner.Plan(Read, null, 600, true, regrow: false);
 Check(untouched.Patches.Count == 0, $"Crops Regrow and Sync Growth Time off: no template patched (got {untouched.Patches.Count})");
 

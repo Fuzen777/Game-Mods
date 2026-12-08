@@ -20,7 +20,7 @@ namespace PerennialCrops;
 /// harvesting a planted plant with a hit (Aloe, cactus, yucca, bush, bamboo, and trees with Fell Trees on) also hits the ripe ones of the same kind
 /// around it through Kiln's Harvesting.Hit, so the game makes its own drops. Shift+F6 opens the settings window.
 /// </summary>
-public sealed class PerennialCropsMod : Mod
+public sealed partial class PerennialCropsMod : Mod
 {
     private const string PlanFile = "plan.json";
     private const string ResourceType = "keen::ecs::TemplateResource";
@@ -156,6 +156,7 @@ public sealed class PerennialCropsMod : Mod
             OwnVerbs = new Dictionary<string, uint>(plan.OwnVerbs, StringComparer.Ordinal),
             HitRoots = new Dictionary<string, string>(plan.HitRoots, StringComparer.Ordinal),
             HitStages = new Dictionary<string, bool>(plan.HitStages, StringComparer.Ordinal),
+            Seedlings = new Dictionary<string, string>(plan.Seedlings, StringComparer.Ordinal),
         }));
         foreach (string line in plan.Report)
         {
@@ -201,6 +202,7 @@ public sealed class PerennialCropsMod : Mod
         _hitRoots = new Dictionary<string, string>(plan.HitRoots ?? new Dictionary<string, string>(), StringComparer.Ordinal);
         _hitStages = new Dictionary<string, bool>(plan.HitStages ?? new Dictionary<string, bool>(), StringComparer.Ordinal);
         StartAreaHarvest();
+        StartReplanting(plan.Seedlings);
         if (plan.Items == null || plan.Items.Count == 0)
         {
             return;
@@ -222,6 +224,8 @@ public sealed class PerennialCropsMod : Mod
         _hitPending.Clear();
         _hitAt.Clear();
         _wildWatch.Clear();
+        StopReplanting();
+        ForgetReplants();
         _windowKey?.Dispose();
         _windowKey = null;
     }
@@ -310,6 +314,11 @@ public sealed class PerennialCropsMod : Mod
         // Every loot counts for wild plants, injected ones too: Kiln Auto Loot and other area harvest mods loot through Gameplay.Inject, and in 1.2.1
         // those wild plants were left regrowing.
         bool wildLoot = Lifecycle.IsServerRunning && WatchWild(e.Host, e.Injected || e.BypassInteraction ? "injected loot" : "loot", accepted: false);
+        if (Lifecycle.IsServerRunning)
+        {
+            // Every loot of a planted ripe crop, hand or injected (area harvest, Kiln Auto Loot): replanted once the game removed it.
+            WatchReplant(e.Host, e.Guest);
+        }
         if (Lifecycle.IsServerRunning)
         {
             DiagnoseOffer(e.Injected || e.BypassInteraction ? "injected loot" : "loot", e.Host, e.OfferId, e.Kind.ToString());
@@ -413,6 +422,7 @@ public sealed class PerennialCropsMod : Mod
         _verbLines = 0;
         _verbWritten = 0;
         _offerLines = 0;
+        ForgetReplants();
     }
 
     private void OnTick(in TickInfo _)
@@ -421,6 +431,7 @@ public sealed class PerennialCropsMod : Mod
         SendHits();
         StepWildWatch();
         ScanWildVerbs();
+        StepReplant();
     }
 
     private void QueueAround(EntityId player, EntityId trigger, EntityInfo triggerCrop, HarvestSettings settings, bool lootAll)
@@ -1077,6 +1088,21 @@ public sealed class PerennialCropsMod : Mod
             Change(_harvest, "fellTrees", fellTrees);
         }
         ui.Tooltip("Felling a planted tree also fells the grown planted trees around it.");
+        if (_bootCrops?.CropsRegrow == false || !crops.CropsRegrow)
+        {
+            bool replant = harvest.AutoReplant;
+            if (ui.Checkbox("Auto Replant", ref replant))
+            {
+                Change(_harvest, "autoReplant", replant);
+            }
+            ui.Tooltip("With Crops Regrow off: a harvested crop is replanted in its spot with one of its seedlings, from your backpack first. No seedling: the spot stays empty.");
+            bool fromChests = harvest.ReplantFromLinkedChests;
+            if (ui.Checkbox("Replant From Linked Chests", ref fromChests))
+            {
+                Change(_harvest, "replantFromLinkedChests", fromChests);
+            }
+            ui.Tooltip("With Streamlined Logistics: Auto Replant takes the seedling from your linked chests when your backpack has none.");
+        }
         int size = (int)Math.Round(HarvestRules.AreaMeters(harvest.AreaSizeMeters));
         if (ui.Slider("Harvest Area Size (m)", ref size, (int)HarvestRules.MinAreaMeters, (int)HarvestRules.MaxAreaMeters))
         {
@@ -1132,6 +1158,9 @@ public sealed class PerennialCropsMod : Mod
 
         /// <summary>The ripe stages this mod made perennial, which wild plants may share (null in a plan from 1.2.0 or older).</summary>
         public List<string>? MadePerennialStages { get; init; }
+
+        /// <summary>With Crops Regrow off: each growth root's seedling item, for Auto Replant (null in a plan from 1.4.0 or older).</summary>
+        public Dictionary<string, string>? Seedlings { get; init; }
 
         /// <summary>Their own verbs before the copy (null in a plan from 1.2.2 or older).</summary>
         public Dictionary<string, uint>? OwnVerbs { get; init; }

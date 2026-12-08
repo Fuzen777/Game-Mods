@@ -1,7 +1,7 @@
 {
   "id": "streamlined-logistics",
   "name": "Streamlined Logistics",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "All your storage in one place: link chests and see, search, take and store their items from anywhere, favorites first; favorites stay in your backpack; quick deposit sends items to chests named for their category; stations can deposit their output there too. Formerly Remote Chests. Works in a world you host.",
   "authors": [
     "Fuzen777"
@@ -20,6 +20,13 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.5.1",
+      "date": "2026-12-08",
+      "notes": [
+        "Perennial Crops - its Auto Replant can take seedlings from your linked chests."
+      ]
+    },
     {
       "version": "1.5.0",
       "notes": [

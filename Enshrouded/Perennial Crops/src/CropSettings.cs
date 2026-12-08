@@ -62,6 +62,14 @@ public sealed class HarvestSettings
     [Comment("Fell Trees (Experimental). Felling a planted tree also fells the grown planted trees of the same kind around it.")]
     public bool FellTrees { get; set; } = false;
 
+    [ConfigKey("autoReplant")]
+    [Comment("Auto Replant. With Crops Regrow off, a harvested planted crop is replanted in its spot with one of its seedlings, taken from the backpack of the player who harvested it. No seedling: the spot stays empty.")]
+    public bool AutoReplant { get; set; } = false;
+
+    [ConfigKey("replantFromLinkedChests")]
+    [Comment("Replant From Linked Chests. With Streamlined Logistics, Auto Replant takes the seedling from the linked chests when the backpack has none.")]
+    public bool ReplantFromLinkedChests { get; set; } = true;
+
     [ConfigKey("areaSizeMeters")]
     [Comment("Harvest Area Size (m). Side length of the square around the crop you harvest.")]
     [Range(HarvestRules.MinAreaMeters, HarvestRules.MaxAreaMeters, 1)]

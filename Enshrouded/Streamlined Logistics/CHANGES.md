@@ -859,3 +859,9 @@ A proof, to find out in game whether Kiln's screens, item icons and moves hold u
 
 > [!note]
 > XHL-Remote Chest stays installed next to it. Both read the same chests; neither knows the other's links.
+
+---
+
+## 1.5.1 (not uploaded)
+
+- **Take items for other mods**: IMC `take-item` (payload "id;item;count;player") takes `count` of the item from one linked chest that holds them all (`Items.Take`, all or nothing) and answers `take-item-result` "id;1" or "id;0" to the sender. Only in a world this game hosts. Used by Perennial Crops 1.4.1's Auto Replant for seedlings. One kiln.log line per take.
