@@ -5,14 +5,12 @@ nexusQuoteHeadings: all
 
 <div style="text-align: center">
 
-# <span style="color: #e6a050">Streamlined Logistics</span>
-*<span style="color: #e6a050">Now, you can opt out of the Inventory Management™ minigame.</span>*
+# <span style="color: #e6a050"><span style="font-family: Comic Sans MS">Streamlined Logistics</span></span>
+*<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Now, you can opt out of the Inventory Management™ minigame.</span></span>*
 
-*The source code for all my Enshrouded mods is available on [GitHub](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)*
+> *<span style="font-family: Comic Sans MS">The source code for all my Enshrouded mods is available on [GitHub](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)</span>*
 
 </div>
-
----
 
 Tired of stopping every five minutes because your inventory is, *yet again*, full ? Streamlined Logistics is intended as an all-in-one storage mod for **Kiln** that solves this exact issue through automation.
 
@@ -29,9 +27,9 @@ If you fully set it up, you’ll never have to worry about your inventory again�
 
 ---
 
-## Features
+> ## <span style="font-family: Comic Sans MS">Features</span>
 
-### The F2 Window
+> ### <span style="font-family: Comic Sans MS">The F2 Window</span>
 
 Everything in your linked chests on the left, as one merged list, and your hotbars and backpack on the right.
 
@@ -44,19 +42,19 @@ Everything in your linked chests on the left, as one merged list, and your hotba
 
 *<span style="color: #7a8291">The window is mouse and keyboard only. It’s too kb/m specific to work well with a controller, so I don’t plan to add controller navigation.</span>*
 
-### Moving and Using Items
+> ### <span style="font-family: Comic Sans MS">Moving and Using Items</span>
 
 - **RMB** takes a stack from your chests, or stores one from your backpack. **Drag and drop** works too, also onto your hotbars ; hold **Shift** when you drop to move every stack of that item.
 - **MMB** uses a consumable (food, potions, bandages, scrolls, repair kits) straight from a chest, animation and buff included.
 - Stored items go to the chest that already holds the most of them, otherwise to the nearest one with room.
 
-### Favorites
+> ### <span style="font-family: Comic Sans MS">Favorites</span>
 
 **Shift + RMB** on an item makes it a favorite (**L3** with a controller), in the F2 window as well as in the game’s own inventory and chest screens. Favorites get a gold slot, are listed first, and stay in your backpack through any kind of deposit.
 
 Gear is favorited per rarity, so favoriting your Legendary staff doesn’t protect the Uncommon copy you just picked up. The Construction Hammer, the Summoning Staff and the Overgrowth and Decay tools can be favorited too.
 
-### Named Chests
+> ### <span style="font-family: Comic Sans MS">Named Chests</span>
 
 This is what all the sorting runs on : name a chest after a category (*Weapons*, *Meals*, *Ores*) or a whole group (*Gear*, *Materials*) and it will receive exactly that.
 
@@ -67,7 +65,7 @@ This is what all the sorting runs on : name a chest after a category (*Weapons
 - **Auto-Name Chests** (optional) - when nothing has room for an item, the closest chest that still has its default name gets named for it.
 - The **Categories** tab shows which categories have a chest and how much room is left ; click one to light up its chests in the world. You can also create your own categories there and pick their items with **Choose Items**, from any item of the game, even ones you don’t have yet.
 
-### Quick Deposit
+> ### <span style="font-family: Comic Sans MS">Quick Deposit</span>
 
 Empties your backpack into your linked chests, wherever you are. Your hotbars, what you wear, your favorites and the chests named with **--** are never touched.
 
@@ -83,7 +81,7 @@ A report tells you what went where and what had nowhere to go ("No chest named O
 
 **Re-Sort Chests** does the same for what’s already stored : one button moves every item sitting in the wrong chest to a chest that asks for it. Items no chest asks for stay where they are.
 
-### Craft From Linked Chests
+> ### <span style="font-family: Comic Sans MS">Craft From Linked Chests</span>
 
 Your linked chests count as crafting materials in any base : at stations, at NPCs, in your own crafting menu, and for dyes at the coloring station.
 
@@ -101,7 +99,7 @@ Your backpack and the current base’s chests are always used first, and each of
 
 ---
 
-## Getting Started
+> ## <span style="font-family: Comic Sans MS">Getting Started</span>
 
 1. Load a world you host (single-player counts) and press **F2**.
 2. In the **Chests** tab, tick the chests you want or press **Link Nearby Chests**. **Link Chest** in a chest’s own screen works too. Linking moves nothing. Only Magic Chests are offered by default ; **Link Regular Chests** in the settings adds the others.
@@ -112,13 +110,13 @@ The key can be changed in the Keys tab of Kiln’s menu (**Open Streamlined Logi
 
 ---
 
-## Technical
+> ## <span style="font-family: Comic Sans MS">Technical</span>
 
-### Requirements
+> ### <span style="font-family: Comic Sans MS">Requirements</span>
 
 - [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.32.28 or newer**.
 
-### Installation
+> ### <span style="font-family: Comic Sans MS">Installation</span>
 
 1. Close the game.
 2. Add the archive through Kiln.
@@ -126,21 +124,21 @@ The key can be changed in the Keys tab of Kiln’s menu (**Open Streamlined Logi
 
 To update, check with Kiln, or download the newest version and install it the same way.
 
-### Compatibility
+> ### <span style="font-family: Comic Sans MS">Compatibility</span>
 
 - **Hosted worlds only** for now : single-player, or you as the host. Joining someone else’s world and dedicated servers aren’t supported yet.
 - **Cross-Base Storage** isn’t needed : crafting from linked chests is built in.
 - **XHL-Remote Chest** - Streamlined Logistics replaces it and doesn’t need XHL-Core. They don’t share links, and I wouldn’t run both.
 - **Quick Deposit (Greeneye)** - while it’s installed and enabled, this mod’s own G G deposit stands down and leaves the job to it. If its **chestsort\_categories.json** sits next to the game’s exe, your categories are read from it and follow your edits.
 
-### Known Limitations
+> ### <span style="font-family: Comic Sans MS">Known Limitations</span>
 
 - Links are stored by chest position and aren’t kept per world yet.
 - A large Re-Sort takes a little while ; the window’s other buttons wait until it’s done.
 
 ---
 
-## Credits
+> ## <span style="font-family: Comic Sans MS">Credits</span>
 
 - The Kiln team, for the loader and for adding many features the mod relies on.
 - XHL-Remote Chest, for the original idea.

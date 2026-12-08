@@ -4,25 +4,23 @@ nexusQuoteHeadings: all
 ---
 <div style="text-align: center">
 
-# <span style="color: #e6a050">Calibrate - Build Your Own Balance</span>
+# <span style="color: #e6a050"><span style="font-family: Comic Sans MS">Calibrate - Build Your Own Balance</span></span>
 
-*Formerly Better Spells*
+*<span style="font-family: Comic Sans MS">Formerly Better Spells</span>*
 
 </div>
 <div style="text-align: center">
 
-*<span style="color: #e6a050">Installed way too many mods and now the balance is a mess ?</span>*
-*<span style="color: #e6a050">Maybe Calibrate can help. Or break it even more.</span>*
+*<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Installed way too many mods and now the balance is a mess ?</span></span>*
+*<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Maybe Calibrate can help. Or break it even more.</span></span>*
 
 </div>
 
 <div style="text-align: center">
 
-*The source code for all my Enshrouded mods is available on [GitHub](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)*
+> *<span style="font-family: Comic Sans MS">The source code for all my Enshrouded mods is available on [GitHub](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)</span>*
 
 </div>
-
----
 
 Calibrate gives you full control over your spells, arrows, gems and even skills. The goal is to offer an easy way to tweak the numbers on all of them so they can match your game’s balance.
 
@@ -32,9 +30,9 @@ Simply press **F3** and explore the tabs. Spells, Arrows and Gems change live, s
 
 ---
 
-## Features
+> ## <span style="font-family: Comic Sans MS">Features</span>
 
-### Settings Windows
+> ### <span style="font-family: Comic Sans MS">Settings Windows</span>
 
 - Accessed with **F3** by default ; size and location are remembered. If [Grimoire](https://www.nexusmods.com/enshrouded/mods/415) is installed, it will open next to it. Both are bound to F3 by default so they’ll always open together.
 - **Tabs**
@@ -47,13 +45,13 @@ Simply press **F3** and explore the tabs. Spells, Arrows and Gems change live, s
 - Use the ± controls or the mouse wheel to tweak the numbers. Combine them with Shift for 10 steps or Ctrl for 100 steps.
 - Every modified entry is marked by a dot so they’re easy to identify.
 
-### Spell Stats
+> ### <span style="font-family: Comic Sans MS">Spell Stats</span>
 
 Picking a spell opens a second window next to the settings with what it actually does : hit, critical hit, crit chance, hits per cast, damage per cast, charge and fire time, and the effects it puts on. Your attributes, gear, skills and settings are all taken into account, against a target with no armor or weakness, so you can see what a tweak does without casting it.
 
 Numbers marked **~** are Calibrate’s own estimates, where Kiln can’t work them out yet ; hover one to see what it leaves out. It only works in a world you host.
 
-### Spells
+> ### <span style="font-family: Comic Sans MS">Spells</span>
 
 Each spell has multipliers for whatever applies to it : Mana Cost, Cast Time, Damage, Duration, Radius and, for anything you summon, Health. They go down as well as up (×0.1 to ×10 for most, ×50 for Damage).
 
@@ -74,7 +72,7 @@ Some spells get a few extras :
 - **Fire Pillar**, **Blizzard** and **Shroud Beam** - Tick Rate, how often they hit. Each hit keeps its full damage, so lower their Damage if you don’t want them to melt everything.
 - **Items** - Skull Vessel, Fire Wisp Scroll, Meteor Shower Scroll and Crawler Bomb are in as well, since they are spells in disguise. Vessels and wisp scrolls can give up to 5 per use.
 
-### Arrows
+> ### <span style="font-family: Comic Sans MS">Arrows</span>
 
 The **All Arrows** card sets the Damage, Speed and Lifetime of every arrow. Each kind also has its own card (Standard, Cutting, Blunt, Eternal, Poison, Explosive, Shroud, Stun and Flare) with a Damage of its own that stacks with All Arrows’. Changes apply to the next arrows you shoot.
 
@@ -86,7 +84,7 @@ Some kinds get a few extras :
 - **Eternal** - Mana Cost, the mana each shot drains.
 - **Flare** - Light Duration, how long it keeps things lit.
 
-### Gems
+> ### <span style="font-family: Comic Sans MS">Gems</span>
 
 All 28 obtainable gems are there. You can change the damage of the ones that deal some, and pretty much every other number a gem has : durations, cooldowns, chances, regeneration, armor…
 
@@ -96,7 +94,7 @@ A gem picks up its new values the next time you equip its weapon or switch to it
 
 *<span style="color: #7a8291">I only tested a small batch of gems since they aren’t super easy to come by ; report if anything is off.</span>*
 
-### Skills
+> ### <span style="font-family: Comic Sans MS">Skills</span>
 
 This tab covers what your skill tree gives you : damage bonuses, attributes, auras, critical chance, resistances, armor, mana and stamina gains, healing…
 
@@ -108,13 +106,13 @@ Not everything was thoroughly tested since there are *a lot* of different effect
 
 ---
 
-## Technical
+> ## <span style="font-family: Comic Sans MS">Technical</span>
 
-### Requirements
+> ### <span style="font-family: Comic Sans MS">Requirements</span>
 
 - [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31.16 or newer**. Spell Stats needs **0.2.0-dev.32.25**.
 
-### Installation
+> ### <span style="font-family: Comic Sans MS">Installation</span>
 
 1. Close the game.
 2. Drop the archive on Kiln.
@@ -122,13 +120,13 @@ Not everything was thoroughly tested since there are *a lot* of different effect
 
 The key can be changed in the Keys tab of Kiln’s menu (**Open Settings Window**). Your settings live in Kiln’s profile and survive mod updates.
 
-### Compatibility
+> ### <span style="font-family: Comic Sans MS">Compatibility</span>
 
 - Made and tested in single-player and in worlds you host. Not tested on dedicated servers.
 - Other mods that change the same spell values will stack with these or overwrite them.
 - Gem damage is decided by the host. Other players only see the new numbers in tooltips if they run Kiln too.
 
-### Known Limitations
+> ### <span style="font-family: Comic Sans MS">Known Limitations</span>
 
 - Damage multiplies the spell’s own share of the damage, not your staff’s.
 - Shroud Meteor’s ground cursor keeps its size when you raise its Radius (the impact area does grow). Growing it increased the terrain destruction area, which led to temporary freezes. Fun, but not something you’d actually want to deal with.
@@ -143,6 +141,6 @@ The key can be changed in the Keys tab of Kiln’s menu (**Open Settings Window*
 
 ---
 
-## Credits
+> ## <span style="font-family: Comic Sans MS">Credits</span>
 
 - The Kiln team, for the loader and its documentation of the game’s spell data.

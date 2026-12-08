@@ -1,32 +1,31 @@
 ---
 bbcodeFormat: nexus
+nexusQuoteHeadings: all
 ---
 <div style="text-align: center">
 
-# <span style="color: #e6a050">Focus Gain</span>
+# <span style="color: #e6a050"><span style="font-family: Comic Sans MS">Focus Gain</span></span>
 
 </div>
 <div style="text-align: center">
 
-*<span style="color: #e6a050">For those who finish every RPG with 99 unused potions.</span>*
+*<span style="color: #e6a050"><span style="font-family: Comic Sans MS">For those who finish every RPG with 99 unused potions.</span></span>*
 
 </div>
 
 <div style="text-align: center">
 
-*The source code for all my Enshrouded mods is available on [GitHub](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)*
+> *<span style="font-family: Comic Sans MS">The source code for all my Enshrouded mods is available on [GitHub](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)</span>*
 
 </div>
 
----
-
-Focus gain is so low in vanilla that it led me into that "might be useful later" mentality. You know, the same one that makes you keep your potions in an RPG because you never know when you might *really* need them.
+Focus gain is so low in vanilla that it led me into that "might be useful later" mentality. You know, the same one that makes you keep your potions in an RPG because you never know when you might *Really*™ need them.
 
 So Focus Gain fills the bar faster : three times as fast with felling axes and pickaxes, twice as fast with weapons. Specials become something you actually use while you chop, mine and fight. The felling axe’s spin also reaches twice as far.
 
 ---
 
-## Features
+> ## <span style="font-family: Comic Sans MS">Features</span>
 
 - **Felling axes and pickaxes** - 9 focus per hit instead of 3.
 - **Weapons** - 6 to 10 focus per hit instead of 3 to 5, depending on the weapon. Unarmed hits count too.
@@ -38,13 +37,13 @@ Each kind of gear has its own focus multiplier, up to ×20 : felling axes, pic
 
 ---
 
-## Technical
+> ## <span style="font-family: Comic Sans MS">Technical</span>
 
-### Requirements
+> ### <span style="font-family: Comic Sans MS">Requirements</span>
 
 - [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31 or newer**.
 
-### Installation
+> ### <span style="font-family: Comic Sans MS">Installation</span>
 
 1. Close the game.
 2. Add the archive through Kiln.
@@ -54,7 +53,7 @@ To install it by hand, extract the archive into **Enshrouded\\kiln\\mods**, so y
 
 Coming from the Shroudforge version (1.0.5 and earlier) ? Remove it first (its folder is **mods\\tool-focus**), or focus gets multiplied twice. Its F9 settings don’t carry over.
 
-### Compatibility
+> ### <span style="font-family: Comic Sans MS">Compatibility</span>
 
 - Your saves aren’t touched : remove the mod whenever you want and focus gain goes back to vanilla.
 - Other mods that change the focus given per hit, or the felling axe special, may conflict with it.
@@ -63,6 +62,6 @@ Coming from the Shroudforge version (1.0.5 and earlier) ? Remove it first (its
 
 ---
 
-## Credits
+> ## <span style="font-family: Comic Sans MS">Credits</span>
 
 - The Kiln team, for the loader.

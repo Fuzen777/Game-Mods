@@ -1,27 +1,25 @@
 ---
 bbcodeFormat: nexus
-nexusQuoteHeadings: [h2, h3]
+nexusQuoteHeadings: all
 ---
 <div style="text-align: center">
 
-# <span style="color: #e6a050">Auto Doors</span>
+# <span style="color: #e6a050"><span style="font-family: Comic Sans MS">Auto Doors</span></span>
 
 </div>
 <div style="text-align: center">
 
-*<span style="color: #e6a050">Approach : door opens.</span>*
-*<span style="color: #e6a050">Leave : door closes.</span>*
-*<span style="color: #e6a050">Simple as that.</span>*
+*<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Approach : door opens.</span></span>*
+*<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Leave : door closes.</span></span>*
+*<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Simple as that.</span></span>*
 
 </div>
 
 <div style="text-align: center">
 
-*The source code for all my Enshrouded mods is available on [**GitHub**](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)*
+> *<span style="font-family: Comic Sans MS">The source code for all my Enshrouded mods is available on [**GitHub**](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)</span>*
 
 </div>
-
----
 
 The original AutoDoors by SellTheWorldGames was missing a few things I wanted (instant opening, secret doors), closed your menus whenever a door opened, and eventually stopped updating. Auto Doors started as a way to fix all that while rebuilding it for **Kiln**, then kept growing : a mode for each door, locked doors, doors outside of bases…
 
@@ -29,9 +27,9 @@ Inside a Flame Altar’s area, doors open when you, a survivor or your build cam
 
 ---
 
-## Features
+> ## <span style="font-family: Comic Sans MS">Features</span>
 
-### Door Modes
+> ### <span style="font-family: Comic Sans MS">Door Modes</span>
 
 Look at a door and press **Shift + MMB** (**LB + Y** on a controller) to change its mode. Each press moves to the next one, and a message tells you which it is now.
 
@@ -44,7 +42,7 @@ Modes are saved per world. A door set to anything but Everyone shows its mode un
 
 *<span style="color: #7a8291">The key should only take MMB away while you’re looking at a door, and leave it alone the rest of the time. Tell me if it misbehaves.</span>*
 
-### Secret Doors
+> ### <span style="font-family: Comic Sans MS">Secret Doors</span>
 
 Secret doors, shelves, floors and stairs have modes of their own, changed the same way. They only ever work in your base, and they have no label : only the message tells you the mode.
 
@@ -52,19 +50,19 @@ Secret doors, shelves, floors and stairs have modes of their own, changed the sa
 - **Players** - opens and closes for players, like a regular door.
 - **Manual** - left alone.
 
-### Using Doors by Hand
+> ### <span style="font-family: Comic Sans MS">Using Doors by Hand</span>
 
 You can still use any door as usual. A door you open or close by hand stays that way while you’re near it, then goes back to working on its own once everyone has left.
 
-### Outside of Bases
+> ### <span style="font-family: Comic Sans MS">Outside of Bases</span>
 
 Turn **Bases Only** off and doors everywhere open and close by themselves. Modes remain a base thing.
 
-### Locked Doors
+> ### <span style="font-family: Comic Sans MS">Locked Doors</span>
 
 *<span style="color: #d9534f">Requires "Bases Only" off.</span>* Doors that need a lockpick or a key stay shut until you pick or unlock them, then behave like any other door. **Bypass Locked Doors** makes them open by themselves too, but that unlocks them for good.
 
-### Settings
+> ### <span style="font-family: Comic Sans MS">Settings</span>
 
 **Shift + F7** opens the settings window. Changes apply at once and every setting explains itself on hover, so here are only the ones worth knowing about beforehand :
 
@@ -78,13 +76,13 @@ Both keys can be changed in the Keys tab of Kiln’s menu.
 
 ---
 
-## Technical
+> ## <span style="font-family: Comic Sans MS">Technical</span>
 
-### Requirements
+> ### <span style="font-family: Comic Sans MS">Requirements</span>
 
 - [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.32.12 or newer**.
 
-### Installation
+> ### <span style="font-family: Comic Sans MS">Installation</span>
 
 1. Close the game.
 2. Add the archive through Kiln.
@@ -92,7 +90,7 @@ Both keys can be changed in the Keys tab of Kiln’s menu.
 
 If you still have the original AutoDoors, turn it off : both would fight over the same doors.
 
-### Compatibility
+> ### <span style="font-family: Comic Sans MS">Compatibility</span>
 
 Made for a world you host, single-player included. The mode key only works for the host.
 
@@ -100,7 +98,7 @@ Made for a world you host, single-player included. The mode key only works for t
 
 ---
 
-## Credits
+> ## <span style="font-family: Comic Sans MS">Credits</span>
 
 - SellTheWorldGames, for the original AutoDoors.
 - The Kiln team, for the loader.

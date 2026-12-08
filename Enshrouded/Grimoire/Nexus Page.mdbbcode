@@ -4,22 +4,20 @@ nexusQuoteHeadings: all
 ---
 <div style="text-align: center">
 
-# <span style="color: #e6a050">Grimoire - Spells and Arrows Slots</span>
+# <span style="color: #e6a050"><span style="font-family: Comic Sans MS">Grimoire - Spells and Arrows Slots</span></span>
 
 </div>
 <div style="text-align: center">
 
-*<span style="color: #e6a050">Why would you keep a Blizzard in your backpack ?</span>*
+*<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Why would you keep a Blizzard in your backpack ?</span></span>*
 
 </div>
 
 <div style="text-align: center">
 
-*The source code for all my Enshrouded mods is available on [GitHub](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)*
+> *<span style="font-family: Comic Sans MS">The source code for all my Enshrouded mods is available on [GitHub](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)</span>*
 
 </div>
-
----
 
 The HUD’s spell and arrow lists have a habit of reordering themselves, and I wanted an order that stays put.
 
@@ -29,9 +27,9 @@ Press **F3** to open the grimoire and fill it. It hooks into the game’s own eq
 
 ---
 
-## Features
+> ## <span style="font-family: Comic Sans MS">Features</span>
 
-### Grimoire Window
+> ### <span style="font-family: Comic Sans MS">Grimoire Window</span>
 
 - Opened with **F3** by default ; size and location are remembered. If [Calibrate](https://www.nexusmods.com/games/enshrouded/mods/408) (formerly Better Spells) is installed, it will open next to it, whether they are opened at the same time or one by one.
 - A **Spells** tab and an **Arrows** tab. In each, the grimoire is on top and what’s in your backpack is listed below.
@@ -41,7 +39,7 @@ Press **F3** to open the grimoire and fill it. It hooks into the game’s own eq
 - Once a kind is in the grimoire, any more of it you loot or craft goes straight in. Take it out and that stops.
   - Each tier of a spell or arrow is its own kind, so lower tier ones never crowd your *carefully curated* Grimoire.
 
-### In the HUD
+> ### <span style="font-family: Comic Sans MS">In the HUD</span>
 
 The spell and arrow lists show what’s in the grimoire, in your order. Anything you never added stays in your backpack and is hidden from the HUD ; turn **Hide Other Spells And Arrows** off to get those back, listed after the grimoire’s.
 
@@ -49,16 +47,16 @@ When a charged spell or a stack of arrows runs out, more of the same is equipped
 
 If the lists only ever show the one you have equipped, Kiln’s HUD lists are off on your setup : the F3 window says so at the top. Update Kiln ; if it is already up to date, another mod may be hooking the same HUD code.
 
-### Settings
+> ### <span style="font-family: Comic Sans MS">Settings</span>
 
 - **Spell Slots** and **Arrow Slots** - how many kinds the grimoire holds. 12 each by default, up to 32.
 - **Mod Enabled** - turn it off to get the game’s own lists back. The grimoire keeps what it holds.
 
 ---
 
-## Caveats
+> ## <span style="font-family: Comic Sans MS">Caveats</span>
 
-### The Equipped One Stays in Your Backpack
+> ### <span style="font-family: Comic Sans MS">The Equipped One Stays in Your Backpack</span>
 
 *<span style="color: #d9534f">**This is a Kiln limitation**. Nothing I can do about that until the API allows a zero-slot solution.</span>*
 
@@ -68,32 +66,32 @@ With nothing equipped and a full backpack, the grimoire can’t equip anything�
 
 The grimoire is kept on death. The equipped spell and arrows are in your backpack and follow the game’s usual rules.
 
-### Removing the Mod
+> ### <span style="font-family: Comic Sans MS">Removing the Mod</span>
 
 The grimoire’s contents are saved with your character, outside your backpack. Without Grimoire installed they stay stored, but you can’t reach them until you install it again.
 
 So before you uninstall : open the grimoire, press **Take All Out** on both tabs (with enough free backpack slots), then save. Turning **Mod Enabled** off doesn’t do that for you.
 
-### Multiplayer
+> ### <span style="font-family: Comic Sans MS">Multiplayer</span>
 
 Each player has their own grimoire, order and settings, and players who don’t have the mod are left alone.
 
 *<span style="color: #7a8291">I tested it in single-player and it was reported working on a dedicated server. Co-op in a player-hosted world should behave the same, but I haven’t tried that one ; report if anything is off.</span>*
 
-### Quiver &amp; Spellbook
+> ### <span style="font-family: Comic Sans MS">Quiver &amp; Spellbook</span>
 
 Don’t run both : they change the same HUD lists. If you’re switching from Quiver &amp; Spellbook, move its hidden spells and arrows back into your backpack and save before you remove it, or they’ll be lost.
 
 ---
 
-## Technical
+> ## <span style="font-family: Comic Sans MS">Technical</span>
 
-### Requirements
+> ### <span style="font-family: Comic Sans MS">Requirements</span>
 
 - [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31 or newer**. With **0.2.0-dev.31.21 or newer**, the HUD list stays in place while you switch, and the grimoire can open next to Calibrate.
 - In multiplayer, the server (or the host) needs Kiln and Grimoire, and so does each player who wants a grimoire.
 
-### Installation
+> ### <span style="font-family: Comic Sans MS">Installation</span>
 
 1. Close the game.
 2. Drop the archive on Kiln.
@@ -104,6 +102,6 @@ The key can be changed in the Keys tab of Kiln’s menu (**Open Grimoire**). You
 
 ---
 
-## Credits
+> ## <span style="font-family: Comic Sans MS">Credits</span>
 
 - The Kiln team, for the loader, its player storage and the HUD list API this mod is built on.

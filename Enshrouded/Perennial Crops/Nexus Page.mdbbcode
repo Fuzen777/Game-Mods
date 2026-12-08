@@ -4,33 +4,31 @@ nexusQuoteHeadings: all
 ---
 <div style="text-align: center">
 
-# <span style="color: #8bc34a">Perennial Crops</span>
+# <span style="color: #8bc34a"><span style="font-family: Comic Sans MS">Perennial Crops</span></span>
 
 </div>
 <div style="text-align: center">
 
-*<span style="color: #8bc34a">Planted it once.</span>*
-*<span style="color: #8bc34a">That should be enough.</span>*
+<span style="font-family: Comic Sans MS">*<span style="color: #8bc34a">Planted it once.</span>*
+*<span style="color: #8bc34a">That should be enough.</span>*</span>
 
 </div>
 
 <div style="text-align: center">
 
-*The source code for all my Enshrouded mods is available on [**GitHub**](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)*
+> *<span style="font-family: Comic Sans MS">The source code for all my Enshrouded mods is available on [**GitHub**](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)</span>*
 
 </div>
 
----
-
-Perennial Crops is my **Kiln** replacement for [Eternal Harvest](https://www.nexusmods.com/enshrouded/mods/287). Eternal Harvest worked decently well, but it didn’t play nice with other mods (since it makes a copy of crops, with their own IDs), so I kept having to patch it (or them) to get along, and being closed source didn’t make that any easier. This one does the same job through Kiln, and its source is open.
+Perennial Crops is my **Kiln** replacement for [Eternal Harvest](https://www.nexusmods.com/enshrouded/mods/287). Eternal Harvest worked decently well, but it didn’t play nice with other mods (since it makes a copy of crops, with their own IDs), so I kept having to patch it (or them) to get along, and being closed-source didn’t make that any easier. This one does the same job through Kiln, and its source is open.
 
 Every planted crop keeps producing after you harvest it, the way bananas, coconuts and coffee already do in vanilla : harvest it, wait for it to regrow, harvest it again. No more replanting the whole field every time.
 
 ---
 
-## Features
+> ## <span style="font-family: Comic Sans MS">Features</span>
 
-### Perennial Crops
+> ### <span style="font-family: Comic Sans MS">Perennial Crops</span>
 
 - Every one-shot crop you plant becomes perennial and gives its full harvest each time it regrows.
 - The game’s own perennials (banana, coconut, coffee, date palm, hazelnut) use the same regrowth time as the rest.
@@ -41,7 +39,7 @@ Every planted crop keeps producing after you harvest it, the way bananas, coconu
 
 These settings are read when the game starts, so a change applies at the next start.
 
-### Area Harvest
+> ### <span style="font-family: Comic Sans MS">Area Harvest</span>
 
 The vanilla game makes you harvest every plant one by one, and Area Harvest left out a fair share of crops (trees, mushrooms…), so Perennial Crops has its own. Harvest one crop by hand and the ripe ones of the same kind around it get harvested too, in a 30 m square by default.
 
@@ -50,7 +48,7 @@ The vanilla game makes you harvest every plant one by one, and Area Harvest left
 
 It only works in a world you host.
 
-### Hit Plants and Fell Trees
+> ### <span style="font-family: Comic Sans MS">Hit Plants and Fell Trees</span>
 
 *<span style="color: #7a8291">Both are experimental : I haven’t tested them in game yet, so please report if anything misbehaves.</span>*
 
@@ -59,19 +57,19 @@ It only works in a world you host.
 
 Both only take plants you planted, in the same square as Area Harvest.
 
-### Settings
+> ### <span style="font-family: Comic Sans MS">Settings</span>
 
 **Shift + F6** opens the settings window. The key can be changed in the Keys tab of Kiln’s menu.
 
 ---
 
-## Technical
+> ## <span style="font-family: Comic Sans MS">Technical</span>
 
-### Requirements
+> ### <span style="font-family: Comic Sans MS">Requirements</span>
 
 - [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.32.28 or newer**.
 
-### Installation
+> ### <span style="font-family: Comic Sans MS">Installation</span>
 
 1. Close the game.
 2. Add the archive through Kiln.
@@ -79,20 +77,20 @@ Both only take plants you planted, in the same square as Area Harvest.
 
 Coming from Eternal Harvest : turn it off first. Its ripe crops in your save come back as the game’s own.
 
-### Compatibility
+> ### <span style="font-family: Comic Sans MS">Compatibility</span>
 
 Every player joining your world needs Kiln and this mod. Area harvest, Hit Plants and Fell Trees only run in a world you host.
 
 *<span style="color: #7a8291">I tested it in single-player.</span>*
 
-### Known Limitations
+> ### <span style="font-family: Comic Sans MS">Known Limitations</span>
 
 - Artichokes stay one-shot : their harvest is random, and a regrowing crop can only give a fixed one.
 - In co-op, players who join you may still see **Repot** on wild plants : Kiln doesn’t send that change to them yet. I haven’t tested it with someone joining.
 
 ---
 
-## Credits
+> ## <span style="font-family: Comic Sans MS">Credits</span>
 
 - Eternal Harvest, for the idea.
 - The Kiln team, for the loader.
