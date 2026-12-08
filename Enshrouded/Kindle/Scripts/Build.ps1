@@ -1,14 +1,14 @@
 <#
 .SYNOPSIS
-Builds Pocket Light, a Kiln mod, and packs it for the Kiln Launcher.
+Builds Kindle, a Kiln mod, and packs it for the Kiln Launcher.
 
 .DESCRIPTION
-Pocket Light puts a light on the player's character with nothing to equip: it plays the game's light-only effect on the character
+Kindle puts a light on the player's character with nothing to equip: it plays the game's light-only effect on the character
 through Kiln, and a key (K by default) switches it. Brightness, radius, color, position, flicker, far fade, an area light and Dusk to
-Dawn are settings (kiln config pocket-light-client.json), applied while playing.
+Dawn are settings (kiln config kindle-client.json), applied while playing.
 
 The script runs the light rule tests (tests\LightRulesTests), builds src\ against Kiln's assemblies in <game>\kiln\host, and puts the
-mod folder in dist\pocket-light (kiln.mod.json, PocketLight.dll and its pdb, and blocks\area-light.json, the area light's effect).
+mod folder in dist\kindle (kiln.mod.json, Kindle.dll and its pdb, and blocks\area-light.json, the area light's effect).
 
 With -Install it also packs that folder as Dist\Install\<Mod Name> <version>.zip (My Mods\Scripts\InstallZip.ps1), to add through the Kiln Launcher; the mod's older zips there are deleted.
 #>

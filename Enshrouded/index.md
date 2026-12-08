@@ -11,5 +11,5 @@
 * [Focus Gain](./Focus%20Gain/index.md)
 * [Grimoire](./Grimoire/index.md)
 * [Perennial Crops](./Perennial%20Crops/index.md)
-* [Pocket Light](./Pocket%20Light/index.md)
+* [Kindle](./Kindle/index.md)
 * [Streamlined Logistics](./Streamlined%20Logistics/index.md)

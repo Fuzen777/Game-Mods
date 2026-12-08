@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using PocketLight;
+using Kindle;
 
 // Checks how the settings' values become a light: colors as text, values outside their ranges, the area light's grid and brightness, Dusk to Dawn,
 // and what the toggle key does.

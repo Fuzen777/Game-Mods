@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 
-namespace PocketLight;
+namespace Kindle;
 
 /// <summary>What the light looks like and where it sits: the settings' values, each inside its range.</summary>
 public readonly record struct LightLook(float Brightness, float RadiusMeters, byte Red, byte Green, byte Blue, float HeightMeters, float ForwardMeters, float Flicker, float FarFadeMeters);

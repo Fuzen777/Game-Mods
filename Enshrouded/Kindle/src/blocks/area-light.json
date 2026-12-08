@@ -1,5 +1,5 @@
 {
-  // Pocket Light's area light: a point light and nothing else, so no glow sprite shows where each light stands.
+  // Kindle's area light: a point light and nothing else, so no glow sprite shows where each light stands.
   // Played at 25 world spots; the mod scales it to the Radius setting (scale = radius / 60) and sets its color and brightness per play.
   // "fog": 0 (Kiln 0.2.0-dev.32.28, kiln#203): no glow in volumetric fog, so foggy caves don't fill with 25 glowing balls; surfaces are lit the same.
   // It needs Kiln's fog patch (on with Kiln's overlay); without it the light glows as before. Older Kilns refuse the unknown key, hence the kiln floor.

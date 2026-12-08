@@ -9,7 +9,7 @@ Source of Fuzen777's Enshrouded mods, shared so other modders can read how they 
 | [Grimoire](Grimoire) | Kiln (C#) | Spells and arrows kept out of the backpack in slots of their own, equipped and listed in your own order |
 | [Focus Gain](Focus%20Gain) | Kiln (C#) | More focus per hit from felling axes, pickaxes and weapons, a wider felling axe spin, cheaper specials and focus for each kill (a Shroudforge Lua mod up to 1.0.5, whose source stays in `src/tool-focus`) |
 | [Perennial Crops](Perennial%20Crops) | Kiln (C#) | Planted crops keep producing after harvest, the way the game's own perennials do, with area harvest of the same kind and a Shift+F6 settings window |
-| [Pocket Light](Pocket%20Light) | Kiln (C#) | A light on your character with nothing to equip |
+| [Kindle](Kindle) | Kiln (C#) | A light on your character with nothing to equip |
 | [Streamlined Logistics](Streamlined%20Logistics) | Kiln (C#) | One list of what the linked chests hold, from anywhere, with moves between them and the backpack |
 
 ## Building

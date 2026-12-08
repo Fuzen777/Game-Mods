@@ -2,16 +2,16 @@ using System;
 using System.Collections.Generic;
 using Kiln;
 
-namespace PocketLight;
+namespace Kindle;
 
 /// <summary>
-/// Pocket Light's own settings window (Open Settings, Shift+F5 by default): every setting, with swatches for the color. It writes through the mod's
+/// Kindle's own settings window (Open Settings, Shift+F5 by default): every setting, with swatches for the color. It writes through the mod's
 /// config (TrySet on Kiln's scheduler), so the Kiln menu, the file and the light follow at once. Kiln remembers where the window was and how big.
 /// Escape closes it.
 /// </summary>
 internal sealed class SettingsWindow : IDisposable
 {
-    private const string Title = "Pocket Light";
+    private const string Title = "Kindle";
     private const string PlacementId = "settings";
     private const float DefaultWidth = 520f;
     private const float DefaultHeight = 640f;

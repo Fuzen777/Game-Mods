@@ -3,7 +3,7 @@ using System.Numerics;
 using System.Threading;
 using Kiln;
 
-namespace PocketLight;
+namespace Kindle;
 
 /// <summary>
 /// A light that follows the player's character with nothing to equip. It plays the game's own light-only effect (a point light, no flame) on the
@@ -12,7 +12,7 @@ namespace PocketLight;
 /// Light key switches it; the settings apply while playing.
 /// Side "client": it runs in the player's game only, and other players don't see the light.
 /// </summary>
-public sealed class PocketLightMod : Mod
+public sealed class KindleMod : Mod
 {
     // The game's light-only effect (the one Radiance uses): a point light with no flame, whose parameters carry intensity, radius, color, flicker,
     // shadows and how far it is seen.
@@ -25,16 +25,16 @@ public sealed class PocketLightMod : Mod
     private const string FarFadeParameter = "distance_fade_far_start";
     // The area light's own effect, built by Kiln from blocks\area-light.json: a point light and nothing else, so no glow sprite shows where each
     // light stands (the game's light-only effect draws one). Its radius is 60 m, scaled down per play; color and brightness are per-play factors.
-    private static readonly VfxId KilnAreaLight = VfxId.Named("pocket-light", "area_light");
+    private static readonly VfxId KilnAreaLight = VfxId.Named("kindle", "area_light");
     private const float KilnAreaRadiusMeters = 60f;
     private const float KilnAreaBrightness = 60f;
     private const string KilnColorParameter = "color";
     private const string KilnBrightnessParameter = "brightness";
 
-    private const string WindowBindingId = "pocket-light.window";
+    private const string WindowBindingId = "kindle.window";
     private const string WindowDefaultKey = "Shift+F5";
 
-    private const string ToggleBindingId = "pocket-light.toggle";
+    private const string ToggleBindingId = "kindle.toggle";
     private const string ToggleDefaultKey = "K";
     // A light that went out by itself (a respawn, a new world) is started again at most this often, changed settings restart it at most this often.
     private const long LostLightWaitMilliseconds = 1000;

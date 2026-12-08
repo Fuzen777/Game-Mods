@@ -3,7 +3,9 @@ bbcodeFormat: nexus
 ---
 <div style="text-align: center">
 
-# <span style="color: #f7995c">Pocket Light</span>
+# <span style="color: #f7995c">Kindle - Your Own Light</span>
+
+*Formerly Pocket Light*
 
 </div>
 <div style="text-align: center">
@@ -22,7 +24,7 @@ bbcodeFormat: nexus
 
 I used [Hands-Free Lantern](https://www.nexusmods.com/enshrouded/mods/235) until it started clashing with Elixir Well Infestations : both rewrite the game’s English texts at startup, and Shroudforge doesn’t like two mods doing that. So I made my own for **Kiln**, which skips that step entirely.
 
-Pocket Light puts a light on your character, with nothing to equip. Press **K** to switch it on or off. It adds no item and writes nothing to your save, and it starts the way you left it.
+Kindle puts a light on your character, with nothing to equip. Press **K** to switch it on or off. It adds no item and writes nothing to your save, and it starts the way you left it.
 
 ---
 

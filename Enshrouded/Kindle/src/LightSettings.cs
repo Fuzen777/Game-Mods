@@ -1,8 +1,8 @@
 using Kiln;
 
-namespace PocketLight;
+namespace Kindle;
 
-/// <summary>The player's settings: kiln config pocket-light-client.json in the profile's config folder, changed from the settings window (Shift+F5),
+/// <summary>The player's settings: kiln config kindle-client.json in the profile's config folder, changed from the settings window (Shift+F5),
 /// the Kiln menu or by saving the file. All of them apply while playing. The keys are LightRules' Key constants, which the window writes.</summary>
 public sealed class LightSettings
 {

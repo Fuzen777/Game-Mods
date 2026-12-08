@@ -4,7 +4,7 @@ Source of Fuzen777's game mods, shared so other modders can read how they work. 
 
 | Game | Mods |
 |---|---|
-| [Enshrouded](Enshrouded) | Auto Doors Kiln, Calibrate, Focus Gain, Grimoire, Perennial Crops, Pocket Light, Streamlined Logistics: Kiln (C#) mods, see its [README](Enshrouded/README.md) |
+| [Enshrouded](Enshrouded) | Auto Doors Kiln, Calibrate, Focus Gain, Grimoire, Kindle, Perennial Crops, Streamlined Logistics: Kiln (C#) mods, see its [README](Enshrouded/README.md) |
 | [Mirthwood](Mirthwood) | Autoloot, Better Archery, Farm Tweaks, Passive Skill Cards |
 
 New games appear here as their mods are published.

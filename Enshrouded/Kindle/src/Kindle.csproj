@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <AssemblyName>PocketLight</AssemblyName>
-    <RootNamespace>PocketLight</RootNamespace>
+    <AssemblyName>Kindle</AssemblyName>
+    <RootNamespace>Kindle</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
