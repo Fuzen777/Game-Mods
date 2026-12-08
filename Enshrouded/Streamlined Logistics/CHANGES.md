@@ -7,6 +7,10 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.5.0
+
+- **Nexus upload of 1.4.3** (asked 8 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 1.4.1 to 1.4.3, everything since the last upload.
+
 ## 1.4.3 (not uploaded)
 
 - **Outline Through Walls on by default** (the user, 8 Dec 2026, after testing it on Kiln 0.2.0-dev.32.29: kiln#202 fixed the frame-rate cost; the setting is to be removed later). `OutlineThroughWalls` defaults to true. Kiln writes every default into `streamlined-logistics-client.json`, so 1.3.0 to 1.4.2 players have the old `false` saved: OnLoad switches a saved false to true once (`TurnOnThroughWallsOnce`) and records it with `outline-through-walls-on.done` in the mod's data folder, so a player who turns it off afterwards keeps off. With it off, the box and name through walls still show as before. Comment and tooltip lose the frame-rate warning.

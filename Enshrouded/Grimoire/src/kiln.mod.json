@@ -1,7 +1,7 @@
 {
   "id": "grimoire",
   "name": "Grimoire - Spells and Arrows Slots",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "Spells and arrows kept out of the backpack in slots of their own, equipped and listed in the HUD in your own order. F3 opens the grimoire. Works in single player, hosted co-op and on dedicated servers (the server needs Grimoire too).",
   "authors": [
     "Fuzen777"
@@ -19,8 +19,7 @@
   },
   "changelog": [
     {
-      "version": "1.3.1",
-      "date": "2026-12-08",
+      "version": "1.4.0",
       "notes": [
         "What's New - Kiln 0.2.0-dev.32.28 or newer now shows what changed in the mod after you update it, in one window at the main menu and on the mod's page in the Kiln menu."
       ]

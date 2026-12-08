@@ -1,7 +1,7 @@
 {
   "id": "focus-gain",
   "name": "Focus Gain",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "Felling axes, pickaxes and weapons give more focus per hit, so their special abilities are ready sooner. One multiplier per kind of gear, a wider felling axe spin, cheaper specials and focus for each kill. Every setting applies while playing.",
   "authors": [
     "Fuzen777"
@@ -19,8 +19,7 @@
   },
   "changelog": [
     {
-      "version": "2.1.1",
-      "date": "2026-12-08",
+      "version": "2.2.0",
       "notes": [
         "What's New - Kiln 0.2.0-dev.32.28 or newer now shows what changed in the mod after you update it, in one window at the main menu and on the mod's page in the Kiln menu."
       ]

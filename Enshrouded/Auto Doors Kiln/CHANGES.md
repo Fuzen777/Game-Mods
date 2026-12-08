@@ -2,6 +2,10 @@
 
 A rebuild of Auto Doors (SellTheWorldGames, closed source) as a Kiln mod, from its described behaviour, not its code. Doors are toggled by sending the game's own `ToggleInteractionEvent {guest, host, offer}` from the mod's ECS program `door_toggle` (`src\kiln.programs.json`); `interaction_toggle_new` flips `ServerToggleState` and `interaction_directional` swings the door away from the guest.
 
+## 1.5.0
+
+- **Nexus upload of 1.4.1** (asked 8 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 1.4.1, everything since the last upload.
+
 ## 1.4.1 (not uploaded)
 
 - **What's new notes** (asked 8 Dec 2026): the manifest's `changelog` (Kiln 0.2.0-dev.32.28 shows it as "What's new" after an update; older Kilns ignore the key), generated from `Changelog.mdbbcode` by `Game Mods\-- Dev\Scripts\Sync-KilnChangelog.ps1`, plus this patch's own entry. No code change.

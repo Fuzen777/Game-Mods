@@ -4,6 +4,10 @@ Kiln mod (C#, id `grimoire`) that keeps spells and arrows out of the backpack in
 
 It was the spellbook of Better Spells (3.3.0-dev.1 to dev.11, 23 and 24 Nov 2026); that history, with what was found in game, is in `..\Better Spells\CHANGES.md`.
 
+## 1.4.0
+
+- **Nexus upload of 1.3.1** (asked 8 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 1.3.1, everything since the last upload.
+
 ## 1.3.1 (not uploaded)
 
 - **What's new notes** (asked 8 Dec 2026): the manifest's `changelog` (Kiln 0.2.0-dev.32.28 shows it as "What's new" after an update; older Kilns ignore the key), generated from `Changelog.mdbbcode` by `Game Mods\-- Dev\Scripts\Sync-KilnChangelog.ps1`, plus this patch's own entry. No code change.

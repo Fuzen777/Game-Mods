@@ -1,7 +1,7 @@
 {
   "id": "kindle",
   "name": "Kindle",
-  "version": "1.1.3",
+  "version": "1.2.0",
   "description": "A light that follows your character, with nothing to equip: press K to switch it on or off, Shift+F5 for its settings. Brightness, radius, color, flicker and position are settings, with an optional area light and Dusk to Dawn. Formerly Pocket Light.",
   "authors": [
     "Fuzen777"
@@ -21,24 +21,11 @@
   },
   "changelog": [
     {
-      "version": "1.1.3",
-      "date": "2026-12-08",
+      "version": "1.2.0",
       "notes": [
-        "New Name - Pocket Light is now Kindle - Your Own Light. Kiln sees it as a new mod: remove Pocket Light, and set your settings again (Shift+F5)."
-      ]
-    },
-    {
-      "version": "1.1.2",
-      "date": "2026-12-08",
-      "notes": [
-        "Off in Shroud - now off by default. If you already use the mod, your saved setting stays as it was: switch it off in the settings (Shift+F5) to match."
-      ]
-    },
-    {
-      "version": "1.1.1",
-      "date": "2026-12-08",
-      "notes": [
+        "New Name - Pocket Light is now Kindle - Your Own Light. Kiln sees it as a new mod: remove Pocket Light, and set your settings again (Shift+F5).",
         "Area Light - its lights no longer glow in fog and mist, so foggy caves no longer fill with glowing balls. The area around you is lit as before. Kiln's overlay must be on (it is by default).",
+        "Off In Shroud - now off by default.",
         "Requirements - now needs Kiln 0.2.0-dev.32.28 or newer.",
         "What's New - Kiln 0.2.0-dev.32.28 or newer now shows what changed in the mod after you update it, in one window at the main menu and on the mod's page in the Kiln menu."
       ]

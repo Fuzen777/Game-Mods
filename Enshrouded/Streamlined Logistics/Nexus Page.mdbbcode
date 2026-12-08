@@ -75,6 +75,7 @@ Empties your backpack into your linked chests, wherever you are. Your hotbars, w
 - **Auto Quick Deposit** - runs by itself when looting leaves you fewer than 5 free slots (configurable).
 - **Always Tidy** - runs after every bit of looting, once you’ve stopped for a couple of seconds.
 - **Auto Salvage** - set rules for Weapons, Shields, Armor and Rings : what matches gets deposited, and the rest can be salvaged as you loot it. It still reaches your inventory first, which means you keep unlocking recipes for what you loot.
+- **Pause In Combat** - all three wait while you’re in a fight, and for a few seconds after.
 
 A report tells you what went where and what had nowhere to go ("No chest named Ores"), and the chests that received something are outlined in the world.
 
@@ -115,7 +116,7 @@ The key can be changed in the Keys tab of Kiln’s menu (**Open Streamlined Logi
 
 ### Requirements
 
-- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31.12 or newer**. Building from linked chests needs **0.2.0-dev.31.16**, skill resets **0.2.0-dev.31.18**, and picking any item of the game in Choose Items **0.2.0-dev.32.24**.
+- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.32.28 or newer**.
 
 ### Installation
 

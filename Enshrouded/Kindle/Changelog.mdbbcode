@@ -1,6 +1,16 @@
 ---
 lintDisable: [ MD041 ]
 ---
+## 1.2.0
+
+```
+New Name - Pocket Light is now Kindle - Your Own Light. Kiln sees it as a new mod: remove Pocket Light, and set your settings again (Shift+F5).
+Area Light - its lights no longer glow in fog and mist, so foggy caves no longer fill with glowing balls. The area around you is lit as before. Kiln's overlay must be on (it is by default).
+Off In Shroud - now off by default.
+Requirements - now needs Kiln 0.2.0-dev.32.28 or newer.
+What's New - Kiln 0.2.0-dev.32.28 or newer now shows what changed in the mod after you update it, in one window at the main menu and on the mod's page in the Kiln menu.
+```
+
 ## 1.1.0
 
 ```

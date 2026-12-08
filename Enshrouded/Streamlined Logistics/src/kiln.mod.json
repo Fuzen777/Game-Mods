@@ -1,7 +1,7 @@
 {
   "id": "streamlined-logistics",
   "name": "Streamlined Logistics",
-  "version": "1.4.3",
+  "version": "1.5.0",
   "description": "All your storage in one place: link chests and see, search, take and store their items from anywhere, favorites first; favorites stay in your backpack; quick deposit sends items to chests named for their category; stations can deposit their output there too. Formerly Remote Chests. Works in a world you host.",
   "authors": [
     "Fuzen777"
@@ -21,25 +21,12 @@
   },
   "changelog": [
     {
-      "version": "1.4.3",
-      "date": "2026-12-08",
+      "version": "1.5.0",
       "notes": [
+        "Pause In Combat - new setting, on by default. Always Tidy, Auto Quick Deposit and Auto Salvage wait while you're in a fight and for 3 s after, then run what they queued. Quick Deposit by hand and the stations' deposits are not held.",
         "Outline Through Walls - now on by default, and switched on once for everyone: Kiln 0.2.0-dev.32.28 fixed the frame rate cost that kept it off. Turn it off again in the Settings tab if you prefer the box and name.",
-        "Requirements - now needs Kiln 0.2.0-dev.32.28 or newer."
-      ]
-    },
-    {
-      "version": "1.4.2",
-      "date": "2026-12-08",
-      "notes": [
+        "Requirements - now needs Kiln 0.2.0-dev.32.28 or newer.",
         "What's New - Kiln 0.2.0-dev.32.28 or newer now shows what changed in the mod after you update it, in one window at the main menu and on the mod's page in the Kiln menu."
-      ]
-    },
-    {
-      "version": "1.4.1",
-      "date": "2026-12-07",
-      "notes": [
-        "Pause In Combat - new setting, on by default. Always Tidy, Auto Quick Deposit and Auto Salvage wait while you're in a fight and for 3 s after, then run what they queued. Quick Deposit by hand and the stations' deposits are not held."
       ]
     },
     {

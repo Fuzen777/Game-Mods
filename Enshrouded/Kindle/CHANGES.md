@@ -6,6 +6,10 @@ How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-34
 
 `Scripts\Build.ps1` runs the tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\kindle`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
+## 1.2.0
+
+- **Nexus upload of 1.1.3** (asked 8 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 1.1.1 to 1.1.3, everything since the last upload.
+
 ## 1.1.3 (not uploaded)
 
 - **Renamed Kindle - Your Own Light** (the user's choice, 8 Dec 2026; called Pocket Light up to 1.1.2). Nobody used the mod yet, so everything was renamed: the My Mods folder (`Kindle`), the id (`kindle`), kiln.mod.json's name ("Kindle") and description, the settings window's title, `Kindle.dll` / `Kindle.csproj`, the namespace and class (`Kindle`, `KindleMod`), the key binding ids (`kindle.window`, `kindle.toggle`), the area light's block id (`kindle`/`area_light`), the settings file (`kindle-client.json`), the Nexus page (title "Kindle - Your Own Light", "Formerly Pocket Light" under it) and the update check (tags `enshrouded/kindle/vX.Y.Z`, asset `kindle-X.Y.Z.zip`). Kiln treats it as a new mod: Pocket Light has to be removed, and its settings are not carried over. The GitHub release `enshrouded/pocket-light/v1.1.0` no longer matches anything. Paths and names in the entries below are those of the time. No other code change.
