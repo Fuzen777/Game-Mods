@@ -1,6 +1,12 @@
 ---
 lintDisable: [ MD041 ]
 ---
+## 1.4.1
+
+```
+HUD Lists - if Kiln can't show the grimoire in the HUD's spell and arrow lists (an outdated Kiln after a game update, or another mod hooking the same HUD code), the F3 window now says "HUD Lists Off: Update Kiln" at the top, with Kiln's reason in its tooltip. Before, the HUD only showed the equipped spell or arrow, with no explanation.
+```
+
 ## 1.4.0
 
 ```

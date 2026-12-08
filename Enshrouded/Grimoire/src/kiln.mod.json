@@ -19,7 +19,15 @@
   },
   "changelog": [
     {
+      "version": "1.4.1",
+      "date": "2026-12-08",
+      "notes": [
+        "HUD Lists - if Kiln can't show the grimoire in the HUD's spell and arrow lists (an outdated Kiln after a game update, or another mod hooking the same HUD code), the F3 window now says \"HUD Lists Off: Update Kiln\" at the top, with Kiln's reason in its tooltip. Before, the HUD only showed the equipped spell or arrow, with no explanation."
+      ]
+    },
+    {
       "version": "1.4.0",
+      "date": "2026-12-08",
       "notes": [
         "What's New - Kiln 0.2.0-dev.32.28 or newer now shows what changed in the mod after you update it, in one window at the main menu and on the mod's page in the Kiln menu."
       ]

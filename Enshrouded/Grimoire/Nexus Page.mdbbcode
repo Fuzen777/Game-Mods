@@ -47,6 +47,8 @@ The spell and arrow lists show what’s in the grimoire, in your order. Anything
 
 When a charged spell or a stack of arrows runs out, more of the same is equipped if the grimoire has some, otherwise the next one in your order.
 
+If the lists only ever show the one you have equipped, Kiln’s HUD lists are off on your setup : the F3 window says so at the top. Update Kiln ; if it is already up to date, another mod may be hooking the same HUD code.
+
 ### Settings
 
 - **Spell Slots** and **Arrow Slots** - how many kinds the grimoire holds. 12 each by default, up to 32.
