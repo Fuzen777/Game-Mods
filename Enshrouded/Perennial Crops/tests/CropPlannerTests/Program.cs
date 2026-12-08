@@ -85,6 +85,22 @@ Check(plan.GrowthOnly == 20, $"20 growth only: 19 felled or chopped, artichoke's
 Check(plan.Skipped == 0, $"nothing skipped (got {plan.Skipped}): " + string.Join(" | ", plan.Report.Where(l => l.StartsWith("SKIPPED", StringComparison.Ordinal))));
 Check(plan.Report.Any(l => l.Contains("T7_Plant_Growth_Artichoke", StringComparison.Ordinal) && l.Contains("stays one-shot", StringComparison.Ordinal)), "artichoke stays one-shot");
 
+// Ripe stages this mod made perennial: what the running mod removes when a wild plant of that template is looted. Never the game's own perennials.
+var made = new HashSet<string>(plan.MadePerennialStages, StringComparer.Ordinal);
+Check(made.Count == 39, $"39 ripe stages made perennial (got {made.Count})");
+Check(made.IsSubsetOf(plan.PerennialStages), "the made perennial stages are perennial stages");
+Check(!made.Any(n => n.Contains("PlayerPlanted", StringComparison.OrdinalIgnoreCase)), "no game perennial (PlayerPlanted_Refill) among them");
+int sharedWithWild = made.Count(n => n.StartsWith("Scatter_Loot_", StringComparison.Ordinal));
+Console.WriteLine($"{sharedWithWild} made perennial ripe stages are Scatter_Loot_ templates wild plants share");
+Check(sharedWithWild == 14, $"14 of them Scatter_Loot_ templates wild plants share (got {sharedWithWild})");
+Check(made.Contains("Scatter_Loot_AncientLand_Plant_Cabbage_01_d") && made.Contains("T1_Plant_Growth_Tomato_Seedling_2_harvest"), "cabbage and tomato among them");
+Check(HarvestRules.RemovesWhenLooted("Scatter_Loot_AncientLand_Plant_Cabbage_01_d", made, false), "wild cabbage: removed when looted");
+Check(!HarvestRules.RemovesWhenLooted("Scatter_Loot_AncientLand_Plant_Cabbage_01_d", made, true), "planted cabbage: kept");
+Check(!HarvestRules.RemovesWhenLooted("Scatter_Loot_AncientLand_Plant_Cabbage_01_d", made, null), "cabbage Kiln can't tell: kept");
+Check(!HarvestRules.RemovesWhenLooted(CropPlanner.HazelnutDonor, made, false), "a wild plant of a template the mod didn't change: the game's own way");
+Check(!HarvestRules.RemovesWhenLooted(null, made, false), "no template name: kept");
+Check(!HarvestRules.AreaTakes(false) && HarvestRules.AreaTakes(true) && HarvestRules.AreaTakes(null), "area harvest: never a wild plant, planted or unknown taken");
+
 // Plants harvested with a hit: the 19 felled or chopped, 13 of them trees. Never the perennials (their ripe stage has a MiningNode next to the refill).
 Check(plan.HitRoots.Count == 19, $"19 planted plants harvested with a hit (got {plan.HitRoots.Count}): {string.Join(", ", plan.HitRoots.Keys)}");
 Check(plan.HitStages.Count(s => s.Value) == 13, $"13 of them trees (got {plan.HitStages.Count(s => s.Value)})");

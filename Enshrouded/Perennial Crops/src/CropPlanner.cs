@@ -52,6 +52,10 @@ public sealed class CropPlan
     /// <summary>The ripe stages that refill (made perennial or already perennial), by template name: what area harvest takes.</summary>
     public List<string> PerennialStages { get; } = new List<string>();
 
+    /// <summary>The ripe stages this mod made perennial (not the game's own perennials), by template name. Many are the template wild plants use
+    /// too (a `Scatter_Loot_*` cattail): the running mod removes a wild one when it is looted, as the game's DestroyOnLoot did.</summary>
+    public List<string> MadePerennialStages { get; } = new List<string>();
+
     /// <summary>The planted plants harvested with a hit (trees, bushes, Aloe, cactus): growth root name to the ripe stage's template name, what area
     /// harvest hits with Kiln's Harvesting.Hit.</summary>
     public SortedDictionary<string, string> HitRoots { get; } = new SortedDictionary<string, string>(StringComparer.Ordinal);
@@ -295,6 +299,7 @@ public static class CropPlanner
             plan.Patches.Add(patch);
             plan.MadePerennial++;
             plan.PerennialStages.Add(stageName);
+            plan.MadePerennialStages.Add(stageName);
             string produce = string.Join(", ", yield.Select(y => $"{y.Count} x {ItemName(read, y.Item)}"));
             plan.Report.Add($"PLANT {rootName}: {timing}; made perennial ({stageName}): {produce} every {Seconds(regrowthSeconds)}");
         }

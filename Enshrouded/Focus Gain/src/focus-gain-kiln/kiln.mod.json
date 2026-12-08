@@ -1,7 +1,7 @@
 {
   "id": "focus-gain",
   "name": "Focus Gain",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Felling axes, pickaxes and weapons give more focus per hit, so their special abilities are ready sooner. One multiplier per kind of gear, a wider felling axe spin, cheaper specials and focus for each kill. Every setting applies while playing.",
   "authors": [
     "Fuzen777"
@@ -16,5 +16,26 @@
     "tagPattern": "enshrouded/focus-gain/v{version}",
     "asset": "focus-gain-{version}.zip",
     "channel": "stable"
-  }
+  },
+  "changelog": [
+    {
+      "version": "2.1.1",
+      "date": "2026-12-08",
+      "notes": [
+        "What's New - Kiln 0.2.0-dev.32.28 or newer now shows what changed in the mod after you update it, in one window at the main menu and on the mod's page in the Kiln menu."
+      ]
+    },
+    {
+      "version": "2.1.0",
+      "date": "2026-12-07",
+      "notes": [
+        "Kiln - Focus Gain is now a Kiln mod and no longer needs Shroudforge. Every setting is in Kiln's menu and applies while you play, no restart needed.",
+        "Upgrading - turn off or remove the Shroudforge version (the tool-focus folder) first, or focus gets multiplied twice. Your F9 settings don't carry over.",
+        "Focus multipliers - one per kind of gear instead of Tool and Weapon: Felling Axe and Pickaxe (3 by default), Melee, Bow, Magic and Unarmed (2 by default).",
+        "Special Cost - new Weapon Special Cost Multiplier and Tool Special Cost Multiplier settings, at 1 (vanilla) by default. Lower them to make specials cheaper.",
+        "Focus On Kill - new setting, off by default. The killing blow on an enemy or an animal gives you that much focus. Single-player or a world you host only.",
+        "Mod Icon - the mod now shows its own icon in Kiln's mod list."
+      ]
+    }
+  ]
 }

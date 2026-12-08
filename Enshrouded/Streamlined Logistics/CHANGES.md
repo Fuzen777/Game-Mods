@@ -7,6 +7,13 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.4.2 (not uploaded)
+
+- **What's new notes** (asked 8 Dec 2026): the manifest's `changelog` (Kiln 0.2.0-dev.32.28 shows it as "What's new" after an update; older Kilns ignore the key), generated from `Changelog.mdbbcode` by `Game Mods\-- Dev\Scripts\Sync-KilnChangelog.ps1`, plus this patch's own entry. No code change. 1.4.1 (Pause In Combat) gets its own hand-written entry, since it is not in `Changelog.mdbbcode` yet.
+
+> [!warning]
+> Not yet seen in game.
+
 ## 1.4.1
 
 - **Pause In Combat** (the user, 7 Dec 2026: Always Tidy's deposits and their toasts kept coming mid-fight). New setting **Pause In Combat** (`pauseInCombat`, on by default), in the Settings tab under Tidy Delay. While the game marks the local player `InCombat` (`PlayerStates.Check(player, PlayerStateId.InCombat)`, Kiln.Players), and 3 s after, Always Tidy, Auto Quick Deposit and Auto Salvage wait; what they queued runs once the fight is over. Quick Deposit by hand (G twice), Quick Stack Stations and Station Auto Deposit are not held. kiln.log says `pause in combat: in combat, ...` and `... out of combat, ...` at each change. A state Kiln can't read counts as not in combat. Not a frame-rate fix: in the fight that prompted it (Kiln 32.27) SL cost 1 to 11 ms/s, about 0.2 ms per server step at most.

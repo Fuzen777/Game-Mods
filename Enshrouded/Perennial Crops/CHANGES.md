@@ -78,3 +78,18 @@ The 64 planted growth roots of game build 26430625: 5 perennials, 40 one-shot cr
 ## 1.2.0
 
 - **Nexus upload of 1.1.1** (asked 7 Dec 2026): no code change; the version moved and the mod icon ships. `Changelog.mdbbcode` covers 1.1.1 (no boot failure with ShroudForge in Kiln mode) and the icon; the Nexus page's Compatibility says crops stay vanilla in that mode.
+
+---
+
+## 1.2.1 (not uploaded)
+
+- **Wild plants are the game's own again** (asked 8 Dec 2026, Kiln 0.2.0-dev.32.28's `Kiln.Queries.Crops`, kiln#199). 14 of the ripe stages made perennial are `Scatter_Loot_*` templates that wild plants share (cattails, reed, pumpkin, yellow fog mushroom, algae, papyrus, shiitake, the Albaneve crops...), so since 1.0.0 wild cattails, reeds, pumpkins and the like refilled too. The patches still change the shared template (a private clone still can't take copied components), but in a hosted world a hand loot of an entity whose template is one this mod made perennial (`MadePerennialStages`, 39, new in `plan.json`) is checked with `Crops.IsPlanted`: when Kiln says wild (`false`), the mod waits for the game to accept the loot (`InteractionResultEvent`), then removes the entity with `Spawn.Destroy` once its inventory is empty (`InventoryEmptyState`) or 1.5 s after, as the game's `DestroyOnLoot` did. Kiln's "can't tell" (`null`) leaves it alone. Wild plants looted before this version stay until looted again. Not reproduced: `DestroyOnLoot`'s own sound and effect on removal.
+- **Area harvest takes planted crops only**: a wild one never starts it and is never taken. Rules in `HarvestRules.RemovesWhenLooted` and `AreaTakes`.
+- **Fallback**: without `queries.crops` (a joined client, or Kiln's crops not up) kiln.log says once per world that wild plants refill like planted ones, and 1.2.0's behaviour stays.
+- **Kiln-mode boot**: Kiln 32.28 answers `template:`/`item:`/`names:` reads in a kiln-mode `OnBoot` (kiln#200), so the "switch ShroudForge back to the default" line is gone; a planning failure still logs Kiln's reason.
+- **Kiln floor**: `apiVersion` 0.2.50 and `"kiln": ">=0.2.0-dev.32.28"` (Crops is mod API 0.2.50).
+- **What's new notes**: the manifest's `changelog` (Kiln 0.2.0-dev.32.28 shows it as "What's new" after an update; older Kilns ignore the key), generated from `Changelog.mdbbcode` by `Game Mods\-- Dev\Scripts\Sync-KilnChangelog.ps1`, plus this patch's own entry.
+- Tests: 39 made-perennial stages, 14 of them `Scatter_Loot_*`, none of the game's perennials, and the wild-removal and area rules.
+
+> [!warning]
+> Not yet seen in game: what `Spawn.Destroy` does to a world-placed wild plant across a save (whether it comes back as after the game's own loot).

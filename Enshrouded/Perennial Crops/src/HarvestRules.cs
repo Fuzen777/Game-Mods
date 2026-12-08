@@ -39,6 +39,23 @@ public static class HarvestRules
         return anyCrop || string.Equals(harvested, candidate, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Whether a looted entity is a wild plant to remove, as the game's DestroyOnLoot did before this mod took it off the shared template: its
+    /// template is one this mod made perennial, and Kiln says it is not a planted crop (<paramref name="planted"/> false). Kiln's "don't know"
+    /// (null) leaves it alone: a planted crop must never be removed.
+    /// </summary>
+    public static bool RemovesWhenLooted(string? template, IReadOnlySet<string> madePerennialStages, bool? planted)
+    {
+        return planted == false && !string.IsNullOrEmpty(template) && madePerennialStages.Contains(template);
+    }
+
+    /// <summary>Whether area harvest may take (or start from) a crop: anything but a plant Kiln says is wild. Without Kiln's crop answers (null)
+    /// it keeps the 1.2.0 behaviour and takes it.</summary>
+    public static bool AreaTakes(bool? planted)
+    {
+        return planted != false;
+    }
+
     /// <summary>The area setting as used: 1 to 100 m, the default when it isn't a number.</summary>
     public static double AreaMeters(double configured)
     {

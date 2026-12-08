@@ -1,12 +1,15 @@
 {
   "id": "pocket-light",
   "name": "Pocket Light",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "A light that follows your character, with nothing to equip: press K to switch it on or off, Shift+F5 for its settings. Brightness, radius, color, flicker and position are settings, with an optional area light and Dusk to Dawn.",
   "authors": [
     "Fuzen777"
   ],
-  "apiVersion": "0.2.37",
+  "apiVersion": "0.2.50",
+  "dependencies": {
+    "kiln": ">=0.2.0-dev.32.28"
+  },
   "side": "client",
   "entryAssembly": "PocketLight.dll",
   "updates": {
@@ -15,5 +18,24 @@
     "tagPattern": "enshrouded/pocket-light/v{version}",
     "asset": "pocket-light-{version}.zip",
     "channel": "stable"
-  }
+  },
+  "changelog": [
+    {
+      "version": "1.1.1",
+      "date": "2026-12-08",
+      "notes": [
+        "Area Light - its lights no longer glow in fog and mist, so foggy caves no longer fill with glowing balls. The area around you is lit as before. Kiln's overlay must be on (it is by default).",
+        "Requirements - now needs Kiln 0.2.0-dev.32.28 or newer.",
+        "What's New - Kiln 0.2.0-dev.32.28 or newer now shows what changed in the mod after you update it, in one window at the main menu and on the mod's page in the Kiln menu."
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-12-07",
+      "notes": [
+        "First release.",
+        "Mod Icon - the mod now shows its own icon in Kiln's mod list."
+      ]
+    }
+  ]
 }

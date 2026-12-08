@@ -6,6 +6,15 @@ How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-34
 
 `Scripts\Build.ps1` runs the tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\pocket-light`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
+## 1.1.1 (not uploaded)
+
+- **No glowing balls in fog** (asked 8 Dec 2026, Kiln 0.2.0-dev.32.28, kiln#203): the Area Light's block (`blocksrea-light.json`) sets `"fog": 0`, so its 25 point lights no longer light the volumetric fog (they showed as glowing balls in foggy caves); surfaces are lit the same. It needs Kiln's fog patch, on with Kiln's overlay; where it doesn't run the lights glow as before. The character's own light is the game's light-only effect, not a block of ours, so it keeps the game's fog glow. No setting: a block's light is cooked once, so a per-play fog value would need a second block.
+- **Kiln floor**: Kiln.Blocks refuses unknown keys (`JsonUnmappedMemberHandling.Disallow`), so an older Kiln would refuse the block: `apiVersion` 0.2.50 and `"kiln": ">=0.2.0-dev.32.28"`.
+- **What's new notes** (asked 8 Dec 2026): the manifest's `changelog` (Kiln 0.2.0-dev.32.28 shows it as "What's new" after an update; older Kilns ignore the key), generated from `Changelog.mdbbcode` by `Game Mods\-- Dev\Scripts\Sync-KilnChangelog.ps1`, plus this patch's own entry.
+
+> [!warning]
+> Not yet seen in game.
+
 ## 1.1.0
 
 - **First Nexus release** (asked 7 Dec 2026): 1.0.6 with its version moved and the mod icon in the archive. New `Changelog.mdbbcode` and `Nexus Page.mdbbcode`, symlinked into `Dist`. The page's requirement (Kiln 0.2.0-dev.32.9) comes from the manifest's mod API 0.2.37.

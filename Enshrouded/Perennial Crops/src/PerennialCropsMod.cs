@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Kiln;
 
@@ -11,7 +12,8 @@ namespace PerennialCrops;
 /// Makes every planted crop perennial the way the game makes its own (banana, coconut, coffee, date palm, hazelnut): the ripe stage keeps its
 /// inventory and refills it on a timer instead of being destroyed when looted. The changes are Kiln resource patches on the game's own templates,
 /// staged in OnBoot from the crop settings and written before the game reads its data. A crop's ripe stage is often the template its wild version
-/// uses too, so wild crops of those kinds refill as well (Kiln cannot copy the refill parts onto a private clone yet).
+/// uses too (Kiln cannot copy the refill parts onto a private clone yet), so in a hosted world the mod asks Kiln's Crops which looted plants are
+/// wild and removes those once looted, as the game's DestroyOnLoot did; without Kiln's crop answers wild crops of those kinds refill as well.
 /// Which item a refill gives is a reference, which resource patches cannot set: OnBoot keeps the plan in the mod's data folder and the running mod
 /// sets those through Kiln's game data once the world's content is ready.
 /// While a world is hosted, harvesting a perennial crop by hand also harvests the ripe ones of the same kind around it (area harvest), and
@@ -30,6 +32,9 @@ public sealed class PerennialCropsMod : Mod
     private const string TooManyPending = "Gameplay.Inject: too many pending requests";
     // Harvesting hits sent per step: a big area of trees falls over a few steps instead of all at once.
     private const int HitsPerStep = 8;
+    // A looted wild plant is removed once its produce has left, or this long after the game accepted the loot (a template without the empty state).
+    private const long WildRemoveMilliseconds = 1_500;
+    private const string CropsCapability = "queries.crops";
 
     private ModConfig<CropSettings>? _crops;
     private ModConfig<HarvestSettings>? _harvest;
@@ -51,6 +56,13 @@ public sealed class PerennialCropsMod : Mod
     private readonly Queue<(EntityId Player, EntityId Plant)> _hitPending = new Queue<(EntityId, EntityId)>();
     private int _hitLines;
     private int _hitFailLines;
+    private HashSet<string> _madeStages = new HashSet<string>(StringComparer.Ordinal);
+    private bool? _cropsReady;
+    private bool _cropsMissingLogged;
+    // Wild plants looted by hand: waiting for the game's answer, then for their produce to leave (removed once empty, or after WildRemoveMilliseconds).
+    private readonly Dictionary<uint, long> _wildLooted = new Dictionary<uint, long>();
+    private readonly Dictionary<uint, (EntityId Plant, long AcceptedAt)> _wildAccepted = new Dictionary<uint, (EntityId, long)>();
+    private int _wildLines;
     private UiWindow? _window;
     private KeyBinding? _windowKey;
 
@@ -89,11 +101,6 @@ public sealed class PerennialCropsMod : Mod
             File.WriteAllText(planPath, JsonSerializer.Serialize(new PlanRecord(Copy(settings), new List<ItemRecord>(), new List<string>())));
             string kiln = readFailure != null ? $" (Kiln: {readFailure})" : "";
             Log.Error($"every crop stays the game's own this session: {e.Message}{kiln}");
-            if (readFailure != null && readFailure.Contains("archive generation", StringComparison.Ordinal))
-            {
-                Log.Error("this start runs ShroudForge mods in Kiln mode, where Kiln cannot read the game's templates before the game starts yet: " +
-                          "choose Kiln's bundled ShroudForge (\"Back to the default\") on the launcher's ShroudForge card, then Play, to use Perennial Crops");
-            }
             return;
         }
         var definitions = BootDefinitions.For(boot);
@@ -129,6 +136,7 @@ public sealed class PerennialCropsMod : Mod
         var items = plan.Items.Select(i => new ItemRecord(i.Template, i.TemplateName, i.Slot, i.Item)).ToList();
         File.WriteAllText(planPath, JsonSerializer.Serialize(new PlanRecord(Copy(settings), items, plan.PerennialStages)
         {
+            MadePerennialStages = new List<string>(plan.MadePerennialStages),
             HitRoots = new Dictionary<string, string>(plan.HitRoots, StringComparer.Ordinal),
             HitStages = new Dictionary<string, bool>(plan.HitStages, StringComparer.Ordinal),
         }));
@@ -169,6 +177,7 @@ public sealed class PerennialCropsMod : Mod
         }
         _bootCrops = plan.Settings;
         _perennialStages = new HashSet<string>(plan.PerennialStages ?? new List<string>(), StringComparer.Ordinal);
+        _madeStages = new HashSet<string>(plan.MadePerennialStages ?? new List<string>(), StringComparer.Ordinal);
         _hitRoots = new Dictionary<string, string>(plan.HitRoots ?? new Dictionary<string, string>(), StringComparer.Ordinal);
         _hitStages = new Dictionary<string, bool>(plan.HitStages ?? new Dictionary<string, bool>(), StringComparer.Ordinal);
         StartAreaHarvest();
@@ -192,6 +201,8 @@ public sealed class PerennialCropsMod : Mod
         _queuedAt.Clear();
         _hitPending.Clear();
         _hitAt.Clear();
+        _wildLooted.Clear();
+        _wildAccepted.Clear();
         _windowKey?.Dispose();
         _windowKey = null;
     }
@@ -283,8 +294,22 @@ public sealed class PerennialCropsMod : Mod
             _queuedAt.Remove(e.Host.Value);
             return;
         }
+        if (!Lifecycle.IsServerRunning || !e.ByPlayer || e.Guest.Value == 0 || e.Host.Value == 0)
+        {
+            return;
+        }
+        if (_madeStages.Count > 0 && CropsReady())
+        {
+            string? template = Spawn.Inspect(e.Host)?.TemplateName;
+            if (template != null && _madeStages.Contains(template) && HarvestRules.RemovesWhenLooted(template, _madeStages, Planted(e.Host)))
+            {
+                // A wild plant sharing a ripe stage this mod made perennial: removed once looted, as the game's DestroyOnLoot did. No area harvest.
+                _wildLooted[e.Host.Value] = Environment.TickCount64;
+                return;
+            }
+        }
         HarvestSettings? settings = _harvest?.Value;
-        if (settings == null || !settings.AreaHarvest || !Lifecycle.IsServerRunning || !e.ByPlayer || e.Guest.Value == 0 || e.Host.Value == 0 || !HarvestReady())
+        if (settings == null || !settings.AreaHarvest || !HarvestReady())
         {
             return;
         }
@@ -313,6 +338,14 @@ public sealed class PerennialCropsMod : Mod
     [Subscribe]
     private void OnResult(InteractionResultEvent e)
     {
+        if (_wildLooted.Remove(e.Host.Value))
+        {
+            if (e.Accepted)
+            {
+                _wildAccepted[e.Host.Value] = (e.Host, Environment.TickCount64);
+            }
+            return;
+        }
         if (!_queuedAt.Remove(e.Host.Value) || e.Accepted || _declineLines >= MaxDiagnosticLines)
         {
             return;
@@ -328,6 +361,8 @@ public sealed class PerennialCropsMod : Mod
         _missingLogged = false;
         _hitReady = null;
         _hitMissingLogged = false;
+        _cropsReady = null;
+        _cropsMissingLogged = false;
         Forget();
     }
 
@@ -343,12 +378,15 @@ public sealed class PerennialCropsMod : Mod
         _queuedAt.Clear();
         _hitPending.Clear();
         _hitAt.Clear();
+        _wildLooted.Clear();
+        _wildAccepted.Clear();
     }
 
     private void OnTick(in TickInfo _)
     {
         SendPending();
         SendHits();
+        RemoveLootedWild();
     }
 
     private void QueueAround(EntityId player, EntityId trigger, EntityInfo triggerCrop, HarvestSettings settings, bool lootAll)
@@ -370,6 +408,7 @@ public sealed class PerennialCropsMod : Mod
         // More entities in the box than one query returns: look at every entity with an interaction instead.
         IEnumerable<EntityId> candidates = found.Truncated ? Ecs.All<Ecs.InteractionOfferRuntime>() : found.Entities;
         int queued = 0, regrowing = 0, notOffered = 0;
+        bool knowsWild = CropsReady();
         foreach (EntityId candidate in candidates)
         {
             if (candidate.Value == 0 || candidate == trigger || _queuedAt.ContainsKey(candidate.Value))
@@ -378,7 +417,8 @@ public sealed class PerennialCropsMod : Mod
             }
             EntityInfo? crop = Spawn.Inspect(candidate);
             if (crop == null || !HarvestRules.Takes(triggerCrop.TemplateName, crop.TemplateName, _perennialStages, settings.HarvestAnyCrop)
-                || !HarvestRules.InSquare(center.X, center.Z, crop.Position.X, crop.Position.Z, areaMeters))
+                || !HarvestRules.InSquare(center.X, center.Z, crop.Position.X, crop.Position.Z, areaMeters)
+                || knowsWild && !HarvestRules.AreaTakes(Planted(candidate)))
             {
                 continue;
             }
@@ -423,6 +463,82 @@ public sealed class PerennialCropsMod : Mod
                 Log.Warn($"could not send the harvest of entity {next.Crop.Value}: {error.Message}");
             }
             _pending.Dequeue();
+        }
+    }
+
+    // ---- wild plants of the shared ripe stages ------------------------------------------------------------------------------
+
+    /// <summary>Whether Kiln can tell planted crops from wild plants in the world being hosted (Kiln.Queries' Crops: a server world, Kiln
+    /// 0.2.0-dev.32.28 or newer). Without it, wild plants of the shared ripe stages refill like planted ones, as in 1.2.0; said once per world.</summary>
+    private bool CropsReady()
+    {
+        if (_cropsReady == true)
+        {
+            return true;
+        }
+        if (Capabilities.Is(CropsCapability) && Capabilities.Is("kiln.spawn"))
+        {
+            _cropsReady = true;
+            Log.Info($"wild plants: removed once looted for the {_madeStages.Count} ripe stages this mod made perennial; planted crops refill");
+            return true;
+        }
+        if (!_cropsMissingLogged)
+        {
+            _cropsMissingLogged = true;
+            Log.Warn($"wild plants of the crops this mod changed refill like planted ones here: {CropsCapability} (Kiln's crops, a hosted world) or kiln.spawn not available");
+        }
+        return false;
+    }
+
+    /// <summary>Kiln's answer for an entity: true planted, false wild, null when Kiln can't tell (or the call fails), which leaves it alone.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool? Planted(EntityId entity)
+    {
+        try
+        {
+            return Crops.IsPlanted(entity);
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Removes the wild plants whose loot the game accepted, once their produce has left (or after a short wait).</summary>
+    private void RemoveLootedWild()
+    {
+        if (_wildAccepted.Count == 0)
+        {
+            return;
+        }
+        long now = Environment.TickCount64;
+        Expire(_wildLooted, now);
+        foreach ((uint id, (EntityId plant, long acceptedAt)) in _wildAccepted.ToList())
+        {
+            bool empty = Ecs.Available && Ecs.TryGet(plant, out Ecs.InventoryEmptyState inventory) && inventory.isEmpty;
+            if (!empty && now - acceptedAt < WildRemoveMilliseconds)
+            {
+                continue;
+            }
+            _wildAccepted.Remove(id);
+            string name = Spawn.Inspect(plant)?.TemplateName ?? "entity " + id;
+            try
+            {
+                bool removed = Spawn.Destroy(plant);
+                if (_wildLines < MaxDiagnosticLines)
+                {
+                    _wildLines++;
+                    Log.Info(removed ? $"wild {name} looted: removed" : $"wild {name} looted: already gone");
+                }
+            }
+            catch (Exception error) when (error is InvalidOperationException || error is KilnUnavailableException || error is ArgumentException)
+            {
+                if (_wildLines < MaxDiagnosticLines)
+                {
+                    _wildLines++;
+                    Log.Warn($"wild {name} looted but not removed (it will regrow): {error.Message}");
+                }
+            }
         }
     }
 
@@ -723,5 +839,8 @@ public sealed class PerennialCropsMod : Mod
 
         /// <summary>Their ripe stages: true for a tree.</summary>
         public Dictionary<string, bool>? HitStages { get; init; }
+
+        /// <summary>The ripe stages this mod made perennial, which wild plants may share (null in a plan from 1.2.0 or older).</summary>
+        public List<string>? MadePerennialStages { get; init; }
     }
 }
