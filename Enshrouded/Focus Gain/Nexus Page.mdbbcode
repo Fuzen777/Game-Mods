@@ -26,23 +26,34 @@ So Focus Gain fills the bar faster : three times as fast with felling axes and
 
 > ## <span style="font-family: Comic Sans MS">Features</span>
 
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Focus</span></span>**
+
 - **Felling axes and pickaxes** - 9 focus per hit instead of 3.
 - **Weapons** - 6 to 10 focus per hit instead of 3 to 5, depending on the weapon. Unarmed hits count too.
-- **Felling axe special** - the spin reaches 6 m around you instead of 3 m.
 - **Cheaper specials** - **Weapon Special Cost Multiplier** and **Tool Special Cost Multiplier** lower what a special costs. Vanilla by default.
 - **Focus On Kill** - off by default. The killing blow on an enemy or an animal gives you that much focus. Only in single-player or a world you host.
 
 Each kind of gear has its own focus multiplier, up to ×20 : felling axes, pickaxes, melee weapons, bows, magic (staffs and wands) and unarmed. The spin’s range goes up to ×4, and ×1 is vanilla. Everything is in Kiln’s menu (**Mods**, **Focus Gain**) and applies while you play.
 
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Axe Special</span></span>**
+
+The mod allows you to increase the range of the special. Useful to cut down whole forests or break items in an outpost without making it a chore.
+
+Why is it here ? I needed it at some point, so since it was here already, I decided to leave it in.
+
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Configuration</span></span>**
+
+No dedicated menu ; use Kiln’s.
+
 ---
 
 > ## <span style="font-family: Comic Sans MS">Technical</span>
 
-> ### <span style="font-family: Comic Sans MS">Requirements</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Requirements</span></span>**
 
 - [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31 or newer**.
 
-> ### <span style="font-family: Comic Sans MS">Installation</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Installation</span></span>**
 
 1. Close the game.
 2. Add the archive through Kiln.
@@ -52,7 +63,7 @@ To install it by hand, extract the archive into **Enshrouded\\kiln\\mods**, so y
 
 Coming from the Shroudforge version (1.0.5 and earlier) ? Remove it first (its folder is **mods\\tool-focus**), or focus gets multiplied twice. Its F9 settings don’t carry over.
 
-> ### <span style="font-family: Comic Sans MS">Compatibility</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Compatibility</span></span>**
 
 - Your saves aren’t touched : remove the mod whenever you want and focus gain goes back to vanilla.
 - Other mods that change the focus given per hit, or the felling axe special, may conflict with it.

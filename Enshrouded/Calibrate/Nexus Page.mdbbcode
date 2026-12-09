@@ -5,13 +5,17 @@ bbcodeFormat: nexus
 
 # <span style="color: #e6a050"><span style="font-family: Comic Sans MS">Calibrate - Build Your Own Balance</span></span>
 
-*<span style="font-family: Comic Sans MS">Formerly Better Spells</span>*
-
 </div>
 <div style="text-align: center">
 
 *<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Installed way too many mods and now the balance is a mess ?</span></span>*
 *<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Maybe Calibrate can help. Or break it even more.</span></span>*
+
+</div>
+
+<div style="text-align: center">
+
+*<span style="font-family: Comic Sans MS">Formerly Better Spells</span>*
 
 </div>
 
@@ -25,15 +29,15 @@ Calibrate gives you full control over your spells, arrows, gems and even skills.
 
 One easy case is Radiant Aura : when you first get it, it feels super strong but since it scales off Intelligence, it eventually falls off to the point of irrelevance. With Calibrate, you can change that curve so it remains useful (or OP) even at level 50.
 
-Simply press **F3** and explore the tabs. Spells, Arrows and Gems change live, skills usually require a quick trip to the main menu. Everything starts at its vanilla value, so you can start from a blank slate and only change what *you* want to change.
+Simply press **<span style="color: #3e9974">F3</span>** and explore the tabs. Spells, Arrows and Gems change live, skills usually require a quick trip to the main menu. Everything starts at its vanilla value, so you can start from a blank slate and only change what *you* want to change.
 
 ---
 
 > ## <span style="font-family: Comic Sans MS">Features</span>
 
-> ### <span style="font-family: Comic Sans MS">Settings Windows</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Settings Windows</span></span>**
 
-- Accessed with **F3** by default ; size and location are remembered. If [Grimoire](https://www.nexusmods.com/enshrouded/mods/415) is installed, it will open next to it. Both are bound to F3 by default so they’ll always open together.
+- Accessed with **<span style="color: #3e9974">F3</span>** by default ; size and location are remembered. If [Grimoire](https://www.nexusmods.com/enshrouded/mods/415) is installed, it will open next to it. Both are bound to F3 by default so they’ll always open together.
 - **Tabs**
   - **Spells** are categorized by Element and Type (Fire, Ice, Lightning, Shroud, Summons…)
   - **Arrows** has one card per kind of arrow, plus All Arrows
@@ -44,13 +48,13 @@ Simply press **F3** and explore the tabs. Spells, Arrows and Gems change live, s
 - Use the ± controls or the mouse wheel to tweak the numbers. Combine them with Shift for 10 steps or Ctrl for 100 steps.
 - Every modified entry is marked by a dot so they’re easy to identify.
 
-> ### <span style="font-family: Comic Sans MS">Spell Stats</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Spell Stats</span></span>**
 
 Picking a spell opens a second window next to the settings with what it actually does : hit, critical hit, crit chance, hits per cast, damage per cast, charge and fire time, and the effects it puts on. Your attributes, gear, skills and settings are all taken into account, against a target with no armor or weakness, so you can see what a tweak does without casting it.
 
-Numbers marked **~** are Calibrate’s own estimates, where Kiln can’t work them out yet ; hover one to see what it leaves out. It only works in a world you host.
+Numbers marked **\~** are Calibrate’s own estimates, where Kiln can’t work them out yet ; hover one to see what it leaves out. It only works in a world you host.
 
-> ### <span style="font-family: Comic Sans MS">Spells</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Spells</span></span>**
 
 Each spell has multipliers for whatever applies to it : Mana Cost, Cast Time, Damage, Duration, Radius and, for anything you summon, Health. They go down as well as up (×0.1 to ×10 for most, ×50 for Damage).
 
@@ -71,7 +75,7 @@ Some spells get a few extras :
 - **Fire Pillar**, **Blizzard** and **Shroud Beam** - Tick Rate, how often they hit. Each hit keeps its full damage, so lower their Damage if you don’t want them to melt everything.
 - **Items** - Skull Vessel, Fire Wisp Scroll, Meteor Shower Scroll and Crawler Bomb are in as well, since they are spells in disguise. Vessels and wisp scrolls can give up to 5 per use.
 
-> ### <span style="font-family: Comic Sans MS">Arrows</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Arrows</span></span>**
 
 The **All Arrows** card sets the Damage, Speed and Lifetime of every arrow. Each kind also has its own card (Standard, Cutting, Blunt, Eternal, Poison, Explosive, Shroud, Stun and Flare) with a Damage of its own that stacks with All Arrows’. Changes apply to the next arrows you shoot.
 
@@ -83,7 +87,7 @@ Some kinds get a few extras :
 - **Eternal** - Mana Cost, the mana each shot drains.
 - **Flare** - Light Duration, how long it keeps things lit.
 
-> ### <span style="font-family: Comic Sans MS">Gems</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Gems</span></span>**
 
 All 28 obtainable gems are there. You can change the damage of the ones that deal some, and pretty much every other number a gem has : durations, cooldowns, chances, regeneration, armor…
 
@@ -93,7 +97,7 @@ A gem picks up its new values the next time you equip its weapon or switch to it
 
 *<span style="color: #7a8291">I only tested a small batch of gems since they aren’t super easy to come by ; report if anything is off.</span>*
 
-> ### <span style="font-family: Comic Sans MS">Skills</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Skills</span></span>**
 
 This tab covers what your skill tree gives you : damage bonuses, attributes, auras, critical chance, resistances, armor, mana and stamina gains, healing…
 
@@ -107,11 +111,11 @@ Not everything was thoroughly tested since there are *a lot* of different effect
 
 > ## <span style="font-family: Comic Sans MS">Technical</span>
 
-> ### <span style="font-family: Comic Sans MS">Requirements</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Requirements</span></span>**
 
 - [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31.16 or newer**. Spell Stats needs **0.2.0-dev.32.25**.
 
-> ### <span style="font-family: Comic Sans MS">Installation</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Installation</span></span>**
 
 1. Close the game.
 2. Drop the archive on Kiln.
@@ -119,13 +123,13 @@ Not everything was thoroughly tested since there are *a lot* of different effect
 
 The key can be changed in the Keys tab of Kiln’s menu (**Open Settings Window**). Your settings live in Kiln’s profile and survive mod updates.
 
-> ### <span style="font-family: Comic Sans MS">Compatibility</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Compatibility</span></span>**
 
 - Made and tested in single-player and in worlds you host. Not tested on dedicated servers.
 - Other mods that change the same spell values will stack with these or overwrite them.
 - Gem damage is decided by the host. Other players only see the new numbers in tooltips if they run Kiln too.
 
-> ### <span style="font-family: Comic Sans MS">Known Limitations</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Known Limitations</span></span>**
 
 - Damage multiplies the spell’s own share of the damage, not your staff’s.
 - Shroud Meteor’s ground cursor keeps its size when you raise its Radius (the impact area does grow). Growing it increased the terrain destruction area, which led to temporary freezes. Fun, but not something you’d actually want to deal with.
@@ -134,9 +138,9 @@ The key can be changed in the Keys tab of Kiln’s menu (**Open Settings Window*
 - Skeleton Health may not follow the multiplier exactly.
 - Ice Totem’s chill keeps its normal length when you raise Totem Duration.
 - Heal spells aren’t covered yet… Might do them later.
-- **Spell Stats** isn’t working 100% as intended yet. Kiln can’t work out every number, especially for spells that also damage terrain (most of them), so some show a dash or Calibrate’s own estimate, marked ~. Estimates are rougher : a hit’s estimate is the spell’s base damage, before your attributes, crits and the target. Two Kiln limits worth knowing :
-  - With your staff sheathed, Kiln can’t read your character, so Charge Time and Fire Time only show Calibrate’s ~ estimate until you draw the staff. Its perks only count while you hold it too.
-  - For upgraded spells kept in the Grimoire, Kiln ignores the spell’s upgrades (the cast time perk, for instance), while it reads them for spells in your inventory. Calibrate fills in ~ estimates there as well.
+- **Spell Stats** isn’t working 100% as intended yet. Kiln can’t work out every number, especially for spells that also damage terrain (most of them), so some show a dash or Calibrate’s own estimate, marked \~. Estimates are rougher : a hit’s estimate is the spell’s base damage, before your attributes, crits and the target. Two Kiln limits worth knowing :
+  - With your staff sheathed, Kiln can’t read your character, so Charge Time and Fire Time only show Calibrate’s \~ estimate until you draw the staff. Its perks only count while you hold it too.
+  - For upgraded spells kept in the Grimoire, Kiln ignores the spell’s upgrades (the cast time perk, for instance), while it reads them for spells in your inventory. Calibrate fills in \~ estimates there as well.
 
 ---
 

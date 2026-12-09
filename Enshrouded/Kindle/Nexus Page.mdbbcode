@@ -26,7 +26,7 @@ Kindle puts a light on your character, with nothing to equip. Press **K** to swi
 
 > ## <span style="font-family: Comic Sans MS">Features</span>
 
-> ### <span style="font-family: Comic Sans MS">Automation</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Automation</span></span>**
 
 All but Off in Shroud are on by default, and **K** still works whenever you want to override them.
 
@@ -36,13 +36,13 @@ All but Off in Shroud are on by default, and **K** still works whenever you want
 
 The light only comes back on when you leave if entering is what switched it off. Turn it on by hand inside and it stays that way.
 
-> ### <span style="font-family: Comic Sans MS">Area Light</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Area Light</span></span>**
 
 Off by default. It adds 25 lights on a 12 m grid around you, fixed to the world, so the ground is lit all around and not just where you stand. **Area Height** and **Area Brightness** set how high the grid sits and how bright it is.
 
-> ### <span style="font-family: Comic Sans MS">Settings</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Settings</span></span>**
 
-**Shift + F5** opens the settings window, and changes apply at once. Besides the switches above, you can set the light’s **Brightness**, **Radius**, **Color** (with a few swatches), **Height**, **Forward** offset, **Flicker**, and **Far Fade**. By default, it is about as bright as the game’s small lantern.
+**<span style="color: #3e9974">Shift + F5</span>** opens the settings window, and changes apply at once. Besides the switches above, you can set the light’s **Brightness**, **Radius**, **Color** (with a few swatches), **Height**, **Forward** offset, **Flicker**, and **Far Fade**. By default, it is about as bright as the game’s small lantern.
 
 Both keys can be changed in the Keys tab of Kiln’s menu.
 
@@ -52,17 +52,17 @@ I highly recommend playing around with the settings to find the lighting that re
 
 > ## <span style="font-family: Comic Sans MS">Technical</span>
 
-> ### <span style="font-family: Comic Sans MS">Requirements</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Requirements</span></span>**
 
 - [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.32.28 or newer**.
 
-> ### <span style="font-family: Comic Sans MS">Installation</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Installation</span></span>**
 
 1. Close the game.
 2. Add the archive through Kiln.
 3. Start the game and press **K** in a world.
 
-> ### <span style="font-family: Comic Sans MS">Compatibility</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Compatibility</span></span>**
 
 - The light is only in your own game : other players don’t see it, and the mod runs on your side only.
 

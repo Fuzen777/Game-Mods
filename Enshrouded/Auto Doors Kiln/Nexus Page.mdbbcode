@@ -20,7 +20,7 @@ bbcodeFormat: nexus
 
 </div>
 
-The original AutoDoors by SellTheWorldGames was missing a few things I wanted (instant opening, secret doors), closed your menus whenever a door opened, and eventually stopped updating. Auto Doors started as a way to fix all that while rebuilding it for **Kiln**, then kept growing : a mode for each door, locked doors, doors outside of bases…
+The original AutoDoors by **SellTheWorldGames** was missing a few things I wanted (instant opening, secret doors), closed your menus whenever a door opened, and eventually stopped updating. Auto Doors started as a way to fix all that while rebuilding it for **Kiln**, then kept growing : a mode for each door, locked doors, doors outside of bases…
 
 Inside a Flame Altar’s area, doors open when you, a survivor or your build camera comes near, and close once everyone has left. There is no on-screen prompt for any of this, so here is everything you can do.
 
@@ -28,9 +28,9 @@ Inside a Flame Altar’s area, doors open when you, a survivor or your build cam
 
 > ## <span style="font-family: Comic Sans MS">Features</span>
 
-> ### <span style="font-family: Comic Sans MS">Door Modes</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Door Modes</span></span>**
 
-Look at a door and press **Shift + MMB** (**LB + Y** on a controller) to change its mode. Each press moves to the next one, and a message tells you which it is now.
+Look at a door and press **<span style="color: #3e9974">Shift + MMB</span>** (**<span style="color: #3e9974">LB + Y</span>** on a controller) to change its mode. Each press moves to the next one, and a message tells you which it is now.
 
 - **Everyone** (default) - players, the build camera, survivors, and animals if you turned them on.
 - **Players** - players and the build camera.
@@ -41,7 +41,7 @@ Modes are saved per world. A door set to anything but Everyone shows its mode un
 
 *<span style="color: #7a8291">The key should only take MMB away while you’re looking at a door, and leave it alone the rest of the time. Tell me if it misbehaves.</span>*
 
-> ### <span style="font-family: Comic Sans MS">Secret Doors</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Secret Doors</span></span>**
 
 Secret doors, shelves, floors and stairs have modes of their own, changed the same way. They only ever work in your base, and they have no label : only the message tells you the mode.
 
@@ -49,23 +49,23 @@ Secret doors, shelves, floors and stairs have modes of their own, changed the sa
 - **Players** - opens and closes for players, like a regular door.
 - **Manual** - left alone.
 
-> ### <span style="font-family: Comic Sans MS">Using Doors by Hand</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Using Doors by Hand</span></span>**
 
 You can still use any door as usual. A door you open or close by hand stays that way while you’re near it, then goes back to working on its own once everyone has left.
 
-> ### <span style="font-family: Comic Sans MS">Outside of Bases</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Outside of Bases</span></span>**
 
 Turn **Bases Only** off and doors everywhere open and close by themselves. Modes remain a base thing.
 
-> ### <span style="font-family: Comic Sans MS">Locked Doors</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Locked Doors</span></span>**
 
 *<span style="color: #d9534f">Requires "Bases Only" off.</span>* Doors that need a lockpick or a key stay shut until you pick or unlock them, then behave like any other door. **Bypass Locked Doors** makes them open by themselves too, but that unlocks them for good.
 
-> ### <span style="font-family: Comic Sans MS">Settings</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Settings</span></span>**
 
-**Shift + F7** opens the settings window. Changes apply at once and every setting explains itself on hover, so here are only the ones worth knowing about beforehand :
+**<span style="color: #3e9974">Shift + F7</span>** opens the settings window. Changes apply at once and every setting explains itself on hover, so here are only the ones worth knowing about beforehand :
 
-- **Players / Survivors / Build Camera / Animals** - who opens doors. Animals are off by default, so your farm stays in.
+- **Players / Survivors / Build Camera / Animals** - who opens doors. Animals are off by default, since you probably want your animals to stay where you left them.
 - **Open Distance**, **Close Distance** and **Close Delay** - how close someone has to be, how far everyone has to go, and how long the door waits after that.
 - **Height Reach** - keeps someone on another floor from opening a door, or from holding it open.
 - **Line of Sight** - on by default: a door only opens for someone who can see it, so a wall, a floor or another closed door in the way keeps it shut. The build camera doesn’t need it.
@@ -77,11 +77,11 @@ Both keys can be changed in the Keys tab of Kiln’s menu.
 
 > ## <span style="font-family: Comic Sans MS">Technical</span>
 
-> ### <span style="font-family: Comic Sans MS">Requirements</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Requirements</span></span>**
 
 - [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.32.12 or newer**.
 
-> ### <span style="font-family: Comic Sans MS">Installation</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Installation</span></span>**
 
 1. Close the game.
 2. Add the archive through Kiln.
@@ -89,7 +89,7 @@ Both keys can be changed in the Keys tab of Kiln’s menu.
 
 If you still have the original AutoDoors, turn it off : both would fight over the same doors.
 
-> ### <span style="font-family: Comic Sans MS">Compatibility</span>
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Compatibility</span></span>**
 
 Made for a world you host, single-player included. The mode key only works for the host.
 
