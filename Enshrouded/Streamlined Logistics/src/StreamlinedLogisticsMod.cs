@@ -123,7 +123,9 @@ public sealed class StreamlinedLogisticsMod : Mod
 
     // Key and Depth are set for the category tree's lines (since 0.9.0): a group at depth 0, its categories at 1.
     // NamedChests: the linked chests named exactly for this category, and their free slots (since 0.10.16).
-    private sealed record CategoryView(string Name, bool IsHidden, int ItemCount, string Key = "", int Depth = 0, int NamedChests = 0, int NamedFreeSlots = 0);
+    // AutoName: whether Auto-Name Chests names a chest for this sub-category (since 1.5.2); null for a group or a hand-made category.
+    private sealed record CategoryView(string Name, bool IsHidden, int ItemCount, string Key = "", int Depth = 0, int NamedChests = 0, int NamedFreeSlots = 0,
+        bool? AutoName = null);
 
     /// <summary>
     /// What the screen draws. The linked chests' items come twice: as one list under category headers (Grouped), and chest by
@@ -243,7 +245,7 @@ public sealed class StreamlinedLogisticsMod : Mod
     // in this world yet), and what stayed in them at the last pass, so kiln.log names it only when it changes.
     private long _lastStationOutputsMs;
     private string _stationOutputsStayedLogged = "";
-    // Craft From Station Outputs (since 1.3.6): the value last given to every station of this world (null: none yet), and the
+    // Craft From Station Outputs (since 1.5.2): the value last given to every station of this world (null: none yet), and the
     // stations already given it, so only new ones are looked at.
     private bool? _stationLendingApplied;
     private bool _stationLendingWarned;
@@ -2567,7 +2569,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         if (!_placeOfItems.TryGetValue(item, out (int Section, string Order) place))
         {
             ItemInfo? info = Items.Get(new ItemId(item));
-            place = _tree.Place(item, CategoriesOfItem(item), info?.Category.ToString());
+            place = _tree.Place(item, CategoriesOfItem(item), info?.Category.ToString(), info?.EquipSlot ?? 0, info?.Name);
             _placeOfItems[item] = place;
         }
         return place;
@@ -2645,7 +2647,7 @@ public sealed class StreamlinedLogisticsMod : Mod
                 }
                 groupCount += counts[section.Index];
                 children.Add(new CategoryView(section.Name, _tree.IsHidden(section.Index, _state.HiddenTree), counts[section.Index], section.Key, 1,
-                    sectionChests[section.Index], sectionFree[section.Index]));
+                    sectionChests[section.Index], sectionFree[section.Index], _tree.AutoNames(section.Index, _state.AutoNameChoices)));
             }
             (int groupNamed, int groupNamedFree) = groupChests.GetValueOrDefault(group);
             views.Add(new CategoryView(group, _state.HiddenTree.Contains(group), groupCount, group, 0, groupNamed, groupNamedFree));
@@ -2705,6 +2707,30 @@ public sealed class StreamlinedLogisticsMod : Mod
                     {
                         _state.HiddenTree.Remove(section.Key);
                     }
+                }
+            }
+        }
+        SaveState();
+        return Task.CompletedTask;
+    }
+
+    // The Categories tab's Auto-Name column (since 1.5.2): the player's choice is kept only while it differs from the tree's default.
+    private Task SetAutoName(string key, bool on)
+    {
+        EnsureTree();
+        _state.AutoNameChoices[key] = on;
+        if (_tree != null)
+        {
+            foreach (TreeSection section in _tree.Sections)
+            {
+                if (string.Equals(section.Key, key, StringComparison.OrdinalIgnoreCase))
+                {
+                    _state.AutoNameChoices.Remove(key);
+                    if (_tree.AutoNames(section.Index, _state.AutoNameChoices) != on)
+                    {
+                        _state.AutoNameChoices[key] = on;
+                    }
+                    break;
                 }
             }
         }
@@ -4638,7 +4664,8 @@ public sealed class StreamlinedLogisticsMod : Mod
             return null;
         }
         TreeSection section = _tree.Sections[itemSection];
-        string name = mode == ChestRules.AutoNameParent ? section.Group : section.Name;
+        // A sub-category Auto-Name leaves alone (since 1.5.2, Water by default) names the chest for its fallback or its group.
+        string name = mode == ChestRules.AutoNameParent ? section.Group : _tree.AutoNameFor(itemSection, _state.AutoNameChoices);
         bool taken;
         try
         {
@@ -4845,7 +4872,7 @@ public sealed class StreamlinedLogisticsMod : Mod
     // Deposit's rules. Kiln's Stations service lists the stations and their output slots; each stack moves with Items.Move out of
     // the station's own inventory, as Stations.Collect does, but with a count, so a stack can top up several chests. ----
 
-    // Craft From Station Outputs (since 1.3.6): every production station is opted in to (or out of) Kiln's station output
+    // Craft From Station Outputs (since 1.5.2): every production station is opted in to (or out of) Kiln's station output
     // sources, as the setting says. Kiln keeps the opt-in with the save and gives it back while this mod is loaded
     // (Stations.OutputSources starts that); turned off, every station is opted out, whichever mod opted it in. The hosted
     // world's thread, about once a second: only stations not seen yet in this world (or since the setting changed) are read.
@@ -6186,7 +6213,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         ui.Separator("All Categories");
         if (ui.BeginChild("categories", 0, 0))
         {
-            if (ui.BeginTable("category-rows", "Shown", "Category", "Items In Linked Chests", "Chest Named For It", "Free Slots"))
+            if (ui.BeginTable("category-rows", "Shown", "Category", "Items In Linked Chests", "Chest Named For It", "Free Slots", "Auto-Name"))
             {
                 foreach (CategoryView category in snapshot.Categories)
                 {
@@ -6225,9 +6252,23 @@ public sealed class StreamlinedLogisticsMod : Mod
                                 : $"No linked chest is named \"{category.Name}\": name one on the Chests tab.");
                             ui.NextColumn();
                             ui.Text(category.NamedChests > 0 ? category.NamedFreeSlots.ToString(CultureInfo.InvariantCulture) : "");
+                            ui.NextColumn();
+                            if (category.AutoName is bool autoName)
+                            {
+                                if (ui.Checkbox("##auto-name", ref autoName))
+                                {
+                                    string key = category.Key;
+                                    bool on = autoName;
+                                    Post(() => SetAutoName(key, on));
+                                }
+                                ui.Tooltip(autoName
+                                    ? $"Auto-Name Chests may name a chest \"{category.Name}\"."
+                                    : "Auto-Name Chests names the chest for the category it falls back to, or its group, instead.");
+                            }
                         }
                         else
                         {
+                            ui.NextColumn();
                             ui.NextColumn();
                         }
                     }

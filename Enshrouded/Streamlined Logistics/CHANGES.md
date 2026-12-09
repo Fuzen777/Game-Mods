@@ -7,6 +7,21 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.5.2 (not uploaded)
+
+- **Category table rebuilt for build 27234833** (a Nexus report, 9 Dec 2026: Ring_TX_HollowHall, Ring_TX_Fishing and Shield_TX_Fishing landed in Armor). New dump, `make_item_categories.py --build 27234833`: 121 new items (the fishing gear, the Cozy Winter DLC's decorations and cosmetics), 3 gone (deprecated or test items).
+- **Slot fallback**: an item the table doesn't know goes by Kiln's `ItemInfo.EquipSlot` (the game's EquipmentSlotType, Kiln docs/re/items.md) before the game's category: 37 Rings, 18 Shields, 13 to 17 Armor (Cosmetics for a Vanity_ name), 5 Weapons, 6 Ammo, 7 Spells, 8/34/35/38 Tools. `CategoryTree.Place` has an overload with the slot and debug name.
+- **Water**: `Consumables/Water` holds `Tool_Water_Pouch_Refillable` (the filled pouch and coconut water stay food). The table's new `fallbacks` map gives a sub-category a fallback: a chest named for the fallback asks for it at `FallbackNameRank` (4), between a sub-category's own name (now 5) and its group (3). A Water chest first, then Potions & General Consumables, then Consumables, then All.
+- **Auto-Name column** (the user's design: Water exists for one item, so a player can keep it with the potions): the Categories tab's tree rows have an Auto-Name checkbox. Off, Auto-Name Chests in Children mode names the chest for the fallback (when that one is on), else the group. The table's `noAutoName` list sets the default (Water off); the state file keeps only the choices that differ, as `autoName`.
+- 1.5.1's entry moved up here from the end of the file.
+
+> [!warning]
+> Not yet seen in game: the slot fallback on a live item (every reported item is now in the table), the new column, a Water chest.
+
+## 1.5.1 (not uploaded)
+
+- **Take items for other mods**: IMC `take-item` (payload "id;item;count;player") takes `count` of the item from one linked chest that holds them all (`Items.Take`, all or nothing) and answers `take-item-result` "id;1" or "id;0" to the sender. Only in a world this game hosts. Used by Perennial Crops 1.4.1's Auto Replant for seedlings. One kiln.log line per take.
+
 ## 1.5.0
 
 - **Nexus upload of 1.4.3** (asked 8 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 1.4.1 to 1.4.3, everything since the last upload.
@@ -859,9 +874,3 @@ A proof, to find out in game whether Kiln's screens, item icons and moves hold u
 
 > [!note]
 > XHL-Remote Chest stays installed next to it. Both read the same chests; neither knows the other's links.
-
----
-
-## 1.5.1 (not uploaded)
-
-- **Take items for other mods**: IMC `take-item` (payload "id;item;count;player") takes `count` of the item from one linked chest that holds them all (`Items.Take`, all or nothing) and answers `take-item-result` "id;1" or "id;0" to the sender. Only in a world this game hosts. Used by Perennial Crops 1.4.1's Auto Replant for seedlings. One kiln.log line per take.

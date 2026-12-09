@@ -38,6 +38,11 @@ public sealed class CategoryTree
     private int _otherMaterials = -1;
     // The player's own categories (since 1.2.5): their bit and section, in the list's order. They come before the table.
     private readonly List<(ulong Bit, int Section)> _customSections = new();
+    // A sub-category's fallback (since 1.5.2): the chests named for that one take its items too, after its own ("Water" falls back
+    // to "Potions & General Consumables"). -1 for none.
+    private readonly Dictionary<int, int> _fallbacks = new();
+    // The sub-categories Auto-Name Chests leaves alone unless the player turns it on for them (since 1.5.2).
+    private readonly HashSet<string> _noAutoNameByDefault = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The sub-categories in the screen's order.</summary>
     public IReadOnlyList<TreeSection> Sections => _sections;
@@ -137,6 +142,27 @@ public sealed class CategoryTree
                 string order = row.GetArrayLength() > 2 && row[2].ValueKind == JsonValueKind.String ? row[2].GetString() ?? "" : "";
                 tree._items[item] = (fileToTree[fileSection], order);
             }
+            if (document.RootElement.TryGetProperty("fallbacks", out JsonElement fallbackList) && fallbackList.ValueKind == JsonValueKind.Object)
+            {
+                foreach (JsonProperty fallback in fallbackList.EnumerateObject())
+                {
+                    if (fallback.Value.ValueKind == JsonValueKind.String && tree._sectionsByKey.TryGetValue(fallback.Name, out int from)
+                        && tree._sectionsByKey.TryGetValue(fallback.Value.GetString()!, out int to) && from != to)
+                    {
+                        tree._fallbacks[from] = to;
+                    }
+                }
+            }
+            if (document.RootElement.TryGetProperty("noAutoName", out JsonElement noAutoName) && noAutoName.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement key in noAutoName.EnumerateArray())
+                {
+                    if (key.ValueKind == JsonValueKind.String)
+                    {
+                        tree._noAutoNameByDefault.Add(key.GetString()!);
+                    }
+                }
+            }
             return true;
         }
         catch (Exception problem) when (problem is JsonException or InvalidOperationException or FormatException)
@@ -235,6 +261,16 @@ public sealed class CategoryTree
     /// </summary>
     public (int Section, string Order) Place(uint item, ulong handMadeBits, string? gameCategory)
     {
+        return Place(item, handMadeBits, gameCategory, 0, null);
+    }
+
+    /// <summary>
+    /// The same, with the item's equipment slot type (Kiln's <c>ItemInfo.EquipSlot</c>) and debug name: an item the table does not
+    /// know (one of a newer game build, a mod's item) goes by its slot when it has one that says where it belongs (since 1.5.2: a
+    /// ring to Rings, a shield to Shields, not Armor as the game's Equipment category alone said), else by the game's category.
+    /// </summary>
+    public (int Section, string Order) Place(uint item, ulong handMadeBits, string? gameCategory, byte equipSlot, string? debugName)
+    {
         int section;
         string order;
         bool isKnown = _items.TryGetValue(item, out (int Section, string Order) known);
@@ -251,7 +287,7 @@ public sealed class CategoryTree
         }
         else
         {
-            section = FallbackSection(gameCategory);
+            section = SlotSection(equipSlot, debugName) ?? FallbackSection(gameCategory);
             order = "~|99|";
         }
         if (section == -2)
@@ -267,6 +303,24 @@ public sealed class CategoryTree
             }
         }
         return (section, order);
+    }
+
+    // The game's equipment slot types (EquipmentSlotType, Kiln's docs/re/items.md): 5 ranged weapon, 6 arrow, 7 spell, 8 fishing
+    // bait, 13 to 17 head to feet, 18 shield, 34 grappling hook, 35 glider, 37 ring, 38 backpack. Null for a slot that says nothing.
+    private int? SlotSection(byte equipSlot, string? debugName)
+    {
+        string? key = equipSlot switch
+        {
+            5 => "Gear/Weapons",
+            6 => "Consumables/Ammo",
+            7 => "Consumables/Spells",
+            8 or 34 or 35 or 38 => "Gear/Tools",
+            >= 13 and <= 17 => (debugName ?? "").StartsWith("Vanity", StringComparison.OrdinalIgnoreCase) ? "Gear/Cosmetics" : "Gear/Armor",
+            18 => "Gear/Shields",
+            37 => "Gear/Rings",
+            _ => null,
+        };
+        return key != null && _sectionsByKey.TryGetValue(key, out int section) ? section : null;
     }
 
     private int FallbackSection(string? gameCategory)
@@ -309,7 +363,10 @@ public sealed class CategoryTree
     }
 
     /// <summary>A chest named for a sub-category ("Weapons").</summary>
-    public const int SectionNameRank = 4;
+    public const int SectionNameRank = 5;
+    /// <summary>A chest named for the sub-category another one falls back to (since 1.5.2): "Potions &amp; General Consumables" takes the
+    /// water pouch when no Water chest has room.</summary>
+    public const int FallbackNameRank = 4;
     /// <summary>A chest named for a group ("Gear"): a sub-category's own chest comes first.</summary>
     public const int GroupNameRank = 3;
     /// <summary>A hand-made category's word, used only when the tree's table is missing.</summary>
@@ -342,7 +399,49 @@ public sealed class CategoryTree
                 found[section.Index] = GroupNameRank;
             }
         }
+        foreach ((int from, int to) in _fallbacks)
+        {
+            if (found.TryGetValue(to, out int rank) && rank == SectionNameRank && found.GetValueOrDefault(from) < FallbackNameRank)
+            {
+                found[from] = FallbackNameRank;
+            }
+        }
         return found;
+    }
+
+    /// <summary>The sub-category a section falls back to (<see cref="FallbackNameRank"/>), or -1.</summary>
+    public int FallbackOf(int section)
+    {
+        return _fallbacks.TryGetValue(section, out int fallback) ? fallback : -1;
+    }
+
+    /// <summary>
+    /// Whether Auto-Name Chests names a chest for this sub-category (since 1.5.2): the player's choice (<paramref name="choices"/>, by
+    /// key), else on, except for the table's few that start off (Water).
+    /// </summary>
+    public bool AutoNames(int section, IReadOnlyDictionary<string, bool> choices)
+    {
+        if (section < 0 || section >= _sections.Count)
+        {
+            return true;
+        }
+        string key = _sections[section].Key;
+        return choices.TryGetValue(key, out bool chosen) ? chosen : !_noAutoNameByDefault.Contains(key);
+    }
+
+    /// <summary>
+    /// The name Auto-Name Chests gives a chest for an item of this sub-category in Children mode (since 1.5.2): its own name, or, for one
+    /// it leaves alone, the name of its fallback when that one is named (Water: "Potions &amp; General Consumables"), else its group's.
+    /// </summary>
+    public string AutoNameFor(int section, IReadOnlyDictionary<string, bool> choices)
+    {
+        TreeSection tree = _sections[section];
+        if (AutoNames(section, choices))
+        {
+            return tree.Name;
+        }
+        int fallback = FallbackOf(section);
+        return fallback >= 0 && AutoNames(fallback, choices) ? _sections[fallback].Name : tree.Group;
     }
 
     /// <summary>The names a chest can be given to ask for something: each group, then its sub-categories, in the tree's order.</summary>

@@ -15,3 +15,15 @@ Off by default (Settings tab, under Quick Deposit). Every Station Deposit Interv
 ## Craft From Station Outputs
 
 Off by default (Settings tab, under Linking). Finished items still sitting in a production station count for crafting and station fills in that station's own base, after your backpack and the chests. Queued ingredients and an earlier recipe's leftovers never count.
+
+## Water Category
+
+The refillable Water Pouch has its own category, Consumables > Water. A chest named Water takes it first; with none that has room, it goes to a chest named Potions & General Consumables, then to one named Consumables, as before.
+
+## Auto-Name per Category
+
+The Categories tab's Auto-Name column says, for each category, whether Auto-Name Chests may name a chest for it. A category turned off gets the chest named for the category it falls back to (Water: Potions & General Consumables), else for its group. Water starts off, so the pouch stays with the potions until you name a Water chest or turn it on.
+
+## Unknown Items
+
+An item the built-in category table doesn't know (one from a newer game update, or a mod's item) is filed by its equipment slot: rings under Rings, shields under Shields, armor and vanity pieces under Armor and Cosmetics, backpacks, gliders, grappling hooks and bait under Tools, arrows under Ammo, spells under Spells. Items without such a slot go by the game's own category.

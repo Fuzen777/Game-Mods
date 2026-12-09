@@ -248,6 +248,9 @@ public sealed class StoredState
     public bool HiddenTreeChosen { get; set; }
     /// <summary>The tree's headers that are folded ("Favorites", "Gear", "Gear/Weapons").</summary>
     public HashSet<string> Collapsed { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The sub-categories ("Consumables/Water") the player turned Auto-Name Chests on or off for (since 1.5.2); the others
+    /// keep the tree's default (<see cref="CategoryTree.AutoNames"/>).</summary>
+    public Dictionary<string, bool> AutoNameChoices { get; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>A rectangle in pixels, with its left and top edges inside and its right and bottom edges outside.</summary>
@@ -1422,6 +1425,11 @@ public static class ChestRules
             collapsed.Sort(StringComparer.OrdinalIgnoreCase);
             document["collapsed"] = collapsed;
         }
+        if (state.AutoNameChoices.Count > 0)
+        {
+            var autoName = new SortedDictionary<string, bool>(state.AutoNameChoices, StringComparer.OrdinalIgnoreCase);
+            document["autoName"] = autoName;
+        }
         return JsonSerializer.Serialize(document, new JsonSerializerOptions { WriteIndented = true });
     }
 
@@ -1512,6 +1520,16 @@ public static class ChestRules
                     if (key.ValueKind == JsonValueKind.String)
                     {
                         state.Collapsed.Add(key.GetString()!);
+                    }
+                }
+            }
+            if (root.TryGetProperty("autoName", out JsonElement autoName) && autoName.ValueKind == JsonValueKind.Object)
+            {
+                foreach (JsonProperty choice in autoName.EnumerateObject())
+                {
+                    if (choice.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    {
+                        state.AutoNameChoices[choice.Name] = choice.Value.ValueKind == JsonValueKind.True;
                     }
                 }
             }

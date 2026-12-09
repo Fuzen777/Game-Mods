@@ -1,7 +1,7 @@
 {
   "id": "streamlined-logistics",
   "name": "Streamlined Logistics",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "All your storage in one place: link chests and see, search, take and store their items from anywhere, favorites first; favorites stay in your backpack; quick deposit sends items to chests named for their category; stations can deposit their output there too. Formerly Remote Chests. Works in a world you host.",
   "authors": [
     "Fuzen777"
@@ -20,6 +20,16 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.5.2",
+      "date": "2026-12-09",
+      "notes": [
+        "Categories - rebuilt for the game's latest update: its new items, such as the fishing gear and the winter decorations, now have their category.",
+        "Unknown Items - an item the category table doesn't know goes by its equipment slot, so a new ring lands in Rings and a new shield in Shields, not Armor.",
+        "Water - the refillable Water Pouch has its own category. A chest named Water takes it first, else the Potions & General Consumables chest as before.",
+        "Auto-Name - new column in the Categories tab to keep Auto-Name Chests from naming chests for a category. Water starts off."
+      ]
+    },
     {
       "version": "1.5.1",
       "date": "2026-12-08",

@@ -678,5 +678,48 @@ Check(ChestRules.IconScale(150) == 1.5f, "Icon Size 150 % is one and a half time
 Check(ChestRules.IconScale(10) == 0.5f && ChestRules.IconScale(999) == 2f, "Icon Size is kept within 50 to 200 %");
 Check(ChestRules.IconScale(0) == 1f, "a missing Icon Size is 100 %");
 
+// 1.5.2: an unknown item goes by its equipment slot first; Water falls back to Potions; Auto-Name leaves Water alone by default.
+const string slotTreeText = """
+{ "build": "2",
+  "sections": ["Gear/Weapons", "Gear/Shields", "Gear/Armor", "Gear/Cosmetics", "Gear/Rings", "Gear/Tools", "Consumables/Potions & General Consumables",
+               "Consumables/Water", "Consumables/Ammo", "Consumables/Spells", "Other/Miscellaneous", "Materials"],
+  "items": [[200, 7, "Pouch|99|Tool_Water_Pouch_Refillable"], [201, 6, "~|01|Potion"]],
+  "fallbacks": {"Consumables/Water": "Consumables/Potions & General Consumables", "Consumables/Nothing": "Gear/Rings"},
+  "noAutoName": ["Consumables/Water"] }
+""";
+Check(CategoryTree.TryParse(slotTreeText, Array.Empty<string>(), Array.Empty<bool>(), out CategoryTree slotTree, out string slotError), "the 1.5.2 table reads: " + slotError);
+int SlotSection(string key) { foreach (TreeSection section in slotTree.Sections) { if (section.Key == key) return section.Index; } return -9; }
+Check(slotTree.Place(900, 0, "Equipment", 37, "Ring_TX_Fishing").Section == SlotSection("Gear/Rings")
+    && slotTree.Place(901, 0, "Equipment", 18, "Shield_TX_Fishing").Section == SlotSection("Gear/Shields")
+    && slotTree.Place(902, 0, "Equipment", 13, "Armor_TX_Head").Section == SlotSection("Gear/Armor")
+    && slotTree.Place(903, 0, "Equipment", 15, "Vanity_TX_Legs").Section == SlotSection("Gear/Cosmetics")
+    && slotTree.Place(904, 0, "Equipment", 38, "Backpack_TX").Section == SlotSection("Gear/Tools")
+    && slotTree.Place(905, 0, "Ammunition", 7, "Spell_TX").Section == SlotSection("Consumables/Spells"),
+    "an item the table does not know goes by its equipment slot: rings, shields, armor, vanity, backpacks, spells");
+Check(slotTree.Place(906, 0, "Equipment", 0, "Odd").Section == SlotSection("Gear/Armor") && slotTree.Place(907, 0, "Equipment").Section == SlotSection("Gear/Armor"),
+    "with no slot that says anything, the game's category decides as before");
+Check(slotTree.Place(200, 0, "Equipment", 37, "Tool_Water_Pouch_Refillable").Section == SlotSection("Consumables/Water"), "the table wins over the slot");
+int water = SlotSection("Consumables/Water");
+int potions = SlotSection("Consumables/Potions & General Consumables");
+Dictionary<int, int> potionsRanks = slotTree.SectionRanksOfChestName("Potions & General Consumables");
+Check(potionsRanks[potions] == CategoryTree.SectionNameRank && potionsRanks[water] == CategoryTree.FallbackNameRank
+    && slotTree.SectionRanksOfChestName("Water")[water] == CategoryTree.SectionNameRank && slotTree.SectionRanksOfChestName("Consumables")[water] == CategoryTree.GroupNameRank
+    && CategoryTree.SectionNameRank > CategoryTree.FallbackNameRank && CategoryTree.FallbackNameRank > CategoryTree.GroupNameRank,
+    "a Potions chest takes water after a Water chest and before a Consumables chest");
+Check(slotTree.FallbackOf(water) == potions && slotTree.FallbackOf(potions) == -1, "only the table's fallbacks of sections it has are kept");
+var noChoices = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+Check(!slotTree.AutoNames(water, noChoices) && slotTree.AutoNames(potions, noChoices)
+    && slotTree.AutoNameFor(water, noChoices) == "Potions & General Consumables" && slotTree.AutoNameFor(potions, noChoices) == "Potions & General Consumables",
+    "Auto-Name leaves Water alone by default and names the chest for its fallback");
+Check(slotTree.AutoNameFor(water, new Dictionary<string, bool> { ["Consumables/Water"] = true }) == "Water"
+    && slotTree.AutoNameFor(water, new Dictionary<string, bool> { ["Consumables/Potions & General Consumables"] = false }) == "Consumables"
+    && slotTree.AutoNameFor(SlotSection("Gear/Rings"), new Dictionary<string, bool> { ["Gear/Rings"] = false }) == "Gear",
+    "turned on, Water names its own chest; with its fallback off too, or with no fallback, the group's name");
+var autoNameState = new StoredState();
+autoNameState.AutoNameChoices["Consumables/Water"] = true;
+autoNameState.AutoNameChoices["Gear/Rings"] = false;
+Check(ChestRules.TryParse(ChestRules.Serialize(autoNameState), out StoredState autoNameBack, out _) && autoNameBack.AutoNameChoices.Count == 2
+    && autoNameBack.AutoNameChoices["consumables/water"] && !autoNameBack.AutoNameChoices["Gear/Rings"], "the Auto-Name choices are kept in the state file");
+
 Console.WriteLine(failures == 0 ? "ChestRules: all checks passed" : $"ChestRules: {failures} check(s) failed");
 return failures == 0 ? 0 : 1;

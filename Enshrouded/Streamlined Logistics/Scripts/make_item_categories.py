@@ -32,13 +32,20 @@ KEY_TAG = "20716a18-10ab-40cd-a7a0-054be8ea1bd9"
 # The tree, in the order the screen shows it. Materials come last; their sub-categories are the player's list.
 SECTIONS = [
     "Gear/Weapons", "Gear/Shields", "Gear/Armor", "Gear/Cosmetics", "Gear/Rings", "Gear/Tools",
-    "Consumables/Meals", "Consumables/Raw Food", "Consumables/Potions & General Consumables", "Consumables/Ammo", "Consumables/Spells",
+    "Consumables/Meals", "Consumables/Raw Food", "Consumables/Potions & General Consumables", "Consumables/Water", "Consumables/Ammo",
+    "Consumables/Spells",
     "Placeables/Stations", "Placeables/Functional", "Placeables/Storage", "Placeables/Furniture", "Placeables/Doors", "Placeables/Showcases",
     "Placeables/Animals & Pets", "Placeables/Seedlings", "Placeables/Decor",
     "Building/Blocks", "Building/Terrain",
     "Other/Weapon Gems", "Other/Lore", "Other/Dyes", "Other/Miscellaneous",
     "Materials",
 ]
+# A sub-category whose items also go to the chests named for another one, after its own (since 1.5.2): the refillable water pouch
+# (asked by a Nexus user, 9 Dec 2026) has its own Water chest when there is one, else it goes with the potions as before.
+FALLBACKS = {"Consumables/Water": "Consumables/Potions & General Consumables"}
+# The sub-categories Auto-Name Chests leaves alone by default (since 1.5.2): it names the chest for the fallback instead. Water exists
+# for one item, so a player who never named a Water chest keeps the pouch with the potions.
+NO_AUTO_NAME = ["Consumables/Water"]
 
 ARMOUR_ORDER = {"Armour_Head": 1, "Armour_UpperBody": 2, "Armour_Arms": 3, "Armour_LowerBody": 4, "Armour_Feet": 5}
 # The game's weapon types (ItemInfo.weaponCategoryReference), named from the weapons that carry them, in the screen's order.
@@ -222,6 +229,8 @@ def classify(item, index, dump, template_cache):
         bare = name.lstrip("_")
         sequence_names = [index.get(entry.get("sequence"), ("", ""))[1] for entry in item.get("sequences", []) if entry.get("triggeredBy") == "Primary"]
         is_food = bare.startswith("Food") or any(n.startswith("UseItem_Food") or "Fish" in n for n in sequence_names)
+        if bare.startswith("Tool_Water_Pouch"):
+            return "Consumables/Water", "Pouch"
         if bare.startswith("Consumable_") or bare.startswith("Tool_") or not is_food:
             return "Consumables/Potions & General Consumables", kind_in(name, POTION_KINDS)
         if item["itemId"]["value"] in CRAFTED and "_raw_" not in name:
@@ -316,7 +325,8 @@ def main():
     with open(target, "w", encoding="utf-8", newline="\n") as output:
         output.write('{\n "build": "' + build + '",\n "sections": ' + json.dumps(SECTIONS) + ',\n "items": [\n')
         output.write(",\n".join("  " + json.dumps(row, separators=(",", ":")) for row in rows))
-        output.write("\n ],\n \"salvage\": " + json.dumps(salvage) + "\n}\n")
+        output.write("\n ],\n \"fallbacks\": " + json.dumps(FALLBACKS) + ",\n \"noAutoName\": " + json.dumps(NO_AUTO_NAME)
+                     + ",\n \"salvage\": " + json.dumps(salvage) + "\n}\n")
     print(f"{len(rows)} items of build {build} written to {target}")
     for section in SECTIONS:
         print(f"  {counts.get(section, 0):5}  {section}")
