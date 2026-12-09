@@ -48,7 +48,7 @@ internal sealed record ToastMessage(string Text, byte Kind, float Seconds) : INe
 
 /// <summary>Server to player: what one book holds for that player, as the server last read it. Names are the player's game's own.</summary>
 internal sealed record ViewMessage(byte Book, string? NotReady, uint Equipped, int EquippedCount, uint OwnEquipped,
-    ViewMessage.EntryRow[] Entries, ViewMessage.BagRow[] Bag) : INetMessage<ViewMessage>
+    ViewMessage.EntryRow[] Entries, ViewMessage.BagRow[] Bag, int Held = 0) : INetMessage<ViewMessage>
 {
     public const int MaxRows = 64;
 
@@ -69,6 +69,8 @@ internal sealed record ViewMessage(byte Book, string? NotReady, uint Equipped, i
         {
             w.UInt32(Bag[i].Item).VarInt(Bag[i].Count).Bool(Bag[i].Equipped);
         }
+        // 1.4.2, last so the channel stays v1: an older Grimoire stops reading before it, and reads 0 here from an older server.
+        w.VarInt(Held);
     }
 
     public static ViewMessage Decode(ref NetReader r)
@@ -91,7 +93,8 @@ internal sealed record ViewMessage(byte Book, string? NotReady, uint Equipped, i
         {
             bag[i] = new BagRow(r.UInt32(), (int)r.VarInt(), r.Bool());
         }
-        return new ViewMessage(book, hasNotReady ? notReady : null, equipped, equippedCount, ownEquipped, entries, bag);
+        int held = r.End ? 0 : (int)r.VarInt();
+        return new ViewMessage(book, hasNotReady ? notReady : null, equipped, equippedCount, ownEquipped, entries, bag, held);
     }
 }
 

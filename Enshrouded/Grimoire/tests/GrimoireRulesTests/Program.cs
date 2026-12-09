@@ -82,5 +82,17 @@ Check(!GrimoireRules.OpenOnArrows(true, false, true, true), "a spell in the back
 Check(!GrimoireRules.OpenOnArrows(false, true, false, true), "spells in the grimoire and no loose arrows: Spells");
 Check(!GrimoireRules.OpenOnArrows(false, false, false, false), "nothing anywhere: Spells");
 
+// 1.4.2: the Storage Held notice.
+Check(GrimoireRules.StorageNotice(null, 0, "Spells", "grimoire:spells") == null, "a ready book with nothing held: no notice");
+Check(GrimoireRules.StorageNotice(null, 3, "Spells", "grimoire:spells") is { } held3 && held3.Label == "3 Stacks Held By Kiln"
+    && held3.Tooltip.Contains("/playerstorage release <your name> grimoire:spells"), "held stacks: count and the release command with the book's key");
+Check(GrimoireRules.StorageNotice(null, 1, "Arrows", "grimoire:arrows")?.Label == "1 Stack Held By Kiln", "one held stack: singular");
+Check(GrimoireRules.StorageNotice("Storage Parked", 0, "Arrows", "grimoire:arrows") is { } parked && parked.Label == "Held By Kiln"
+    && parked.Tooltip.Contains("grimoire:arrows") && parked.Tooltip.Contains("kiln\\data"), "parked storage: Held By Kiln, where it is kept, how to release");
+Check(GrimoireRules.StorageNotice("Player Storage Not Available", 0, "Spells", "grimoire:spells")?.Label == "Kiln Storage Off: Update Kiln", "no player storage: update Kiln");
+Check(GrimoireRules.StorageNotice("Storage Waiting", 0, "Spells", "grimoire:spells")?.Label == "Waiting For Kiln", "waiting storage: Waiting For Kiln");
+Check(GrimoireRules.StorageNotice("Storage Locked", 0, "Spells", "grimoire:spells")?.Label == "Saved By A Newer Kiln: Update Kiln", "locked storage: newer Kiln");
+Check(GrimoireRules.StorageNotice("The Server Needs Kiln And Grimoire", 0, "Spells", "grimoire:spells") == null, "other reasons keep their grey text");
+
 Console.WriteLine(failures == 0 ? "All grimoire rules tests passed." : $"{failures} grimoire rules test(s) failed.");
 return failures == 0 ? 0 : 1;

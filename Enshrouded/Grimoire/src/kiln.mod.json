@@ -1,7 +1,7 @@
 {
   "id": "grimoire",
   "name": "Grimoire - Spells and Arrows Slots",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Spells and arrows kept out of the backpack in slots of their own, equipped and listed in the HUD in your own order. F3 opens the grimoire. Works in single player, hosted co-op and on dedicated servers (the server needs Grimoire too).",
   "authors": [
     "Fuzen777"
@@ -18,6 +18,12 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.4.2",
+      "notes": [
+        "Storage Notice - when Kiln holds your grimoire back instead of showing it (its storage off on an outdated Kiln after a game update, still loading, or stacks kept aside after the character changed outside Kiln), each tab of the F3 window now says so at the top in orange, for example \"Held By Kiln\" or \"Kiln Storage Off: Update Kiln\". Its tooltip says your spells and arrows are kept, not lost, and what to do. Before, the book just looked empty."
+      ]
+    },
     {
       "version": "1.4.1",
       "date": "2026-12-08",

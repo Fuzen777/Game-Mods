@@ -195,4 +195,37 @@ public static class GrimoireRules
         }
         return rows;
     }
+
+    /// <summary>The F3 notice when Kiln holds the grimoire back (1.4.2, Nexus report 9 Dec 2026: "we lost all our spells" after a game
+    /// update, while Kiln kept them): a label and its tooltip, or null when there is nothing to say. notReady is the view's reason
+    /// ("Storage Parked", "Player Storage Not Available"...), held counts the stacks Kiln keeps aside (parked and quarantined) while the
+    /// storage is ready; fullKey is the storage's Kiln key ("grimoire:spells").</summary>
+    public static (string Label, string Tooltip)? StorageNotice(string? notReady, int held, string kindName, string fullKey)
+    {
+        string kind = kindName.ToLowerInvariant();
+        const string Kept = "Nothing is lost: Kiln keeps them in its own files in the game folder (kiln\\data), not in the game save, so don't restore an old save for this.";
+        string release = "The server admin (you, if you play solo or host) can type /playerstorage list <your name> in chat to see them, then "
+            + $"/playerstorage release <your name> {fullKey} to get them back in your backpack (only if they aren't there already), and add them to the grimoire again from here.";
+        switch (notReady)
+        {
+            case null when held > 0:
+                return ($"{held} {(held == 1 ? "Stack" : "Stacks")} Held By Kiln",
+                    $"Kiln kept {held} of your grimoire's {kind} aside instead of putting them back in it, usually because the character changed outside Kiln (an older save restored, or played without mods). {Kept} {release}");
+            case "Player Storage Not Available":
+                return ("Kiln Storage Off: Update Kiln",
+                    $"Kiln's player storage isn't working with this game version, so the grimoire can't show your {kind}. {Kept} Update Kiln: they come back once it supports this game version.");
+            case "Storage Waiting":
+            case "Storage None":
+                return ("Waiting For Kiln",
+                    $"Kiln hasn't restored your grimoire yet; it normally shows up within a few seconds. If it stays like this, update Kiln. {Kept}");
+            case "Storage Locked":
+                return ("Saved By A Newer Kiln: Update Kiln",
+                    $"Your grimoire was saved by a newer Kiln than this one, which leaves it untouched. Update Kiln to see your {kind}. {Kept}");
+            case "Storage Parked":
+                return ("Held By Kiln",
+                    $"Kiln is holding your grimoire's {kind} back instead of restoring them, usually because the character changed outside Kiln (an older save restored, or played without mods). {Kept} {release}");
+            default:
+                return null;
+        }
+    }
 }

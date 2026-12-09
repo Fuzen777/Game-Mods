@@ -4,6 +4,18 @@ Kiln mod (C#, id `grimoire`) that keeps spells and arrows out of the backpack in
 
 It was the spellbook of Better Spells (3.3.0-dev.1 to dev.11, 23 and 24 Nov 2026); that history, with what was found in game, is in `..\Better Spells\CHANGES.md`.
 
+## 1.4.2
+
+- **Storage notice** (Nexus report, 9 Dec 2026: after that day's game update a player thought all their spells and arrows were gone; Kiln idles on a game build it hasn't verified, and keeps the contents in `kiln\data`). The F3 window now says in the warning colour, at the top of each book, when Kiln holds the book back, with a tooltip that says the contents are kept (not in the game save, so no old-save restore) and what to do:
+  - `Player Storage Not Available`: **Kiln Storage Off: Update Kiln**.
+  - Storage `Waiting` / `None`: **Waiting For Kiln**. `Locked` (saved by a newer Kiln): **Saved By A Newer Kiln: Update Kiln**. `Parked`: **Held By Kiln**, with `/playerstorage list` and `/playerstorage release <name> grimoire:spells|arrows`.
+  - Ready but with parked or quarantined records (`PlayerStorageStatus.Parked + Quarantined`): **N Stacks Held By Kiln**, same tooltip, plus a toast once and a kiln.log warning when the count changes. An unpaired restore from a client or server copy is logged once.
+- The held count reaches joined players as a trailing field of the view message (channel stays `grimoire:net` v1: an older Grimoire stops reading before it, a newer one reads 0 from an older server). Texts are in `GrimoireRules.StorageNotice`, tested.
+- Not possible from Grimoire: when Kiln doesn't load mods at all (an unsupported game build), the F3 window doesn't exist either.
+
+> [!warning]
+> Not yet seen in game (the notices only show when Kiln holds the book back).
+
 ## 1.4.1
 
 - **HUD Lists Off notice** (two Nexus reports, 8 Dec 2026: the HUD's scroll list showed only the equipped arrow or spell, so one player thought switching needs F3; another saw it come back after reinstalling Kiln and their mods). Grimoire's rows reach the HUD only through Kiln's `ui.ammo.list` row. Kiln turns it off on a game build it has not measured (an older Kiln after a game update: Patch #2 needed Kiln 0.2.0-dev.32.10, kiln#176) or when one of its hooks faults (another mod hooking the same list code). The game's own list then holds only the equipped stack, since the rest is in the grimoire, and nothing said why. The F3 window now shows **HUD Lists Off: Update Kiln** at the top while the row is off (checked each frame, it can go off mid-session), with the reason from Kiln in its tooltip, and kiln.log gets one warning per game start. The start-up line about it is a warning now too.

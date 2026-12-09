@@ -63,7 +63,7 @@ internal sealed class Book : IDisposable
     }
     private sealed record BagEntry(uint Item, int Count, bool Equipped);
     private sealed record View(Entry[] Entries, BagEntry[] Bag, uint[] Shown, IReadOnlyDictionary<uint, int> Stored, uint Equipped, int EquippedCount,
-        int Limit, bool Enabled, string? NotReady, uint OwnEquipped = 0)
+        int Limit, bool Enabled, string? NotReady, uint OwnEquipped = 0, int Held = 0)
     {
         public static readonly View Empty = new View(Array.Empty<Entry>(), Array.Empty<BagEntry>(), Array.Empty<uint>(), new Dictionary<uint, int>(), 0, 0,
             GrimoireRules.DefaultSlots, false, "Not Read Yet");
@@ -109,6 +109,9 @@ internal sealed class Book : IDisposable
         // still in that cell (not equipped from the storage again until the player picks it).
         public SlotId? ZeroSlotCell;
         public uint Dropped;
+        // Storage Held notice (1.4.2): the held count last logged (-1: none yet), and whether an unpaired restore was logged.
+        public int Held = -1;
+        public bool UnpairedLogged;
     }
 
     private readonly Mod _mod;
@@ -150,6 +153,9 @@ internal sealed class Book : IDisposable
 
     private Logger Log => _mod.Context.Log;
     private string Tag => _kind.Name.ToLowerInvariant();
+
+    // The storage's Kiln key, as /playerstorage takes it (also on a joined game, which registers no storage).
+    private string FullKey => "grimoire:" + _kind.StorageKey;
 
     public string Name => _kind.Name;
 
@@ -389,7 +395,8 @@ internal sealed class Book : IDisposable
             stored[entry.Item] = entry.Stored;
         }
         _view = new View(entries, message.Bag.Select(b => new BagEntry(b.Item, b.Count, b.Equipped)).ToArray(), entries.Select(e => e.Item).ToArray(),
-            stored, message.Equipped, message.EquippedCount, GrimoireRules.ClampSlots(_limit()), _enabled(), message.NotReady, message.OwnEquipped);
+            stored, message.Equipped, message.EquippedCount, GrimoireRules.ClampSlots(_limit()), _enabled(), message.NotReady, message.OwnEquipped,
+            message.Held);
         Interlocked.Exchange(ref _refreshedAt, Environment.TickCount64);
         _rows?.Refresh();
     }
@@ -1196,9 +1203,36 @@ internal sealed class Book : IDisposable
         {
             view = Read(player, _storage, enabled, limit);
         }
+        // Stacks Kiln keeps aside (parked or quarantined: kept, not restored), shown in F3 (1.4.2).
+        PlayerStorageStatus? status = _storage?.Status(player);
+        int held = status == null ? 0 : status.Parked + status.Quarantined;
+        view = view with { Held = held };
+        bool newlyHeld = false;
+        bool logUnpaired = false;
+        int heldBefore;
         lock (_stepsGate)
         {
-            StateOfLocked(player).View = view;
+            PlayerState state = StateOfLocked(player);
+            state.View = view;
+            heldBefore = state.Held;
+            state.Held = held;
+            newlyHeld = held > 0 && heldBefore <= 0;
+            if (status != null && status.Restored && !status.Paired && (status.Source is PlayerStorageSource.Client or PlayerStorageSource.Server) && !state.UnpairedLogged)
+            {
+                state.UnpairedLogged = logUnpaired = true;
+            }
+        }
+        if (held != heldBefore && (held > 0 || heldBefore > 0))
+        {
+            Log.Warn($"{Tag}: Kiln holds {held} stack(s) of {player}'s storage aside ({status}); /playerstorage list and /playerstorage release <player> {FullKey} return them");
+        }
+        if (logUnpaired)
+        {
+            Log.Warn($"{Tag}: {player}'s storage was restored from an unpaired copy ({status}): the character changed outside Kiln since it was saved");
+        }
+        if (newlyHeld)
+        {
+            Toast(player, $"Grimoire: Kiln is keeping {held} of your {_kind.Name.ToLowerInvariant()} aside. Open the grimoire for details.", ToastKind.Warning, 8);
         }
         Publish(player, view);
     }
@@ -1273,7 +1307,7 @@ internal sealed class Book : IDisposable
         }
         _net.SendView(player, new ViewMessage(_index, view.NotReady, view.Equipped, view.EquippedCount, view.OwnEquipped,
             view.Entries.Select(e => new ViewMessage.EntryRow(e.Item, e.Stored, e.Equipped, e.EquippedCount)).ToArray(),
-            view.Bag.Select(b => new ViewMessage.BagRow(b.Item, b.Count, b.Equipped)).ToArray()));
+            view.Bag.Select(b => new ViewMessage.BagRow(b.Item, b.Count, b.Equipped)).ToArray(), view.Held));
     }
 
     // Player's half: drawing -------------------------------------------------------------------------------------------------
@@ -1304,9 +1338,19 @@ internal sealed class Book : IDisposable
         View view = _view;
         RequestRefresh();
         ui.Separator(string.Create(CultureInfo.InvariantCulture, $"{_kind.Name}  {view.Entries.Length} / {view.Limit}"));
+        // Kiln holding the book back (1.4.2): said in the warning colour with what to do, instead of a grey reason or an empty book.
+        (string Label, string Tooltip)? notice = GrimoireRules.StorageNotice(view.NotReady, view.Held, _kind.Name, FullKey);
+        if (notice is { } shownNotice)
+        {
+            ui.Text(GrimoireMod.WarningColor, shownNotice.Label);
+            ui.Tooltip(shownNotice.Tooltip);
+        }
         if (view.NotReady != null)
         {
-            ui.TextDisabled(view.NotReady);
+            if (notice == null)
+            {
+                ui.TextDisabled(view.NotReady);
+            }
             return;
         }
         if (!view.Enabled)

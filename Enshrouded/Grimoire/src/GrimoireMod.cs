@@ -43,7 +43,7 @@ public sealed class GrimoireMod : Mod
     private int _shownTab;
     // HUD Lists Off notice (1.4.1): logged once per game start.
     private int _hudListsOffLogged;
-    private static readonly Color WarningColor = new Color(255, 190, 80, 255);
+    internal static readonly Color WarningColor = new Color(255, 190, 80, 255);
 
     public override void OnLoad()
     {

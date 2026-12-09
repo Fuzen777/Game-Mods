@@ -1,6 +1,12 @@
 ---
 lintDisable: [ MD041 ]
 ---
+## 1.4.2
+
+```
+Storage Notice - when Kiln holds your grimoire back instead of showing it (its storage off on an outdated Kiln after a game update, still loading, or stacks kept aside after the character changed outside Kiln), each tab of the F3 window now says so at the top in orange, for example "Held By Kiln" or "Kiln Storage Off: Update Kiln". Its tooltip says your spells and arrows are kept, not lost, and what to do. Before, the book just looked empty.
+```
+
 ## 1.4.1
 
 ```
