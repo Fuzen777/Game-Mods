@@ -1,7 +1,7 @@
 {
   "id": "better-spells",
   "name": "Calibrate",
-  "version": "1.7.5",
+  "version": "1.7.6",
   "description": "Build your own balance: tweak the numbers of every spell, weapon gem and skill, and see the result in the Spell Stats window. Formerly Better Spells.",
   "authors": [
     "Fuzen777"
@@ -19,8 +19,9 @@
   },
   "changelog": [
     {
-      "version": "1.7.5",
+      "version": "1.7.6",
       "notes": [
+        "Spell Stats - the numbers show again on Kiln 0.2.0-dev.32.30 and newer, where Kiln's preview stopped answering: a spell you own is worked out as that exact item, and when Kiln still can't, the window shows Calibrate's own ~ estimates instead of an error. The level list keeps the level you pick.",
         "Spells and Arrows tabs - radii, ranges, durations, cast times, speeds and tick rates now show what they give after the + button, as the Gems tab does: \"= 7.4 m\", \"= Every 0.25 s\". Where a spell's tiers differ, it shows the range: \"= 3.2–5 m\".",
         "Lightning Channel - three new settings: Hit Range (how far away the first target can be, up to x4), Jump Radius (the area around the target that each pulse also hits) and Tick Rate (how often it pulses). Each pulse pays its own mana, so a faster Tick Rate drains mana faster too; lower its Mana Cost to compensate. They apply to your next cast.",
         "Poison Arrows - new Poison DoT Damage setting, up to x100: the damage of each tick of the poison the arrows leave."

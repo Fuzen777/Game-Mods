@@ -171,6 +171,11 @@ public sealed partial class BetterSpellsMod
         if (variants != null && variants.Length > 1)
         {
             int index = current ? Array.FindIndex(variants, variant => variant.Item == result!.Spell) : -1;
+            // A result without its spell (a failure) keeps showing the player's choice.
+            if (index < 0 && _variantChoice.TryGetValue(row, out uint picked))
+            {
+                index = Array.FindIndex(variants, variant => variant.Item == picked);
+            }
             int shownIndex = Math.Max(index, 0);
             ui.NextItemWidth(-1f);
             if (ui.Combo("##statsVariant", ref shownIndex, variants.Select(variant => variant.Label).ToArray()) && shownIndex != index)
@@ -277,8 +282,8 @@ public sealed partial class BetterSpellsMod
             }
             catch (Exception error)
             {
-                int row = (int)(Interlocked.Read(ref _statsRequest) >> 32);
-                _statsResult = Note(row, 0, "The numbers could not be worked out (see kiln.log).");
+                long request = Interlocked.Read(ref _statsRequest);
+                _statsResult = Note((int)(request >> 32), (uint)(request & 0xffffffff), "The numbers could not be worked out (see kiln.log).");
                 if (!_statsUnavailableLogged)
                 {
                     _statsUnavailableLogged = true;
@@ -328,6 +333,7 @@ public sealed partial class BetterSpellsMod
         // The staff in hand, else the equipped ranged weapon (the staff the hotbar would draw), else the last one that worked.
         ItemInstanceRef held = Kiln.Items.Held(player);
         ItemInstanceRef equippedStaff = EquippedRanged(player);
+        ItemInstanceRef owned = OwnedSpell(player, spell);
         SpellCombatPreview? preview = null;
         foreach (ItemInstanceRef staff in new[] { held, equippedStaff, _lastStaff })
         {
@@ -335,7 +341,20 @@ public sealed partial class BetterSpellsMod
             {
                 continue;
             }
-            SpellCombatPreview attempt = Preview(player, staff, spell, ref context);
+            SpellCombatPreview attempt;
+            try
+            {
+                attempt = Preview(player, staff, spell, owned, ref context);
+            }
+            catch (Exception error) when (error is InvalidOperationException or KilnUnavailableException)
+            {
+                // Kiln 0.2.0-dev.32.30 to .35: PreviewSpell throws when a parked player storage has no holder (Kiln report r47).
+                if (_loggedGaps.Count < 200 && _loggedGaps.Add("failed: " + error.Message))
+                {
+                    Log.Warn($"Spell Stats: Kiln's preview of {spell} failed, showing Calibrate's estimates only: {error}");
+                }
+                return EstimatesOnly(row, spell, staff, player, error.Message);
+            }
             if (attempt.Ok)
             {
                 _lastStaff = staff;
@@ -393,15 +412,91 @@ public sealed partial class BetterSpellsMod
         }
     }
 
-    private static SpellCombatPreview Preview(EntityId player, ItemInstanceRef staff, uint spell, ref CombatPreviewContext context)
+    // An owned spell is previewed as that item (its exact level and perks), which also skips Kiln's own search for it (r47).
+    private static SpellCombatPreview Preview(EntityId player, ItemInstanceRef staff, uint spell, ItemInstanceRef owned,
+        ref CombatPreviewContext context)
     {
-        SpellCombatPreview preview = CombatPreview.PreviewSpell(player, staff, new ItemId(spell), 0, SpellTargetProfile.Neutral, context.Revision);
+        SpellCombatPreview preview = PreviewOnce(player, staff, spell, owned, context.Revision);
         if (preview.Status == SpellPreviewStatus.StaleContext)
         {
             context = CombatPreview.Context(player) ?? context;
-            preview = CombatPreview.PreviewSpell(player, staff, new ItemId(spell), 0, SpellTargetProfile.Neutral, context.Revision);
+            preview = PreviewOnce(player, staff, spell, owned, context.Revision);
         }
         return preview;
+    }
+
+    private static SpellCombatPreview PreviewOnce(EntityId player, ItemInstanceRef staff, uint spell, ItemInstanceRef owned, ulong revision) =>
+        owned.IsNone
+            ? CombatPreview.PreviewSpell(player, staff, new ItemId(spell), 0, SpellTargetProfile.Neutral, revision)
+            : CombatPreview.PreviewSpellInstance(player, staff, owned, SpellTargetProfile.Neutral, revision);
+
+    // World's thread: the player's own item of this spell, the equipped one first, then the backpack's, then the player
+    // storages' (Grimoire); none when the player has none.
+    private static ItemInstanceRef OwnedSpell(EntityId player, uint spell)
+    {
+        try
+        {
+            ItemInstanceRef equipped = Kiln.Items.Equipped(player, EquipmentSlot.Spell);
+            if (!equipped.IsNone && equipped.Item.Value == spell)
+            {
+                return equipped;
+            }
+        }
+        catch (KilnUnavailableException)
+        {
+        }
+        var holders = new List<EntityId> { player };
+        try
+        {
+            holders.AddRange(Kiln.Items.PlayerStorages.Of(player).Select(storage => storage.Holder).Where(holder => !holder.IsNone));
+        }
+        catch (Exception error) when (error is InvalidOperationException or KilnUnavailableException)
+        {
+        }
+        foreach (EntityId holder in holders)
+        {
+            try
+            {
+                InventoryContents? contents = Kiln.Items.Read(holder);
+                InventorySlot? slot = contents?.Slots.FirstOrDefault(slot => slot.Item.Value == spell && !slot.Ref.IsNone);
+                if (slot != null)
+                {
+                    return slot.Ref;
+                }
+            }
+            catch (Exception error) when (error is InvalidOperationException or KilnUnavailableException)
+            {
+            }
+        }
+        return ItemInstanceRef.None;
+    }
+
+    // World's thread, when Kiln's preview failed: the lines with Calibrate's own estimates where it can make them, dashes elsewhere.
+    private static StatsResult EstimatesOnly(int row, uint spell, ItemInstanceRef staff, EntityId player, string why)
+    {
+        string gap = KilnCantPrefix + "Kiln's preview failed (" + why + ").";
+        double? charge = ItemTime(staff.Item.Value, spell, SpellCatalog.ChargeTimePath);
+        double? fire = ItemTime(staff.Item.Value, spell, SpellCatalog.CastLockPath);
+        CritStats? crit = ReadCrit(player);
+        double? critChance = crit is { } c ? Math.Clamp(c.ChanceFor(false, false, true, false), 0, 1) : null;
+        StatsLine Dash(string label) => new StatsLine(label, "-", gap, gap);
+        StatsLine Guess(string label, string? value, string what) =>
+            value == null ? Dash(label) : Estimate(Dash(label), value, what);
+        var lines = new List<StatsLine>
+        {
+            Dash("Hit"),
+            Dash("Critical Hit"),
+            Guess("Crit Chance", critChance?.ToString("P0", CultureInfo.InvariantCulture),
+                "Your character's critical chance for a magic hit, as the game has it now (gear, skills and effects; a staff's perks only while it is held)."),
+            Dash("Hits Per Cast"),
+            Dash("Damage Per Cast"),
+            Guess("Charge Time", charge == null ? null : Seconds(charge.Value),
+                "The longer of the staff's and the spell's own Charge Time, with this mod's Cast Time, before perks, skills and effects."),
+            Guess("Fire Time", fire == null ? null : Seconds(fire.Value),
+                "The longer of the staff's and the spell's own cast time, before perks, skills and effects."),
+            Dash("Damage Per Second"),
+        };
+        return new StatsResult(row, spell, null, "Kiln's preview failed: Calibrate's estimates only.", lines, Array.Empty<StatsLine>());
     }
 
     private static StatsResult Describe(int row, SpellCombatPreview p)
@@ -501,10 +596,12 @@ public sealed partial class BetterSpellsMod
         line with { Value = "~" + value, Tip = "Calibrate's estimate: " + what + " Kiln can't work it out exactly: " + line.Gap!.Replace(KilnCantPrefix, "") };
 
     // The longer of the staff's and the spell item's value of a time config, in seconds; null when neither has it.
-    private static double? ItemTime(SpellCombatPreview p, string path)
+    private static double? ItemTime(SpellCombatPreview p, string path) => ItemTime(p.Staff.Item.Value, p.Spell.Value, path);
+
+    private static double? ItemTime(uint staffItem, uint spellItem, string path)
     {
         double? longest = null;
-        foreach (uint id in new[] { p.Staff.Item.Value, p.Spell.Value })
+        foreach (uint id in new[] { staffItem, spellItem })
         {
             GameDataEntry? entry = id == 0 ? null : Content.ItemData.Get(id);
             if (entry == null || !Has(entry, path))

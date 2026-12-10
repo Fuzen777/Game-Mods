@@ -5,6 +5,14 @@ A **Kiln mod** (`src\better-spells-kiln`, id `better-spells`, C#) that changes t
 > [!note] History
 > Up to 2.0.9 Better Spells was a Shroudforge Lua mod (called Lasting Spells until 1.0.6) that applied its settings at game start, with a companion, **Better Spells Live** (id `better-spells-live`, its own versions headed Live below, tags `better-spells-live/vX.Y.Z`), that applied some of them while playing. 3.0.0 moved every setting of both into the Kiln mod, and the two Shroudforge mods were retired. Their sources, tests, probes and build script were removed on 21 Nov 2026 and are in the repository's history under the tags `better-spells/v2.0.9` and `better-spells-live/v1.0.5`, so paths in the older entries below, such as `src\better-spells`, `tests\test_live.py` or `Scripts\Build.ps1`, name files of that history. The Kiln Proof entry below is the small mod that tested the move. The spellbook became its own mod, Grimoire, on 24 Nov 2026.
 
+## 1.7.6 (not uploaded)
+
+- **Spell Stats said "The numbers could not be worked out" for every spell, and the level list snapped back** (the user's report, 10 Dec 2026, Kiln 0.2.0-dev.32.34): kiln.log showed `CombatPreview.PreviewSpell` throwing `InvalidOperationException: Items.Read failed (1)` from Kiln's `ReadOwnedSpellUnlocked`, added in 32.30 for kiln#209 (our r42). It reads every `PlayerStorages.Of` row, and a parked row has no holder, so the read fails and only `KilnUnavailableException` is caught. Still in Kiln's source at 32.35; reported as r47. The failure skipped the "~" estimates, and its result had no spell, so the level list showed the first level every frame.
+  - A spell the player owns (equipped, then the backpack, then the player storages with a holder, so Grimoire's) is previewed with `PreviewSpellInstance`, which skips that search and uses the item's own level and perks.
+  - When Kiln's preview still throws (a level the player doesn't own), the window shows Calibrate's estimates (Crit Chance, Charge Time, Fire Time) and dashes for the rest, with "Kiln's preview failed" as its header and the reason in each tooltip; kiln.log has the error once per message.
+  - The level list keeps the player's choice when a result has no spell.
+  - Built and tested on the PC; not seen in game yet.
+
 ## 1.7.5 (not uploaded)
 
 - **"=" results on spell and arrow settings** (the user's ask, 10 Dec 2026): after the + button, the Spells and Arrows tabs now show what a multiplier gives, as the Gems tab does: "= 7.4 m", "= 2.5–5 s" where a spell's tiers differ, "= Every 0.25 s" for a Tick Rate or Hit Rate (the wait between hits). Apply records each setting's game values (`Readout`, `ReadoutUnit` in SpellRules.cs) and the row shows them at the multiplier it and its General card show:
