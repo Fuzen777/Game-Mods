@@ -180,12 +180,12 @@ public sealed class StreamlinedLogisticsMod : Mod
     // The F2 window's size at UI scale 1 (since 0.10.40): the last size seen while it was open (render thread), and the size kept
     // in the state file (0: the default). Kiln centres a screen at its options' size each time it opens, so a kept size that
     // differs makes a new screen with that size before the next opening.
-    private const float DefaultWindowWidth = 1240;
-    private const float DefaultWindowHeight = 1060;
-    private float _seenWindowWidth;
-    private float _seenWindowHeight;
-    private volatile float _keptWindowWidth;
-    private volatile float _keptWindowHeight;
+    // UI units (pixels at 1920 x 1080 times the game's UI scale): a menu over most of the display, capped by Kiln to fit.
+    private const float MenuWidth = 1760;
+    private const float MenuHeight = 990;
+    private const float SearchWidth = 360;
+    private volatile bool _focusSearch;
+    private static readonly (UiKey Key, char Letter)[] LetterKeys = MakeLetterKeys();
     private bool _subscribed;
 
     // The world's own thread only.
@@ -388,7 +388,7 @@ public sealed class StreamlinedLogisticsMod : Mod
             Log.Warn($"loaded {Context.Info.Version}, but it can't show anything here: Kiln's client and UI services are not both available");
             return;
         }
-        _screen = MakeScreen(DefaultWindowWidth, DefaultWindowHeight);
+        _screen = MakeScreen();
         _openKey = KeyBindings.Register(OpenBindingId, formerKey ?? OpenDefaultKey, OnOpenKey, "Open Streamlined Logistics", Context.Info.Name);
         if (formerKey != null && KeyBindings.Rebind(OpenBindingId, formerKey))
         {
@@ -465,10 +465,19 @@ public sealed class StreamlinedLogisticsMod : Mod
         _screen = null;
     }
 
-    private UiScreen MakeScreen(float width, float height)
+    // The game's look (mod API 0.2.35+): a large centred menu in the game's frame, the world blurred and dimmed behind it
+    // (as the player's Blur Behind Menus setting says).
+    private UiScreen MakeScreen()
     {
-        UiScreen screen = Ui.Screen("Streamlined Logistics", Draw, new UiScreenOptions { Width = width, Height = height, Resizable = true });
+        UiScreen screen = Ui.Screen("Streamlined Logistics", Draw, new UiScreenOptions
+        {
+            Width = MenuWidth,
+            Height = MenuHeight,
+            DimBackground = true,
+            ClassicLook = false,
+        });
         screen.Opened += RequestRead;
+        screen.Opened += () => _focusSearch = true;
         screen.Closed += OnScreenClosed;
         return screen;
     }
@@ -479,16 +488,6 @@ public sealed class StreamlinedLogisticsMod : Mod
         if (screen == null)
         {
             return;
-        }
-        float keptWidth = _keptWindowWidth;
-        float keptHeight = _keptWindowHeight;
-        if (!screen.IsOpen && keptWidth > 0 && keptHeight > 0
-            && (Math.Abs(screen.Options.Width - keptWidth) > 0.5f || Math.Abs(screen.Options.Height - keptHeight) > 0.5f))
-        {
-            // The kept size: a new screen, which Kiln centres at that size.
-            screen.Dispose();
-            screen = MakeScreen(keptWidth, keptHeight);
-            _screen = screen;
         }
         if (screen.IsOpen)
         {
@@ -3851,19 +3850,6 @@ public sealed class StreamlinedLogisticsMod : Mod
 
     private void OnScreenClosed()
     {
-        float width = _seenWindowWidth;
-        float height = _seenWindowHeight;
-        if (width > 0 && height > 0 && (Math.Abs(width - _keptWindowWidth) > 0.5f || Math.Abs(height - _keptWindowHeight) > 0.5f))
-        {
-            _keptWindowWidth = width;
-            _keptWindowHeight = height;
-            Context.Scheduler.Post(() =>
-            {
-                _state.WindowWidth = width;
-                _state.WindowHeight = height;
-                SaveState();
-            });
-        }
         Highlight? pending = _highlight;
         if (pending != null && pending.UntilTick == 0)
         {
@@ -5456,8 +5442,6 @@ public sealed class StreamlinedLogisticsMod : Mod
                 _markedFavorites = new HashSet<uint>(state.Favorites);
                 _collapsedView = new HashSet<string>(state.Collapsed, StringComparer.OrdinalIgnoreCase);
                 _sidebarHiddenView = state.SidebarHidden;
-                _keptWindowWidth = state.WindowWidth;
-                _keptWindowHeight = state.WindowHeight;
                 _storageShareView = state.StorageShare;
                 _rulesView = new RulesView(new List<GearRule>(state.DepositRules), new List<GearRule>(state.SalvageRules));
                 Log.Info($"{state.Links.Count} linked chest(s) and {state.Favorites.Count} favorite(s) read from {path}");
@@ -5506,12 +5490,6 @@ public sealed class StreamlinedLogisticsMod : Mod
     private void Draw(UiDraw ui)
     {
         _iconScale = CurrentIconScale();
-        if (ui.Scale > 0)
-        {
-            var window = ui.WindowRect;
-            _seenWindowWidth = MathF.Round(window.Width / ui.Scale);
-            _seenWindowHeight = MathF.Round(window.Height / ui.Scale);
-        }
         Snapshot? snapshot = _snapshot;
         if (snapshot == null)
         {
@@ -5548,13 +5526,57 @@ public sealed class StreamlinedLogisticsMod : Mod
         ui.EndTabBar();
     }
 
+    // The search box has the keyboard when the menu opens; a letter typed while no text field has it goes there too.
+    private void DrawSearch(UiDraw ui)
+    {
+        char typed = _focusSearch ? '\0' : TypedLetter(ui);
+        if (_focusSearch || typed != '\0')
+        {
+            _focusSearch = false;
+            if (typed != '\0' && _search.Length < 200)
+            {
+                _search += typed; // the key that moved the focus is part of the term
+            }
+            ui.FocusKeyboardHere();
+        }
+        ui.SearchField("##items-search", ref _search, "Search", new UiWidgetOptions { Width = SearchWidth });
+    }
+
+    private static char TypedLetter(UiDraw ui)
+    {
+        if (UiWidgets.Input.TextActive || (ui.HeldMods & (KeyMods.Ctrl | KeyMods.Alt)) != 0)
+        {
+            return '\0';
+        }
+        foreach ((UiKey key, char letter) in LetterKeys)
+        {
+            if (ui.KeyPressed(key))
+            {
+                return letter;
+            }
+        }
+        return '\0';
+    }
+
+    private static (UiKey, char)[] MakeLetterKeys()
+    {
+        var keys = new List<(UiKey, char)>(26);
+        for (char c = 'A'; c <= 'Z'; c++)
+        {
+            if (Enum.TryParse(c.ToString(), out UiKey key))
+            {
+                keys.Add((key, char.ToLowerInvariant(c)));
+            }
+        }
+        return keys.ToArray();
+    }
+
     private void DrawItems(UiDraw ui, Snapshot snapshot)
     {
         _cellRightClicked = false;
         DrawStranded(ui, snapshot);
 
-        ui.NextItemWidth(280 * ui.Scale);
-        ui.InputText("Search", ref _search, 64);
+        DrawSearch(ui);
         ui.SameLine();
         ui.Checkbox("Favorites Only", ref _favoritesOnly);
         ui.SameLine();

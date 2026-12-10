@@ -7,6 +7,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
+    <!-- The game's look (search box, screen options) is Kiln's experimental widget set. -->
+    <NoWarn>$(NoWarn);KILNX033</NoWarn>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <!-- For the two game components read as fixed-size structs (the player's inventory setup and hotbar pages). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

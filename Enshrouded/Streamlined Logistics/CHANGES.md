@@ -7,6 +7,14 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.5.4 (not uploaded)
+
+- **Game look, full-size menu** (Fuzen's ask): built for mod API 0.2.40 (was 0.2.21), so Kiln draws the screen in the game's look: gold frame, game UI scale, and the world blurred and dimmed behind it (the player's Blur Behind Menus setting; `DimBackground = true`). The screen opens centred at 1760 x 990 UI units (Kiln caps it at the display) and is no longer resizable; the kept window size (`windowWidth`/`windowHeight` in the state file) is no longer used, since it was in old-look pixels.
+- **Search focus**: the Items tab's search is Kiln's `SearchField` (magnifier, X to clear, Ctrl+F) and gets the keyboard (`FocusKeyboardHere`) when the screen opens. A letter A to Z pressed while no text field has the keyboard (no Ctrl/Alt) is added to the term and moves the keyboard there. Kiln has no typed-character API, so this goes through `UiKey.A`-`Z`; digits and symbols don't jump.
+
+> [!warning]
+> Not yet seen in game: the layout in the game look (text is larger than in the old look), and whether ImGui selects the term when a letter moves the focus (the next letter would then replace it).
+
 ## 1.5.3 (not uploaded)
 
 - **Count items for other mods**: IMC `count-item` (payload "id;item,item,...;player") answers `count-item-result` "id;count,count,..." with how many of each item all linked chests hold, in the order asked (0s when not hosting). Used by Perennial Crops 1.4.4's Seedling Warning.
