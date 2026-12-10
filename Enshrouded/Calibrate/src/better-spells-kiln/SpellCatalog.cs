@@ -349,6 +349,18 @@ public static class SpellCatalog
     public const string ArrowLifetimeKey = "arrowLifetimeMultiplier";
     public const string PoisonArrowPoisonKey = "poisonArrowPoisonMultiplier";
     public const string PoisonArrowDurationKey = "poisonArrowDurationMultiplier";
+    public const string PoisonArrowDotKey = "poisonArrowDotMultiplier";
+    // The poison arrows' debuff programs, one per tier (T2 to T7), whose ticks Poison DoT Damage scales: 8, 12 (also a 10 s twin
+    // debuff), 16, 20, 24 and 30 damage a second (dump 27234833; ids are the FNV-1a of the program GUIDs).
+    public static readonly IReadOnlySet<uint> PoisonArrowDebuffPrograms = new HashSet<uint>
+    {
+        1327139388u,  // 2abd86d4-3f76-4251-a5af-8e710c091d7d, T2 copper
+        294275032u,   // 8aa2b17a-181e-430a-a370-57db9a8bc1d2, T3 bronze
+        3715835656u,  // def4a821-e830-47cb-926f-c027fefd2abf, T4 iron
+        2310872028u,  // 070934bb-1fe0-4822-a9df-bcba4c35cad2, T5 steel
+        1292321768u,  // e9278da2-b502-44d6-addf-f5e0176ed8ed, T6 steel gold
+        4269653049u,  // 4c1b2e51-6485-4bd8-85bb-d2748ec4d11b, T7 steel celestium
+    };
     public const string ExplosiveArrowRadiusKey = "explosiveArrowRadiusMultiplier";
     public const string ExplosiveArrowTerrainDamageKey = "explosiveArrowTerrainDamageMultiplier";
     public const string ExplosiveArrowTerrainRadiusKey = "explosiveArrowTerrainRadiusMultiplier";
@@ -436,7 +448,7 @@ public static class SpellCatalog
             new WindowSection("Arrows", new[] { Card("Standard Arrows"), Card("Cutting Arrows"), Card("Blunt Arrows"), Card("Eternal Arrows", Line("Mana Cost", EternalArrowCostKey)) }),
             new WindowSection("Effects", new[]
             {
-                Card("Poison Arrows", Line("Poison Damage", PoisonArrowPoisonKey), Line("Poison Duration", PoisonArrowDurationKey)),
+                Card("Poison Arrows", Line("Poison Hit Damage", PoisonArrowPoisonKey), Line("Poison DoT Damage", PoisonArrowDotKey), Line("Poison Duration", PoisonArrowDurationKey)),
                 Card("Explosive Arrows", Line("Explosion Radius", ExplosiveArrowRadiusKey), Line("Terrain Damage", ExplosiveArrowTerrainDamageKey),
                     Line("Terrain Radius", ExplosiveArrowTerrainRadiusKey), Line("Structure Damage", ExplosiveArrowStructureDamageKey)),
                 Card("Shroud Arrows", Line("Zone Damage", ShroudArrowZoneDamageKey), Line("Zone Duration", ShroudArrowZoneDurationKey), Line("Zone Area", ShroudArrowZoneAreaKey)),
@@ -1418,7 +1430,8 @@ public static class SpellCatalog
         {
             settings.Add(Arrow(family.DamageKey, family.Name + " Damage"));
         }
-        settings.Add(Arrow(PoisonArrowPoisonKey, "Poison Arrows Poison Damage"));
+        settings.Add(Arrow(PoisonArrowPoisonKey, "Poison Arrows Poison Hit Damage"));
+        settings.Add(Arrow(PoisonArrowDotKey, "Poison Arrows Poison DoT Damage"));
         settings.Add(Arrow(PoisonArrowDurationKey, "Poison Arrows Poison Duration"));
         settings.Add(Arrow(ExplosiveArrowRadiusKey, "Explosive Arrows Explosion Radius"));
         settings.Add(Arrow(ExplosiveArrowTerrainDamageKey, "Explosive Arrows Terrain Damage"));

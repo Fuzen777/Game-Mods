@@ -213,6 +213,10 @@ public sealed partial class BetterSpellsMod : Mod
     // Each gem stat's game value and scaleFactor (NaN for none), by setting key, found by Apply for the window's results.
     private volatile Dictionary<string, (double Value, double Scale)> _gemOriginals = new Dictionary<string, (double Value, double Scale)>();
     private IDisposable? _heldPrograms;
+    // Poison DoT Damage (1.7.1): the multiplier the poison arrows' debuff ticks take, read on the game's job thread by OnPoisonTick.
+    private IDisposable? _poisonTicks;
+    private volatile float _poisonDot = 1f;
+    private volatile bool _poisonTickUnwired;
     // Each script variable a skill stat sets (by program id, variable), with the value it gets; empty while every one is at the game's.
     private volatile Dictionary<(uint Program, string Variable), float> _skillScriptValues = new Dictionary<(uint Program, string Variable), float>();
     // Measured once per frame: a row's height on screen, a line of text's height, the room a control's value gets between its - and +
@@ -260,6 +264,14 @@ public sealed partial class BetterSpellsMod : Mod
         {
             Log.Info($"Sync With Player is not available here: {error.Message}");
         }
+        try
+        {
+            _poisonTicks = HookPoisonTicks();
+        }
+        catch (Exception error)
+        {
+            Log.Info($"Poison DoT Damage is not available here (needs Kiln 0.2.0-dev.32.9 or newer): {error.Message}");
+        }
         // Runs at every world load, after Kiln has put the game's data in place.
         Content.OnReady(_ =>
         {
@@ -304,6 +316,8 @@ public sealed partial class BetterSpellsMod : Mod
         }
         _heldPrograms?.Dispose();
         _heldPrograms = null;
+        _poisonTicks?.Dispose();
+        _poisonTicks = null;
         _settingsPage?.Dispose();
         _settingsPage = null;
         _windowKey?.Dispose();
@@ -1804,6 +1818,10 @@ public sealed partial class BetterSpellsMod : Mod
         }
         End();
 
+        _poisonDot = (float)Value(SpellCatalog.PoisonArrowDotKey);
+        Begin($"Poison Arrows Poison DoT Damage {Shown(SpellCatalog.PoisonArrowDotKey)}: {SpellCatalog.PoisonArrowDebuffPrograms.Count} debuff programs");
+        End(_poisonTicks == null ? "Kiln's damage hook is not available" : _poisonTickUnwired ? "a tick passed no attack modifier, so it kept its damage" : null);
+
         double poisonDuration = Value(SpellCatalog.PoisonArrowDurationKey);
         Begin($"Poison Arrows Poison Duration {Shown(SpellCatalog.PoisonArrowDurationKey)}: {poisonProjectiles.Count} projectiles");
         foreach (GameDataEntry projectile in poisonProjectiles)
@@ -2721,6 +2739,28 @@ public sealed partial class BetterSpellsMod : Mod
         {
             Refuse(item, TooltipList, error.Message);
         }
+    }
+
+    // Poison DoT Damage: a poison arrow leaves a debuff whose program (one per tier) deals a fixed amount each second (8 to 30, in a
+    // program variable with no config id, so no game data route reaches it). Each tick's applyDamage gets its attack modifier
+    // scaled, which Kiln restores after the hit; crits, armour and resistances still apply after. Players' own poison is left alone.
+    // Its own method so an older Kiln without Abilities.OnDamage fails here, inside OnLoad's try, not when OnLoad is compiled.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private IDisposable HookPoisonTicks() => Abilities.OnDamage(OnPoisonTick);
+
+    private void OnPoisonTick(ref DamageCall call)
+    {
+        float multiplier = _poisonDot;
+        if (multiplier == 1f || !SpellCatalog.PoisonArrowDebuffPrograms.Contains(call.ProgramId) || call.Target.IsPlayer)
+        {
+            return;
+        }
+        if (!call.HasAttackMod)
+        {
+            _poisonTickUnwired = true;
+            return;
+        }
+        call.AttackMod *= multiplier;
     }
 
     // Sync With Player: a gem's summon takes the player's level (plus the stat's bonus) instead of the gem's. The gem's program copies

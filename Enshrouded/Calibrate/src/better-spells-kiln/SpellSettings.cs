@@ -1788,9 +1788,14 @@ public sealed class SpellSettings
     public double EternalArrowCostMultiplier { get; set; } = 1;
 
     [ConfigKey("poisonArrowPoisonMultiplier")]
-    [Comment("Poison Arrows Poison Damage. The poison share of the hit (the game's half), which the poison it leaves also deals. Step 0.05.")]
+    [Comment("Poison Arrows Poison Hit Damage. The poison share of the arrow's hit (the game's half). The poison it leaves has Poison DoT Damage. Step 0.05.")]
     [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
     public double PoisonArrowPoisonMultiplier { get; set; } = 1;
+
+    [ConfigKey("poisonArrowDotMultiplier")]
+    [Comment("Poison Arrows Poison DoT Damage. The damage each second of the poison a poison arrow leaves (the game's fixed 8 to 30 by tier, before your bonuses). Applies at once, also to poison already ticking. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double PoisonArrowDotMultiplier { get; set; } = 1;
 
     [ConfigKey("poisonArrowDurationMultiplier")]
     [Comment("Poison Arrows Poison Duration. How long the poison lasts, this many times the game's 5 s. Step 0.05.")]
