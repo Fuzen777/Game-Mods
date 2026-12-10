@@ -185,3 +185,7 @@ Fuzen 10 Dec 2026: area planting like Planting QoL (Nexus 349) and XHL Planting 
 
 > [!warning]
 > Not yet seen in game: the world faces and the building cursor (both "not checked in a real game yet" in Kiln's docs), whether `GroundBelow`'s material numbers match `allowedVoxels`' `soilMaterialId`, and planting as a joined player.
+
+## 1.4.6 (not uploaded)
+
+- Settings window in two columns (Fuzen 10 Dec 2026: Planting alone takes a whole column), as Kindle 1.2.2 does: `BeginChild` "left" (Crops, Harvest, Replanting) and "right" (Planting), a 24-unit gap, each column scrolling on its own. Default 992 x 992 UI units: twice Fuzen's saved one-column width (483.5) plus the gap, and his saved height (991.5). New placement id `settings-columns`, so the remembered one-column size doesn't apply to it.

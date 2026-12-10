@@ -1050,9 +1050,12 @@ public sealed partial class PerennialCropsMod : Mod
         _windowKey = KeyBindings.Register(WindowBindingId, WindowDefaultKey, () => _window?.Toggle(), "Open Perennial Crops Settings", Context.Info.Name);
     }
 
-    private const float WindowWidth = 560f;
-    private const float WindowHeight = 1640f;
-    private const string WindowPlacementId = "settings";
+    // Two columns since 1.4.6, each as wide as the one-column window the player had sized (483.5 x 991.5), with the gap between them; a new
+    // placement id so the size remembered for the one-column window doesn't squeeze this one.
+    private const float WindowWidth = 992f;
+    private const float WindowHeight = 992f;
+    private const float ColumnGap = 24f;
+    private const string WindowPlacementId = "settings-columns";
     private static readonly UiWidgetOptions Compact = new() { Compact = true };
     private static readonly UiSliderScale TimeScale = UiSliderScale.Log(CropSettings.MinSeconds, CropSettings.MaxSeconds);
 
@@ -1080,6 +1083,30 @@ public sealed partial class PerennialCropsMod : Mod
             return;
         }
 
+        // Two columns since 1.4.6: the crop, harvest and replanting settings on the left, Area Planting on the right. Each column scrolls on its
+        // own when the window is made smaller.
+        UiCursor start = ui.Cursor;
+        float gap = ColumnGap * ui.Scale;
+        float columnWidth = Math.Max(200f * ui.Scale, (start.AvailWidth - gap) / 2f);
+        float columnHeight = Math.Max(120f * ui.Scale, start.AvailHeight);
+        if (ui.BeginChild("left", columnWidth, columnHeight))
+        {
+            DrawCropsAndHarvest(ui, crops, harvest);
+        }
+        ui.EndChild();
+        ui.SameLine(0f, gap);
+        if (ui.BeginChild("right", columnWidth, columnHeight))
+        {
+            if (_planting?.Value is PlantingSettings planting)
+            {
+                DrawPlanting(ui, planting);
+            }
+        }
+        ui.EndChild();
+    }
+
+    private void DrawCropsAndHarvest(UiDraw ui, CropSettings crops, HarvestSettings harvest)
+    {
         ui.SectionDivider("Crops");
         Toggle(ui, _crops, "enabled", "Mod Enabled", crops.Enabled, "Off: every crop is the game's own again and area harvest is off.");
         bool regrow = crops.CropsRegrow;
@@ -1124,11 +1151,6 @@ public sealed partial class PerennialCropsMod : Mod
         if (_bootCrops?.CropsRegrow != false)
         {
             ui.TextDisabled(crops.CropsRegrow ? "Applies With Crops Regrow Off" : "Starts After A Restart");
-        }
-
-        if (_planting?.Value is PlantingSettings planting)
-        {
-            DrawPlanting(ui, planting);
         }
     }
 
