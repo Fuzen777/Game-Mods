@@ -213,6 +213,10 @@ public sealed partial class BetterSpellsMod : Mod
     private bool _skillIconsTried;
     // Each gem stat's game value and scaleFactor (NaN for none), by setting key, found by Apply for the window's results.
     private volatile Dictionary<string, (double Value, double Scale)> _gemOriginals = new Dictionary<string, (double Value, double Scale)>();
+    // Each spell and arrow setting's game values by setting key (1.7.5), found by Apply for the window's "= …" results, and the ones the
+    // run in progress has found so far.
+    private volatile Dictionary<string, Readout> _readouts = new Dictionary<string, Readout>(StringComparer.Ordinal);
+    private Dictionary<string, Readout> _readoutsFound = new Dictionary<string, Readout>(StringComparer.Ordinal);
     private IDisposable? _heldPrograms;
     // Poison DoT Damage (1.7.1): the multiplier the poison arrows' debuff ticks take, read on the game's job thread by OnPoisonTick.
     private IDisposable? _poisonTicks;
@@ -431,8 +435,14 @@ public sealed partial class BetterSpellsMod : Mod
     // A setting as it is applied: inside its range and on its step.
     private double Value(string key)
     {
+        return Effective(key, setting => setting.IsToggle ? StoredValue(setting) : SpellRules.Snap(setting, StoredValue(setting)));
+    }
+
+    // A setting with the General card's of its kind, each read by read: the settings file's for Apply, the row's for the window.
+    private double Effective(string key, Func<SettingInfo, double> read)
+    {
         SettingInfo setting = SpellCatalog.Setting(key);
-        double own = setting.IsToggle ? StoredValue(setting) : SpellRules.Snap(setting, StoredValue(setting));
+        double own = read(setting);
         string? generalKey = SpellCatalog.GeneralKeyFor(setting);
         if (generalKey == null)
         {
@@ -441,12 +451,12 @@ public sealed partial class BetterSpellsMod : Mod
         // A per-spell multiplier, with the General card's of its kind. A General modifier at its default (x1, the game's) is ignored in
         // both modes: under At Least it would otherwise lift every spell set below x1 back to x1.
         SettingInfo general = SpellCatalog.Setting(generalKey);
-        double generalValue = SpellRules.Snap(general, StoredValue(general));
+        double generalValue = SpellRules.Snap(general, read(general));
         if (SpellRules.Same(generalValue, general.Default))
         {
             return own;
         }
-        bool atLeast = Toggle(SpellCatalog.AtLeastKeyFor(setting));
+        bool atLeast = read(SpellCatalog.Setting(SpellCatalog.AtLeastKeyFor(setting))) != 0;
         bool lowerIsBetter = SpellCatalog.LowerIsBetter(setting.Group);
         // Under At Least, a spell the player set worse than the game's (below x1, or above x1 where lower is better) keeps its own value:
         // the floor only lifts spells left at x1 or set better.
@@ -1273,8 +1283,8 @@ public sealed partial class BetterSpellsMod : Mod
             {
                 Ask(setting, setting.Default);
             }
-            // What a gem multiplier or chance gives, right after +.
-            string? result = GemResult(key, shown) ?? SkillResult(key, shown);
+            // What a gem, skill, spell or arrow multiplier gives, right after +.
+            string? result = GemResult(key, shown) ?? SkillResult(key, shown) ?? SpellResult(key);
             if (result != null)
             {
                 ui.SameLine(0f, _controlGap);
@@ -1306,6 +1316,13 @@ public sealed partial class BetterSpellsMod : Mod
             return null;
         }
         return "= " + GemText(stat.Unit, GemValue(stat, SpellCatalog.Setting(stat.Key), game.Value, shown));
+    }
+
+    // What a spell or arrow multiplier gives (1.7.5): the game's value at the multiplier the row and its General card show, "= 3.7 m"
+    // or, where the spell's tiers differ, "= 3.2–5 m". None for a setting whose value grows with level, or before a world has loaded.
+    private string? SpellResult(string key)
+    {
+        return _readouts.TryGetValue(key, out Readout? readout) ? readout.Text(Effective(key, ShownValue)) : null;
     }
 
     private static string GemText(GemUnit unit, double value)
@@ -1442,6 +1459,7 @@ public sealed partial class BetterSpellsMod : Mod
         _valuesWritten = 0;
         _valuesRefused = 0;
         _refusalLines = 0;
+        _readoutsFound = new Dictionary<string, Readout>(StringComparer.Ordinal);
         FindSpellData();
         FindRowIcons();
         Log.Info($"{reason}: {_spellItems.Count} spell items and {_areaTemplates.Count} area and ball templates found");
@@ -1466,6 +1484,7 @@ public sealed partial class BetterSpellsMod : Mod
         ApplyGemStats();
         ApplySkillStats();
         ApplyArrows();
+        _readouts = _readoutsFound;
         Log.Info($"{_valuesInPlace} values in place ({_valuesWritten} written), {_valuesRefused} refused, in {watch.ElapsedMilliseconds} ms");
     }
 
@@ -1680,6 +1699,8 @@ public sealed partial class BetterSpellsMod : Mod
             {
                 double tooltipSeconds = PutTooltip(item, DurationTooltipLocaId, multiplier) / 1000.0;
                 GameDataEntry? template = PlacedTemplate(item);
+                // The tooltip's duration is the spell's; without one, what the spell places lasts its lifetime.
+                Found(spell.SettingKey, ReadoutUnit.Seconds, !double.IsNaN(tooltipSeconds) || template == null ? tooltipSeconds : GameValue(template, LifetimePath));
                 if (template == null || !seenTemplates.Add(template.Guid))
                 {
                     continue;
@@ -1798,6 +1819,7 @@ public sealed partial class BetterSpellsMod : Mod
             if (Has(launcher, LaunchSpeedPath) && Original(launcher, LaunchSpeedPath) > 0)
             {
                 PutNumber(launcher, LaunchSpeedPath, game => SpellRules.Multiplied(game, speed));
+                Found(SpellCatalog.ArrowSpeedKey, ReadoutUnit.Speed, GameValue(launcher, LaunchSpeedPath));
             }
         }
         End();
@@ -1825,6 +1847,7 @@ public sealed partial class BetterSpellsMod : Mod
             if (Has(projectile, LifetimePath))
             {
                 PutTime(projectile, LifetimePath, game => SpellRules.Multiplied(game, lifetime));
+                Found(SpellCatalog.ArrowLifetimeKey, ReadoutUnit.Seconds, GameValue(projectile, LifetimePath));
             }
         }
         End();
@@ -1840,6 +1863,7 @@ public sealed partial class BetterSpellsMod : Mod
             if (Has(projectile, DebuffDurationPath))
             {
                 PutNumber(projectile, DebuffDurationPath, game => SpellRules.Multiplied(game, poisonDuration));
+                Found(SpellCatalog.PoisonArrowDurationKey, ReadoutUnit.Seconds, GameValue(projectile, DebuffDurationPath));
             }
         }
         End();
@@ -1850,7 +1874,7 @@ public sealed partial class BetterSpellsMod : Mod
         var explosionArea = new AreaTemplates(SpellCatalog.ArrowExplosionTemplate);
         foreach (GameDataEntry explosion in explosions)
         {
-            ApplyArea(explosion, explosionArea, radius, false, false);
+            Found(SpellCatalog.ExplosiveArrowRadiusKey, ReadoutUnit.Meters, ApplyArea(explosion, explosionArea, radius, false, false));
         }
         End();
 
@@ -1871,6 +1895,7 @@ public sealed partial class BetterSpellsMod : Mod
             if (Has(crater, TerraformRangePath))
             {
                 PutNumber(crater, TerraformRangePath, game => SpellRules.Multiplied(game, terrainRadius));
+                Found(SpellCatalog.ExplosiveArrowTerrainRadiusKey, ReadoutUnit.Meters, GameValue(crater, TerraformRangePath));
             }
         }
         int hardnessValues = 0;
@@ -1916,8 +1941,9 @@ public sealed partial class BetterSpellsMod : Mod
             if (Has(zone, LifetimePath))
             {
                 PutTime(zone, LifetimePath, game => SpellRules.Multiplied(game, zoneDuration));
+                Found(SpellCatalog.ShroudArrowZoneDurationKey, ReadoutUnit.Seconds, GameValue(zone, LifetimePath));
             }
-            ApplyArea(zone, zoneTemplates, zoneArea, false, false);
+            Found(SpellCatalog.ShroudArrowZoneAreaKey, ReadoutUnit.Meters, ApplyArea(zone, zoneTemplates, zoneArea, false, false));
         }
         End();
 
@@ -1931,6 +1957,7 @@ public sealed partial class BetterSpellsMod : Mod
         else
         {
             PutTime(light, LifetimePath, game => SpellRules.Multiplied(game, flare));
+            Found(SpellCatalog.FlareArrowDurationKey, ReadoutUnit.Seconds, GameValue(light, LifetimePath));
         }
         End();
     }
@@ -1951,9 +1978,16 @@ public sealed partial class BetterSpellsMod : Mod
             bool visual = spell.VisualKey != null && Toggle(spell.VisualKey);
             List<GameDataEntry> items = Items(spell.ItemName);
             Begin($"{setting.Label} {setting.Format(multiplier)}{(spell.VisualKey == null ? "" : ", visual " + (visual ? "on" : "off"))}: {items.Count} items");
+            bool tooltipFound = false;
             foreach (GameDataEntry item in items)
             {
-                PutTooltip(item, RadiusTooltipLocaId, multiplier);
+                // The tooltip's radius is in centimetres.
+                double tooltipMeters = PutTooltip(item, RadiusTooltipLocaId, multiplier) / 100.0;
+                if (!double.IsNaN(tooltipMeters))
+                {
+                    tooltipFound = true;
+                    Found(spell.SettingKey, ReadoutUnit.Meters, tooltipMeters);
+                }
                 if (!spell.KeepCursorRange && Has(item, CursorRangePath))
                 {
                     PutNumber(item, CursorRangePath, game => SpellRules.Multiplied(game, multiplier));
@@ -1965,20 +1999,25 @@ public sealed partial class BetterSpellsMod : Mod
                 foreach (GameDataEntry template in Templates(area.TemplateName))
                 {
                     templateCount++;
-                    ApplyArea(template, area, multiplier, spell.VisualKey != null, visual);
+                    double areaMeters = ApplyArea(template, area, multiplier, spell.VisualKey != null, visual);
+                    if (!tooltipFound)
+                    {
+                        Found(spell.SettingKey, ReadoutUnit.Meters, areaMeters);
+                    }
                 }
             }
             End($"{templateCount} templates");
         }
     }
 
-    private void ApplyArea(GameDataEntry template, AreaTemplates area, double multiplier, bool hasVisualToggle, bool visual)
+    // Gives the area's radius at x1 (NaN without one), for the window's result.
+    private double ApplyArea(GameDataEntry template, AreaTemplates area, double multiplier, bool hasVisualToggle, bool visual)
     {
         List<string> radiusPaths = ColliderRadiusPaths(template);
         if (radiusPaths.Count == 0)
         {
             Note($"{template.Name} has no collider with a radius, left alone");
-            return;
+            return double.NaN;
         }
         // The first collider is the area; it says how many times the template grows, and the rest of the template grows as much.
         double gameRadius = Original(template, radiusPaths[0]);
@@ -2004,9 +2043,10 @@ public sealed partial class BetterSpellsMod : Mod
         {
             PutNumber(template, ReachPath, game => SpellRules.Multiplied(game, factor));
         }
+        double areaMeters = SpellRules.AreaFactor(gameRadius, 1, area.SizedToMeters) * gameRadius;
         if (!hasVisualToggle)
         {
-            return;
+            return areaMeters;
         }
         foreach (string transformPath in TransformPaths)
         {
@@ -2019,6 +2059,7 @@ public sealed partial class BetterSpellsMod : Mod
                 }
             }
         }
+        return areaMeters;
     }
 
     // Ball Lightning: the speed its cast gives the ball, the area it hits enemies in (the larger of the ball's two spheres; the small one is
@@ -2039,6 +2080,7 @@ public sealed partial class BetterSpellsMod : Mod
         else
         {
             PutNumber(cast, SpawnSpeedPath, game => SpellRules.Multiplied(game, speed));
+            Found(SpellCatalog.BallSpeedKey, ReadoutUnit.Speed, GameValue(cast, SpawnSpeedPath));
         }
         foreach (GameDataEntry ball in balls)
         {
@@ -2060,9 +2102,11 @@ public sealed partial class BetterSpellsMod : Mod
                 continue;
             }
             PutNumber(ball, areaPath, game => SpellRules.Multiplied(game, radius));
+            Found(SpellCatalog.BallRadiusKey, ReadoutUnit.Meters, areaRadius);
             if (Has(ball, HitWaitPath))
             {
                 PutNumber(ball, HitWaitPath, game => SpellRules.Divided(game, hitRate));
+                Found(SpellCatalog.BallHitRateKey, ReadoutUnit.Interval, GameValue(ball, HitWaitPath));
             }
         }
         End();
@@ -2083,6 +2127,7 @@ public sealed partial class BetterSpellsMod : Mod
                 if (Has(template, HitWaitPath))
                 {
                     PutNumber(template, HitWaitPath, game => SpellRules.Divided(game, tickRate));
+                    Found(spell.SettingKey, ReadoutUnit.Interval, GameValue(template, HitWaitPath));
                 }
                 else
                 {
@@ -3025,6 +3070,11 @@ public sealed partial class BetterSpellsMod : Mod
                         PutNumber(template, path, game => SpellRules.Multiplied(game, multiplier));
                     }
                 }
+                // The result is how far it sees.
+                if (Has(template, PerceptionPaths[0]))
+                {
+                    Found(spell.SettingKey, ReadoutUnit.Meters, GameValue(template, PerceptionPaths[0]));
+                }
                 foreach (string radiusPath in ColliderRadiusPaths(template))
                 {
                     if (Original(template, radiusPath) >= DetectionSphereMinRadius)
@@ -3085,6 +3135,7 @@ public sealed partial class BetterSpellsMod : Mod
                 {
                     PutNumber(item, SpellCatalog.ChargeTimePath, game => SpellRules.Multiplied(game, multiplier));
                     PutTooltip(item, SpellCatalog.ChargeTimeTooltipLocaId, multiplier);
+                    Found(key, ReadoutUnit.Seconds, GameValue(item, SpellCatalog.ChargeTimePath));
                 }
                 // Back to the game's own lock where an earlier version changed it.
                 if (Has(item, SpellCatalog.CastLockPath))
@@ -3204,6 +3255,7 @@ public sealed partial class BetterSpellsMod : Mod
             End();
             return;
         }
+        Found(SpellCatalog.ChainRadiusKey, ReadoutUnit.Meters, GameValue(cast, ImpactSpherePath(0)));
         End(ScaleImpactSphere(cast, 0, multiplier, "Chain Lightning's sphere"));
     }
 
@@ -3257,6 +3309,7 @@ public sealed partial class BetterSpellsMod : Mod
         foreach (GameDataEntry item in items)
         {
             PutNumber(item, LockOnRangePath, game => SpellRules.Multiplied(game, multiplier));
+            Found(key, ReadoutUnit.Meters, GameValue(item, LockOnRangePath));
         }
         End();
     }
@@ -3278,6 +3331,7 @@ public sealed partial class BetterSpellsMod : Mod
         int spheres = 0;
         for (; spheres < MaxSpawnEventsTried && Has(cast, ImpactSpherePath(spheres)); spheres++)
         {
+            Found(SpellCatalog.LightningChannelJumpRadiusKey, ReadoutUnit.Meters, GameValue(cast, ImpactSpherePath(spheres)));
             keyChange = ScaleImpactSphere(cast, spheres, radius, "Lightning Channel's sphere") ?? keyChange;
         }
         if (spheres == 0)
@@ -3329,6 +3383,20 @@ public sealed partial class BetterSpellsMod : Mod
             Note($"no loop around a pulse found in Lightning Channel's cast ({events.Count} events), left alone");
             End();
             return;
+        }
+        // The result is the loop's length shared by the pulses in it: the average wait between two hits.
+        int pulses = 0;
+        for (int pulse = 0; pulse < MaxSpawnEventsTried && Has(cast, $"events[SpawnImpact#{pulse}].time"); pulse++)
+        {
+            double pulseTime = Original(cast, $"events[SpawnImpact#{pulse}].time");
+            if (loopStart <= pulseTime && pulseTime < loopStart + loopLength)
+            {
+                pulses++;
+            }
+        }
+        if (pulses > 0)
+        {
+            Found(SpellCatalog.LightningChannelTickRateKey, ReadoutUnit.Interval, loopLength / pulses);
         }
         double Moved(double time) => SpellRules.ChannelTime(time, loopStart, loopLength, rate);
         var moves = events.Select((channelEvent, index) => (channelEvent.Path, Index: index, To: Moved(channelEvent.Time), Now: Current(cast, channelEvent.Path + ".time"))).ToList();
@@ -3489,6 +3557,29 @@ public sealed partial class BetterSpellsMod : Mod
     private static double Original(GameDataEntry entry, string path)
     {
         return entry.Original(path).AsDouble;
+    }
+
+    // The game's own value, or NaN when Kiln can't read it.
+    private static double GameValue(GameDataEntry entry, string path)
+    {
+        try
+        {
+            return entry.Original(path).AsDouble;
+        }
+        catch (Exception error) when (IsRefusal(error))
+        {
+            return double.NaN;
+        }
+    }
+
+    // One game value a setting changes, for the window's result (1.7.5). A value of 0 or below means none (no limit, no area).
+    private void Found(string key, ReadoutUnit unit, double gameValue)
+    {
+        if (double.IsNaN(gameValue) || gameValue <= 0)
+        {
+            return;
+        }
+        _readoutsFound[key] = _readoutsFound.TryGetValue(key, out Readout? found) ? found.With(gameValue) : new Readout(unit, gameValue, gameValue);
     }
 
     // Puts one number in place: the game's own when the settings leave it alone, the wanted one otherwise.

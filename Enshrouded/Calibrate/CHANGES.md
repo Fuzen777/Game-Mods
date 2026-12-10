@@ -5,6 +5,16 @@ A **Kiln mod** (`src\better-spells-kiln`, id `better-spells`, C#) that changes t
 > [!note] History
 > Up to 2.0.9 Better Spells was a Shroudforge Lua mod (called Lasting Spells until 1.0.6) that applied its settings at game start, with a companion, **Better Spells Live** (id `better-spells-live`, its own versions headed Live below, tags `better-spells-live/vX.Y.Z`), that applied some of them while playing. 3.0.0 moved every setting of both into the Kiln mod, and the two Shroudforge mods were retired. Their sources, tests, probes and build script were removed on 21 Nov 2026 and are in the repository's history under the tags `better-spells/v2.0.9` and `better-spells-live/v1.0.5`, so paths in the older entries below, such as `src\better-spells`, `tests\test_live.py` or `Scripts\Build.ps1`, name files of that history. The Kiln Proof entry below is the small mod that tested the move. The spellbook became its own mod, Grimoire, on 24 Nov 2026.
 
+## 1.7.5 (not uploaded)
+
+- **"=" results on spell and arrow settings** (the user's ask, 10 Dec 2026): after the + button, the Spells and Arrows tabs now show what a multiplier gives, as the Gems tab does: "= 7.4 m", "= 2.5–5 s" where a spell's tiers differ, "= Every 0.25 s" for a Tick Rate or Hit Rate (the wait between hits). Apply records each setting's game values (`Readout`, `ReadoutUnit` in SpellRules.cs) and the row shows them at the multiplier it and its General card show:
+  - **Radius**: the items' tooltip radius (in cm), else the area templates' first collider (or their SizedToMeters); Ball Lightning's area sphere, Chain Lightning's and Lightning Channel's SpawnImpact spheres, the arrows' explosion and shroud zone areas, the crater's terraform range.
+  - **Durations**: the items' tooltip duration, else what the spell places lasts; arrow Lifetime, Poison Duration, Zone Duration, Light Duration.
+  - **Tick Rate**: the templates' hit wait (`0xe21b4b72`); Lightning Channel's is its loop's length shared by the pulses in it (0.5 s on average).
+  - **Others**: Lock-On and Hit Range, Perception (the view range), Cast Time (the Charge Time config), Ball Lightning and Arrow Speed (m/s).
+  - Damage, Health, Mana Cost, terrain and structure damage, the General cards, counts and toggles show none.
+  - Built and tested on the PC; not seen in game yet.
+
 ## 1.7.4 (not uploaded)
 
 - **Lightning Channel Tick Rate, Jump Radius and Hit Range** (the user's ask, 10 Dec 2026, after a look at the spell's data; in game it is Arc Lightning). From dump 27234833, all three items (T4, T6 and T7 Eternal) share one cast, `Attack_Player_Staff_Overlay_Channel_Lightning`:

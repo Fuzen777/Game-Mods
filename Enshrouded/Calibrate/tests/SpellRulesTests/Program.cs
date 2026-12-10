@@ -82,6 +82,13 @@ Check(SpellRules.ChannelTime(0.7667, 0.7667, 1, 2) == 0.7667, "the first pulse s
 Check(Math.Abs(SpellRules.ChannelTime(1.25, 0.7667, 1, 2) - 1.00835) < 1e-9, "at x2 the second pulse comes twice as soon after the loop's start");
 Check(Math.Abs(SpellRules.ChannelTime(1.7667, 0.7667, 1, 2) - 1.2667) < 1e-9 && Math.Abs(SpellRules.ChannelTime(2.3167, 0.7667, 1, 2) - 1.8167) < 1e-9, "at x2 the loop ends 0.5 s sooner, and the cast with it");
 Check(Math.Abs(SpellRules.ChannelTime(1.25, 0.7667, 1, 0.5) - 1.7333) < 1e-9 && Math.Abs(SpellRules.ChannelTime(2.3167, 0.7667, 1, 0.5) - 3.3167) < 1e-9, "at x0.5 the pulses and the end come later");
+
+// The window's "= …" results for spell and arrow settings (1.7.5).
+Check(new Readout(ReadoutUnit.Meters, 3.7, 3.7).Text(2) == "= 7.4 m", "Jump Radius 3.7 m at x2 reads = 7.4 m");
+Check(new Readout(ReadoutUnit.Meters, 3.2, 5).Text(1) == "= 3.2–5 m", "tiers of different radii read as a range");
+Check(new Readout(ReadoutUnit.Interval, 0.5, 0.5).Text(2) == "= Every 0.25 s", "a Tick Rate of x2 halves the wait between hits");
+Check(new Readout(ReadoutUnit.Speed, 75, 100).Text(1.5) == "= 113–150 m/s", "speeds read in whole m/s");
+Check(new Readout(ReadoutUnit.Seconds, 2.5, 2.5).With(5).Text(1) == "= 2.5–5 s", "With widens the range");
 Check(SpellRules.ChannelTime(1.25, 0.7667, 1, 1) == 1.25, "at x1 nothing moves");
 double[] channelTimes = { 0, 0.1833, 0.5167, 0.7667, 0.8833, 1.1333, 1.25, 1.3833, 1.6333, 1.7667, 2.3167 };
 foreach (double rate in new[] { 0.1, 0.5, 2, 5 })

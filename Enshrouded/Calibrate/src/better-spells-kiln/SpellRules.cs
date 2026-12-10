@@ -356,3 +356,54 @@ public static class SpellRules
         return BitConverter.SingleToUInt32Bits(value);
     }
 }
+
+/// <summary>What a spell or arrow setting's game value is, for the "= …" result the window shows after it (1.7.5).</summary>
+public enum ReadoutUnit
+{
+    /// <summary>A distance: a radius or a range.</summary>
+    Meters,
+    /// <summary>A time: a duration, a lifetime, a cast time.</summary>
+    Seconds,
+    /// <summary>A speed in metres per second.</summary>
+    Speed,
+    /// <summary>The wait between two hits, which a rate divides.</summary>
+    Interval,
+}
+
+/// <summary>
+/// The game values one setting changes (1.7.5): the lowest and highest, which differ between a spell's tiers. The window shows what
+/// they become at the setting's multiplier, as the Gems tab does: "= 3.7 m", "= 3.2–5 m", "= Every 0.5 s".
+/// </summary>
+public sealed record Readout(ReadoutUnit Unit, double Lowest, double Highest)
+{
+    public Readout With(double value) => new Readout(Unit, Math.Min(Lowest, value), Math.Max(Highest, value));
+
+    public string Text(double multiplier)
+    {
+        double lowest = Result(Lowest, multiplier);
+        double highest = Result(Highest, multiplier);
+        if (lowest > highest)
+        {
+            (lowest, highest) = (highest, lowest);
+        }
+        string number = SpellRules.Same(lowest, highest) ? Number(lowest) : Number(lowest) + "–" + Number(highest);
+        return Unit switch
+        {
+            ReadoutUnit.Meters => "= " + number + " m",
+            ReadoutUnit.Seconds => "= " + number + " s",
+            ReadoutUnit.Speed => "= " + number + " m/s",
+            _ => "= Every " + number + " s",
+        };
+    }
+
+    private double Result(double game, double multiplier)
+    {
+        return Unit == ReadoutUnit.Interval ? SpellRules.Divided(game, multiplier) : SpellRules.Multiplied(game, multiplier);
+    }
+
+    private string Number(double value)
+    {
+        string format = Unit == ReadoutUnit.Speed ? "0" : value < 1 ? "0.##" : "0.#";
+        return value.ToString(format, CultureInfo.InvariantCulture);
+    }
+}
