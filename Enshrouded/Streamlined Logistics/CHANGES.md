@@ -7,6 +7,13 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.5.6 (not uploaded)
+
+- **Denser menu** (Fuzen's test of 1.5.4 at 4K: everything far too big in the game look; chose a denser SL-only layout over ClassicLook or Kiln's global Size): `Draw` wraps the menu in `ui.FontSize(16)` (game look body text is 21 units) and `PushVar` FramePadding 8x4, ItemSpacing 8x5, ItemInnerSpacing 6x4 (UI units; game look defaults 13x13, 12x8, 8x6). The search box is `Compact`, 300 units. Grid cells 58 -> 44, list icons 30 -> 24, grid spacing 6 -> 5 (old-look values were in DPI pixels, about half the game look's scale at 4K).
+
+> [!warning]
+> Not yet seen in game: whether 16 reads well, and whether the game-look widgets that ignore FontSize stand out.
+
 ## 1.5.5 (not uploaded)
 
 - **Search focus outline** (Fuzen's test of 1.5.4): the focus given on open showed two outlines, Kiln's around the box and ImGui's navigation cursor around the text part (a focus moved by code makes the nav cursor visible; a click doesn't). `UiColorSlot.NavCursor` is pushed transparent around the `SearchField`, as Kiln's UiKit does.

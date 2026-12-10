@@ -56,9 +56,9 @@ public sealed class StreamlinedLogisticsMod : Mod
     private const int MaxLoggedProblems = 20;
     private const int MaxKeepRules = 200;
     private const int MaxWornEntriesLogged = 80;
-    private const float ListIconSize = 30f;
-    private const float GridCellSize = 58f;
-    private const float GridSpacing = 6f;
+    private const float ListIconSize = 24f;
+    private const float GridCellSize = 44f;
+    private const float GridSpacing = 5f;
     // A grid icon is never drawn larger than this many real pixels (times Icon Size above 100 %). Kiln reads a trimmed icon at a
     // sharper level than its drawn size and keeps a limited number of them (512 icons in 48 MB by default since Kiln
     // 0.2.0-dev.31): large icons read the 256-pixel pictures, of which far fewer fit, and the rest of a screenful would stay on
@@ -183,7 +183,10 @@ public sealed class StreamlinedLogisticsMod : Mod
     // UI units (pixels at 1920 x 1080 times the game's UI scale): a menu over most of the display, capped by Kiln to fit.
     private const float MenuWidth = 1760;
     private const float MenuHeight = 990;
-    private const float SearchWidth = 360;
+    private const float SearchWidth = 300;
+    // The denser menu (Fuzen 2026-12-10: the game look's 21-unit text and 47-unit controls were far too big): about 75 %
+    // text, ImGui paddings and spacings in UI units (Kiln scales them), compact game-look widgets.
+    private const float MenuFontSize = 16;
     private volatile bool _focusSearch;
     private static readonly (UiKey Key, char Letter)[] LetterKeys = MakeLetterKeys();
     private bool _subscribed;
@@ -5489,6 +5492,17 @@ public sealed class StreamlinedLogisticsMod : Mod
 
     private void Draw(UiDraw ui)
     {
+        using (ui.FontSize(MenuFontSize))
+        using (ui.PushVar(UiStyleVar.FramePadding, 8, 4))
+        using (ui.PushVar(UiStyleVar.ItemSpacing, 8, 5))
+        using (ui.PushVar(UiStyleVar.ItemInnerSpacing, 6, 4))
+        {
+            DrawMenu(ui);
+        }
+    }
+
+    private void DrawMenu(UiDraw ui)
+    {
         _iconScale = CurrentIconScale();
         Snapshot? snapshot = _snapshot;
         if (snapshot == null)
@@ -5543,7 +5557,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         // around the text part (two outlines on the first open). Kiln's UiKit does the same.
         using (ui.PushColor(UiColorSlot.NavCursor, Color.Black.WithAlpha(0)))
         {
-            ui.SearchField("##items-search", ref _search, "Search", new UiWidgetOptions { Width = SearchWidth });
+            ui.SearchField("##items-search", ref _search, "Search", new UiWidgetOptions { Width = SearchWidth, Compact = true });
         }
     }
 
