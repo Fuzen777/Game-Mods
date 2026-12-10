@@ -69,6 +69,7 @@ Turn **Bases Only** off and doors everywhere open and close by themselves. Modes
 - **Open Distance**, **Close Distance** and **Close Delay** - how close someone has to be, how far everyone has to go, and how long the door waits after that.
 - **Height Reach** - keeps someone on another floor from opening a door, or from holding it open.
 - **Line of Sight** - on by default: a door only opens for someone who can see it, so a wall, a floor or another closed door in the way keeps it shut. The build camera doesn’t need it.
+- **Hide Door Hints** - off by default: doors that open by themselves for you show no Open or Close prompt, just like secret doors. Doors in Manual mode and locked doors keep theirs. Turn it off before removing the mod.
 - **Close Doors Opened By Hand** - off by default, which means only the doors the mod opened close by themselves.
 
 Both keys can be changed in the Keys tab of Kiln’s menu.

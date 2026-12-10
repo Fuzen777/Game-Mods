@@ -1,7 +1,7 @@
 {
   "id": "auto-doors-kiln",
   "name": "Auto Doors",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "Doors open when you, a survivor or the build camera come near and close again once everyone has left. Distances, who opens doors and a mode for each door are settings. Rebuilt on Kiln from Auto Doors' described behaviour. Works in a world you host.",
   "authors": [
     "Fuzen777"
@@ -13,6 +13,9 @@
   "side": "both",
   "clients": "none",
   "entryAssembly": "AutoDoorsKiln.dll",
+  "writes": [
+    "InteractionOfferRuntime"
+  ],
   "updates": {
     "provider": "github",
     "repository": "Fuzen777/Game-Mods",
@@ -21,6 +24,13 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.5.3",
+      "date": "2026-12-10",
+      "notes": [
+        "Hide Door Hints - new setting, off by default. Doors that open by themselves for players show no Open or Close prompt, like secret doors. Doors in Manual mode, locked doors and secret pieces keep theirs."
+      ]
+    },
     {
       "version": "1.5.2",
       "date": "2026-12-10",

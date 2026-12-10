@@ -77,7 +77,7 @@ public sealed partial class AutoDoorsMod : Mod
 
     private readonly record struct Trigger(WorldPosition At, uint Entity, Who Who);
 
-    private enum Stage { None, Toggled, Accepting, ToggledAfterAccept }
+    private enum Stage { None, Toggled, Showing, Accepting, ToggledAfterAccept }
 
     private sealed class DoorState
     {
@@ -107,6 +107,10 @@ public sealed partial class AutoDoorsMod : Mod
         public ulong Due;
         public string RuntimeBefore = "";
         public string Why = "";
+        // Hide Door Hints (DoorHints.cs)
+        public bool HintHidden;      // the mod hid this door's prompt
+        public bool HintPending;     // a prompt write is on its way
+        public bool ShowForAction;   // the prompt is shown for the mod's own accept
     }
 
     public override void OnLoad()
@@ -138,6 +142,7 @@ public sealed partial class AutoDoorsMod : Mod
         _bindings.Clear();
         _program?.Dispose();
         _program = null;
+        RestoreHints();
     }
 
     private double Now => _clock.Elapsed.TotalSeconds;
@@ -658,8 +663,9 @@ public sealed partial class AutoDoorsMod : Mod
             EnsureWorldRules();
             var s = S;
             if (s.Enabled != _wasEnabled) Switched(s.Enabled);
+            if (tick.Step % EvaluateEverySteps == 0) CheckHintSettings(s);
             if (tick.Step % EvaluateEverySteps != 0) return;
-            if (RescanDue) { long t = Stopwatch.GetTimestamp(); Rescan(); Timed("rescan", t); }
+            if (RescanDue) { long t = Stopwatch.GetTimestamp(); Rescan(); SyncHints(s); Timed("rescan", t); }
             if (s.Enabled) { long t = Stopwatch.GetTimestamp(); Evaluate(s); Timed("evaluate", t); }
             { long t = Stopwatch.GetTimestamp(); UpdateLabel(s); Timed("label", t); }
         }
@@ -677,7 +683,7 @@ public sealed partial class AutoDoorsMod : Mod
     private void Switched(bool enabled)
     {
         _wasEnabled = enabled;
-        foreach (var d in _doors.Values) { d.Stage = Stage.None; d.HandHold = false; d.ClearSince = -1; d.LastSeen = null; }
+        foreach (var d in _doors.Values) { d.Stage = Stage.None; d.HandHold = false; d.ClearSince = -1; d.LastSeen = null; d.ShowForAction = false; }
         Log.Info($"auto doors: {(enabled ? "on" : "off")}");
     }
 
@@ -841,6 +847,7 @@ public sealed partial class AutoDoorsMod : Mod
     private void Wait(DoorState d, string why)
     {
         d.Stage = Stage.None;
+        AfterAction(d);
         d.LastSeen = IsOpen(d.Id);
         d.RetryAt = Now + BusyRetrySeconds;
         if (_busyLogs++ < 10)
@@ -910,11 +917,7 @@ public sealed partial class AutoDoorsMod : Mod
             else Fail(d, "no player to accept the door");
             return;
         }
-        d.Guest = player;
-        d.RuntimeBefore = RuntimeKey(d.Id);
-        Send("AcceptOfferedInteractionEvent", player, d.Id.Value, ReadRuntime(d.Id, OfferIdOffset));
-        d.Stage = Stage.Accepting;
-        d.Due = _step + AcceptWaitSteps;
+        AcceptAs(d, player);
     }
 
     private void FallBackToPlayer(DoorState d, List<Player> players, string why)
@@ -930,6 +933,19 @@ public sealed partial class AutoDoorsMod : Mod
     private void AcceptAs(DoorState d, uint guest)
     {
         d.Guest = guest;
+        if (ShowForAccept(d))
+        {
+            // the door's prompt is hidden: show it first, accept once it is back (Follow, Stage.Showing)
+            d.Stage = Stage.Showing;
+            d.Due = _step + ShowWaitSteps;
+            return;
+        }
+        SendAccept(d);
+    }
+
+    private void SendAccept(DoorState d)
+    {
+        uint guest = d.Guest;
         d.RuntimeBefore = RuntimeKey(d.Id);
         Send("AcceptOfferedInteractionEvent", guest, d.Id.Value, ReadRuntime(d.Id, OfferIdOffset));
         d.Stage = Stage.Accepting;
@@ -939,7 +955,7 @@ public sealed partial class AutoDoorsMod : Mod
     private void Follow(DoorState d, bool isOpen, List<Player> players)
     {
         // the guest went into a menu meanwhile: before the next event with it, stop and start again once the menu is closed
-        if (_busy.Contains(d.Guest) && isOpen != d.Want && (d.Stage == Stage.Accepting || d.Stage == Stage.Toggled && _step >= d.Due))
+        if (_busy.Contains(d.Guest) && isOpen != d.Want && (d.Stage is Stage.Accepting or Stage.Showing || d.Stage == Stage.Toggled && _step >= d.Due))
         {
             Wait(d, d.Why);
             return;
@@ -964,6 +980,10 @@ public sealed partial class AutoDoorsMod : Mod
                     if (d.Why == "camera") d.Path = "accepted with you";
                     Accept(d, players);   // the toggle alone did nothing: accept with a player, then toggle again
                 }
+                break;
+            case Stage.Showing:
+                if (d.HintPending && PromptDisabled(d.Id) == true && _step < d.Due) break;
+                SendAccept(d);
                 break;
             case Stage.Accepting:
                 // wait until the accept landed (the runtime changed), at most AcceptWaitSteps
@@ -994,6 +1014,7 @@ public sealed partial class AutoDoorsMod : Mod
     private void Done(DoorState d, bool isOpen)
     {
         d.Stage = Stage.None;
+        AfterAction(d);
         d.LastSeen = isOpen;
         d.OpenedByMod = isOpen;
         d.ClearSince = -1;
@@ -1017,6 +1038,7 @@ public sealed partial class AutoDoorsMod : Mod
     private void Fail(DoorState d, string reason)
     {
         d.Stage = Stage.None;
+        AfterAction(d);
         d.LastSeen = IsOpen(d.Id);
         d.RetryAt = Now + RetryAfterSeconds;
         if (++_failed <= 20)
@@ -1055,6 +1077,7 @@ public sealed partial class AutoDoorsMod : Mod
             : (DoorMode)(((int)ModeOf(d) + 1) % 4);
         if (next == DefaultMode(d)) _modes.Remove(d.Key); else _modes[d.Key] = next;
         SaveModes();
+        SyncHint(d, S);
         d.HandHold = false;
         d.ClearSince = -1;
         Log.Info($"auto doors: door {d.Id.Value} at {d.Key} is now {next}");

@@ -68,6 +68,10 @@ public sealed class DoorSettings
     [Comment("Respect Hand Toggles. A door you open or close by hand stays that way while you are near it; it goes back to opening and closing by itself once everyone has left.")]
     public bool RespectHandToggles { get; set; } = true;
 
+    [ConfigKey("hideDoorHints")]
+    [Comment("Hide Door Hints. Doors that open by themselves for players show no Open or Close prompt, like secret doors. Doors in Manual mode, locked doors and secret pieces keep theirs. Turn it off before removing the mod.")]
+    public bool HideDoorHints { get; set; } = false;
+
     [ConfigKey("doorLabel")]
     [Comment("Door Label. Looking at a door inside a base shows its mode under the crosshair (Players, Players & Survivors or Manual); nothing for Everyone.")]
     public bool DoorLabel { get; set; } = true;

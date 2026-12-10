@@ -2,6 +2,15 @@
 
 A rebuild of Auto Doors (SellTheWorldGames, closed source) as a Kiln mod, from its described behaviour, not its code. Doors are toggled by sending the game's own `ToggleInteractionEvent {guest, host, offer}` from the mod's ECS program `door_toggle` (`src\kiln.programs.json`); `interaction_toggle_new` flips `ServerToggleState` and `interaction_directional` swings the door away from the guest.
 
+## 1.5.3 (not uploaded)
+
+- **Hide Door Hints** (`hideDoorHints`, off by default, new "Prompts" section of the settings window; asked 10 Dec 2026): doors the mod opens for players show no Open/Close prompt, like the game's secret doors. The prompt is the door's interaction offer, shown only while `InteractionOfferRuntime.isDisabled` (+0x2e) is false (`interaction_offer` clears `isOffered` otherwise, kiln docs/re/game-ui.md; the same flag Kiln's own door locks set in `native/services/queries/doors.cpp`). The mod sets it with a tracked write (`World.WriteField`, `"writes": ["InteractionOfferRuntime"]` in kiln.mod.json) on doors it opens for players: Players on, door mode lets players in (not Manual), not a locked door it leaves alone, inside the Bases Only scope; secret pieces are left as they are. It is cleared again when the setting, the mod or Players goes off, a door turns Manual, and on unload. Server side, so it holds for every player in the world. Checked on every door scan (5 s) and after each move, because the game might set it back.
+- The mod's own accepts may be refused on a door with no prompt, so before one it shows the prompt (new stage `Showing`, up to 12 steps for the write to land), accepts, and hides it again once the door has moved. Toggles that need no accept go straight through.
+- The log names the first 10 prompt writes with their status, offset, `Kept`, `SaveTracked` and the game's writers of the component.
+
+> [!warning]
+> Not yet seen in game. Unknowns: whether `isDisabled` is saved (if so, turn the setting off before removing the mod), and whether a toggle with no accept works on a door with no prompt.
+
 ## 1.5.2 (not uploaded)
 
 - Default window size 1000x620 -> 1000x880 UI units (Fuzen 10 Dec 2026: too small by default; he resized it to 982x868, ui-placement.json).

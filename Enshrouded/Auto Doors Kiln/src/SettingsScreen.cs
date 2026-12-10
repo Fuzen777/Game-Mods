@@ -116,6 +116,10 @@ public sealed partial class AutoDoorsMod
             Toggle(ui, "Survivors", s.OpenForSurvivors, (x, v) => x.OpenForSurvivors = v, "Survivors and workshop NPCs as they walk about the base.");
             Toggle(ui, "Build Camera", s.OpenForBuildCamera, (x, v) => x.OpenForBuildCamera = v, "The free camera of build mode, swinging the door away from it.");
             Toggle(ui, "Animals", s.OpenForAnimals, (x, v) => x.OpenForAnimals = v, "Farm animals and pets. They may wander out.");
+
+            ui.SectionDivider("Prompts");
+            Toggle(ui, "Hide Door Hints", s.HideDoorHints, (x, v) => x.HideDoorHints = v,
+                "Doors that open by themselves for players show no Open or Close prompt, like secret doors. Manual doors, locked doors and secret pieces keep theirs.");
         }
         ui.EndChild();
         ui.SameLine(0, gap);
@@ -161,7 +165,7 @@ public sealed partial class AutoDoorsMod
                 x.CloseDelaySeconds = d.CloseDelaySeconds; x.OnlyInsideBases = d.OnlyInsideBases; x.BypassLockedDoors = d.BypassLockedDoors;
                 x.OpenForPlayers = d.OpenForPlayers; x.OpenForSurvivors = d.OpenForSurvivors; x.OpenForBuildCamera = d.OpenForBuildCamera;
                 x.OpenForAnimals = d.OpenForAnimals; x.LineOfSight = d.LineOfSight; x.CloseDoorsOpenedByHand = d.CloseDoorsOpenedByHand;
-                x.RespectHandToggles = d.RespectHandToggles; x.DoorLabel = d.DoorLabel; x.Toasts = d.Toasts;
+                x.RespectHandToggles = d.RespectHandToggles; x.HideDoorHints = d.HideDoorHints; x.DoorLabel = d.DoorLabel; x.Toasts = d.Toasts;
                 x.TimingLog = d.TimingLog;
             });
         }
