@@ -957,6 +957,9 @@ public static class SpellCatalog
     public const string FirePillarTickRateKey = "firePillarTickRateMultiplier";
     public const string BlizzardTickRateKey = "blizzardTickRateMultiplier";
     public const string ShroudBeamTickRateKey = "shroudBeamTickRateMultiplier";
+    public const string LightningChannelTickRateKey = "lightningChannelTickRateMultiplier";
+    public const string LightningChannelJumpRadiusKey = "lightningChannelJumpRadiusMultiplier";
+    public const string LightningChannelHitRangeKey = "lightningChannelHitRangeMultiplier";
     public const string ShroudMeteorVisualKey = "shroudMeteorVisual";
     public const string ShroudMeteorsPerDropKey = "shroudMeteorsPerDrop";
     public const string ShroudMeteorSpreadKey = "shroudMeteorSpread";
@@ -971,6 +974,7 @@ public static class SpellCatalog
     private static readonly Regex TotemItem = Item("[A-Za-z]+_Totem");
     private static readonly Regex SkeletonItem = Item("Skeleton");
     public static readonly Regex ChainLightningItem = Item("Lightning_Chain");
+    public static readonly Regex LightningChannelItem = Item("Lightning_Channel");
 
     public static readonly IReadOnlyList<SettingInfo> Settings = WithCostAndGeneral(new[]
     {
@@ -1037,9 +1041,11 @@ public static class SpellCatalog
         Radius("lightBurstRadiusMultiplier", "Light Burst Radius", SpellRules.DefaultRadius),
         new SettingInfo(LightBurstVisualKey, "Light Burst Visual (Experimental)", GroupRadius, SettingKind.Toggle, 0, 1, 1, 1),
         Radius(BallRadiusKey, "Ball Lightning Radius", 1),
+        Radius(LightningChannelJumpRadiusKey, "Lightning Channel Jump Radius", 1),
         new SettingInfo(ChainRadiusKey, "Chain Lightning Radius", GroupRadius, SettingKind.Multiplier, SpellRules.MinRadius, SpellRules.MaxChainRadius, SpellRules.RadiusStep, 1),
 
         new SettingInfo(ChainLockOnKey, "Chain Lightning Lock-On Range", GroupCasting, SettingKind.Multiplier, SpellRules.MinLockOn, SpellRules.MaxLockOn, SpellRules.CastingStep, 1),
+        new SettingInfo(LightningChannelHitRangeKey, "Lightning Channel Hit Range", GroupCasting, SettingKind.Multiplier, SpellRules.MinLockOn, SpellRules.MaxChannelHitRange, SpellRules.CastingStep, 1),
         new SettingInfo(BallSpeedKey, "Ball Lightning Speed", GroupCasting, SettingKind.Multiplier, SpellRules.MinBallSpeed, SpellRules.MaxBallSpeed, SpellRules.CastingStep, 1),
         new SettingInfo(BallHitRateKey, "Ball Lightning Hit Rate", GroupCasting, SettingKind.Multiplier, SpellRules.MinBallHitRate, SpellRules.MaxBallHitRate, SpellRules.CastingStep, 1),
         new SettingInfo(BallThroughWallsKey, "Ball Lightning Through Walls", GroupCasting, SettingKind.Toggle, 0, 1, 1, 0),
@@ -1048,6 +1054,7 @@ public static class SpellCatalog
         TickRate(FirePillarTickRateKey, "Fire Pillar Tick Rate"),
         TickRate(BlizzardTickRateKey, "Blizzard Tick Rate"),
         TickRate(ShroudBeamTickRateKey, "Shroud Beam Tick Rate"),
+        TickRate(LightningChannelTickRateKey, "Lightning Channel Tick Rate"),
     });
 
     /// <summary>The groups of the settings page, in its order.</summary>
@@ -1111,8 +1118,8 @@ public static class SpellCatalog
     /// The spells that deal their damage in ticks through a wait of their own (dump 26430625): Fire Pillar's and Blizzard's zones (0.5 s,
     /// program 62b4d50e) and Shroud Beam's beam (0.25 s, program b1ff7af3). Each tick hits every enemy in it once, for the full damage,
     /// so a faster tick deals more damage in all. Not here: Ball Lightning (its own Hit Rate), Acid Cone (its zone renews a debuff,
-    /// whose damage ticks belong to the debuff), and Lightning and Bone Channel (their hits are timed by the cast's sequence together
-    /// with its mana cost).
+    /// whose damage ticks belong to the debuff), Bone Channel (its hits are timed by the cast's sequence together with its mana cost),
+    /// and Lightning Channel, whose Tick Rate (1.7.4) retimes its cast's loop instead: see LightningChannelSequence.
     /// </summary>
     public static readonly IReadOnlyList<TickRateSpell> TickRateSpells = new[]
     {
@@ -1167,6 +1174,14 @@ public static class SpellCatalog
     /// <summary>Chain Lightning's cast, shared by its five items: one SpawnImpact event whose own sphere is the area the spell hits.</summary>
     public const string ChainCastSequence = "Attack_Player_Staff_FixedAnim_ChainLightning";
 
+    /// <summary>
+    /// Lightning Channel's cast, shared by its three items (dump 27234833). Its second LoopEvent is the channel: 0.77 s into the cast,
+    /// 1 s long, repeated while the button is held. In it two pulses, at its start and 0.48 s later, each a SpawnImpact (the script
+    /// that hits the locked target, then every other enemy in its 3.7 m sphere) with the two PayUsageCost events that pay its mana.
+    /// Tick Rate shortens or lengthens that loop and keeps each pulse with its payments, so the mana drained follows the hits.
+    /// </summary>
+    public const string LightningChannelSequence = "Attack_Player_Staff_Overlay_Channel_Lightning";
+
     /// <summary>Ball Lightning's cast, shared by its three items, and the ball each tier spawns.</summary>
     public const string BallCastSequence = "Attack_Player_Staff_FixedAnim_LightningBall";
     public static readonly Regex BallTemplate = new Regex(@"^Projectile_Player_Staff_LightningBall_\d+$", RegexOptions.CultureInvariant);
@@ -1205,7 +1220,8 @@ public static class SpellCatalog
             Spell("Ball Lightning", Item("Lightning_Ball"), Line("Duration", "lightningBallDurationMultiplier"), Line("Damage", "lightningBallDamageMultiplier"),
                 Line("Radius", BallRadiusKey), Line("Speed", BallSpeedKey), Line("Hit Rate", BallHitRateKey),
                 Line("Through Walls", BallThroughWallsKey)),
-            Spell("Lightning Channel", Item("Lightning_Channel"), Line("Damage", "lightningChannelDamageMultiplier")),
+            Spell("Lightning Channel", LightningChannelItem, Line("Damage", "lightningChannelDamageMultiplier"), Line("Hit Range", LightningChannelHitRangeKey),
+                Line("Jump Radius", LightningChannelJumpRadiusKey), Line("Tick Rate", LightningChannelTickRateKey)),
         }),
         new WindowSection("Shroud", new[]
         {

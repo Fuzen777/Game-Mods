@@ -317,11 +317,21 @@ public sealed class SpellSettings
     [Range(SpellRules.MinRadius, SpellRules.MaxChainRadius, SpellRules.RadiusStep)]
     public double ChainLightningRadiusMultiplier { get; set; } = 1;
 
+    [ConfigKey("lightningChannelJumpRadiusMultiplier")]
+    [Comment("Lightning Channel Jump Radius. Each pulse hits its target, then every other enemy this many times farther around it (normally 3.7 m). Step 0.05.")]
+    [Range(SpellRules.MinRadius, SpellRules.MaxRadius, SpellRules.RadiusStep)]
+    public double LightningChannelJumpRadiusMultiplier { get; set; } = 1;
+
     // Casting
     [ConfigKey("chainLightningLockOnMultiplier")]
     [Comment("Chain Lightning Lock-On Range. How far away Chain Lightning's first target can be, times this (normally 24 units). Step 0.05.")]
     [Range(SpellRules.MinLockOn, SpellRules.MaxLockOn, SpellRules.CastingStep)]
     public double ChainLightningLockOnMultiplier { get; set; } = 1;
+
+    [ConfigKey("lightningChannelHitRangeMultiplier")]
+    [Comment("Lightning Channel Hit Range. How far away Lightning Channel's first target can be, times this (normally 10 m; the game stops at 42 m). Step 0.05.")]
+    [Range(SpellRules.MinLockOn, SpellRules.MaxChannelHitRange, SpellRules.CastingStep)]
+    public double LightningChannelHitRangeMultiplier { get; set; } = 1;
 
     [ConfigKey("ballLightningSpeedMultiplier")]
     [Comment("Ball Lightning Speed. The ball flies this many times faster. Step 0.05.")]
@@ -351,6 +361,11 @@ public sealed class SpellSettings
     [Comment("Shroud Beam Tick Rate. The beam hits the enemies it touches this many times more often (normally every 0.25 s). Each hit keeps its full damage, so x2 deals twice the damage per second; the mana it drains stays the same. Lower Shroud Beam Damage to keep the damage the same. Step 0.05.")]
     [Range(SpellRules.MinTickRate, SpellRules.MaxTickRate, SpellRules.CastingStep)]
     public double ShroudBeamTickRateMultiplier { get; set; } = 1;
+
+    [ConfigKey("lightningChannelTickRateMultiplier")]
+    [Comment("Lightning Channel Tick Rate. The channel pulses this many times more often (normally about twice a second). Each pulse keeps its full damage and pays its own mana, so x2 deals and drains twice as much per second; lower Lightning Channel Mana Cost to keep the drain the same. Step 0.05.")]
+    [Range(SpellRules.MinTickRate, SpellRules.MaxTickRate, SpellRules.CastingStep)]
+    public double LightningChannelTickRateMultiplier { get; set; } = 1;
 
     [ConfigKey("fireBoltCostMultiplier")]
     [Comment("Fire Bolt Mana Cost. The spell costs this share of its mana (x0.5 is half, x2 twice). Step 0.05.")]

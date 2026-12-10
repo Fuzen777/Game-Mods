@@ -66,6 +66,8 @@ public static class SpellRules
     public const double MinLockOn = 0.1;
     // The game holds a spell's targeting range to 42 (24 at x1): seen in game, x10 reached no farther than x1.75. The user chose x2.
     public const double MaxLockOn = 2.0;
+    // Lightning Channel's first target is 10 m away at most: the same 42 cap makes x4.2 the farthest it can go.
+    public const double MaxChannelHitRange = 4.0;
     public const double MinBallSpeed = 0.1;
     public const double MaxBallSpeed = 10.0;
     public const double MinBallHitRate = 0.1;
@@ -306,6 +308,21 @@ public static class SpellRules
     public static double AreaFactor(double gameRadius, double multiplier, double sizedToMeters)
     {
         return sizedToMeters > 0 && gameRadius > 0 ? sizedToMeters * multiplier / gameRadius : multiplier;
+    }
+
+    /// <summary>
+    /// A time of Lightning Channel's cast (a sequence time, in seconds) at a Tick Rate: the channel's loop (from loopStart, loopLength
+    /// long) runs rate times faster, so what happens in it comes sooner after its start, and what comes after it moves by as much as
+    /// the loop shrank. Before the loop nothing moves. The map keeps the events' order.
+    /// </summary>
+    public static double ChannelTime(double time, double loopStart, double loopLength, double rate)
+    {
+        if (rate <= 0 || Same(rate, 1) || loopLength <= 0 || time <= loopStart)
+        {
+            return time;
+        }
+        double loopEnd = loopStart + loopLength;
+        return time < loopEnd ? loopStart + (time - loopStart) / rate : time - loopLength + loopLength / rate;
     }
 
     /// <summary>

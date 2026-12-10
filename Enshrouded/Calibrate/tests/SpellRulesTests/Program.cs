@@ -76,10 +76,23 @@ Check(SpellRules.FloatFromBits(1077936128) == 3.0f && SpellRules.BitsFromFloat(3
 Check(SpellRules.BitsFromFloat(SpellRules.FloatFromBits(1077936128) * 1.5f) == 1083179008, "3.0 times 1.5 is the word of 4.5");
 Check(SpellRules.ShapeKey(1744623269, 2) != 1744623269 && SpellRules.ShapeKey(1744623269, 2) == SpellRules.ShapeKey(1744623269, 2.0001), "a sphere at x2 gets a key of its own, the same for the same size");
 Check(SpellRules.ShapeKey(1744623269, 2) != SpellRules.ShapeKey(1744623269, 2.25), "two sizes get two keys");
+// Lightning Channel Tick Rate (1.7.4): its loop starts at 0.7667 s and lasts 1 s; pulses at 0.7667 s and 1.25 s, the loop's end at 1.7667 s, the cast 2.3167 s.
+Check(SpellRules.ChannelTime(0.5167, 0.7667, 1, 2) == 0.5167, "Tick Rate leaves what comes before the channel where it is");
+Check(SpellRules.ChannelTime(0.7667, 0.7667, 1, 2) == 0.7667, "the first pulse stays at the loop's start");
+Check(Math.Abs(SpellRules.ChannelTime(1.25, 0.7667, 1, 2) - 1.00835) < 1e-9, "at x2 the second pulse comes twice as soon after the loop's start");
+Check(Math.Abs(SpellRules.ChannelTime(1.7667, 0.7667, 1, 2) - 1.2667) < 1e-9 && Math.Abs(SpellRules.ChannelTime(2.3167, 0.7667, 1, 2) - 1.8167) < 1e-9, "at x2 the loop ends 0.5 s sooner, and the cast with it");
+Check(Math.Abs(SpellRules.ChannelTime(1.25, 0.7667, 1, 0.5) - 1.7333) < 1e-9 && Math.Abs(SpellRules.ChannelTime(2.3167, 0.7667, 1, 0.5) - 3.3167) < 1e-9, "at x0.5 the pulses and the end come later");
+Check(SpellRules.ChannelTime(1.25, 0.7667, 1, 1) == 1.25, "at x1 nothing moves");
+double[] channelTimes = { 0, 0.1833, 0.5167, 0.7667, 0.8833, 1.1333, 1.25, 1.3833, 1.6333, 1.7667, 2.3167 };
+foreach (double rate in new[] { 0.1, 0.5, 2, 5 })
+{
+    double[] moved = channelTimes.Select(time => SpellRules.ChannelTime(time, 0.7667, 1, rate)).ToArray();
+    Check(moved.Zip(moved.Skip(1)).All(pair => pair.First < pair.Second), $"at x{rate} the channel's events keep their order");
+}
 Check(SpellRules.Same(2.6, 2.5999999046325684) && !SpellRules.Same(2.6, 2.61), "a float32 and its double are the same value, 2.6 and 2.61 are not");
 
 // The settings: 220, each once, in a known group, and the settings file's entries agree with the list.
-Check(SpellCatalog.Settings.Count == 369, $"there are 369 settings (found {SpellCatalog.Settings.Count})");
+Check(SpellCatalog.Settings.Count == 372, $"there are 372 settings (found {SpellCatalog.Settings.Count})");
 Check(SpellCatalog.Settings.Select(setting => setting.Key).Distinct().Count() == SpellCatalog.Settings.Count, "no setting key is listed twice");
 Check(SpellCatalog.Settings.All(setting => SpellCatalog.Groups.Contains(setting.Group)), "every setting is in a group of the settings page");
 var fileDefaults = new SpellSettings();
@@ -313,6 +326,8 @@ if (args.Length > 0)
         Check(castEvents == cast.Events, $"the cast {cast.SequenceName} has {cast.Events} {cast.EventType} (found {castEvents})");
     }
     Check(ItemCount(SpellCatalog.ChainLightningItem) == 5, "Chain Lightning has 5 items");
+    Check(ItemCount(SpellCatalog.LightningChannelItem) == 3, "Lightning Channel has 3 items");
+    Check(casts.Contains(SpellCatalog.LightningChannelSequence), "Lightning Channel's cast is in the game's data");
     foreach (WindowSpell spell in SpellCatalog.WindowSpells.Where(spell => spell.IconItem != null))
     {
         Check(Names("ItemInfo").Any(name => spell.IconItem!.IsMatch(name)), $"{spell.Spell} finds an item for its icon");

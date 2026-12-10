@@ -94,11 +94,12 @@ public sealed partial class BetterSpellsMod : Mod
     // Fields of a cast's one spawn event, in its keen::actor::ActorSubSequenceResource.
     private const string SpawnEventPath = "events[SpawnEntityEvent#0]";
     private const string SpawnSpeedPath = SpawnEventPath + ".spawnVelocity.z";
-    // Chain Lightning's cast places its script with a sphere of its own (keen::actor::SpawnImpact), and the sphere's physics shape is
-    // looked up by the key next to it.
-    private const string ChainImpactPath = "events[SpawnImpact#0].colliderData";
-    private const string ChainSpherePath = ChainImpactPath + ".dataArray[0].shape.radius";
-    private static readonly string[] ChainShapeKeyPaths = { ChainImpactPath + ".joltObjects[0].hash", ChainImpactPath + ".joltObjects[0].hash.value" };
+    // Chain Lightning's and Lightning Channel's casts place their script with a sphere of its own (keen::actor::SpawnImpact), and the
+    // sphere's physics shape is looked up by the key next to it.
+    private static string ImpactColliderPath(int spawnImpact) => string.Create(CultureInfo.InvariantCulture, $"events[SpawnImpact#{spawnImpact}].colliderData");
+    private static string ImpactSpherePath(int spawnImpact) => ImpactColliderPath(spawnImpact) + ".dataArray[0].shape.radius";
+    private static string[] ImpactShapeKeyPaths(int spawnImpact) => new[] { ImpactColliderPath(spawnImpact) + ".joltObjects[0].hash", ImpactColliderPath(spawnImpact) + ".joltObjects[0].hash.value" };
+    private const int MaxChannelEventsTried = 128;
 
     private const int MaxRefusalLines = 40;
     private const string WindowBindingId = "better-spells.window";
@@ -1453,6 +1454,7 @@ public sealed partial class BetterSpellsMod : Mod
         ApplyTickRates();
         ApplyLockOn();
         ApplyChainRadius();
+        ApplyLightningChannel();
         ApplySummonCaps();
         ApplyCost();
         ApplyCastTime();
@@ -3202,16 +3204,22 @@ public sealed partial class BetterSpellsMod : Mod
             End();
             return;
         }
-        PutNumber(cast, ChainSpherePath, game => SpellRules.Multiplied(game, multiplier));
-        string? keyPath = NumberPath(cast, ChainShapeKeyPaths);
+        End(ScaleImpactSphere(cast, 0, multiplier, "Chain Lightning's sphere"));
+    }
+
+    // One SpawnImpact sphere of a cast at a multiple of its radius, with a new key for its physics shape (see ApplyChainRadius). Gives
+    // what the log's line ends with.
+    private string? ScaleImpactSphere(GameDataEntry cast, int spawnImpact, double multiplier, string what)
+    {
+        PutNumber(cast, ImpactSpherePath(spawnImpact), game => SpellRules.Multiplied(game, multiplier));
+        string? keyPath = NumberPath(cast, ImpactShapeKeyPaths(spawnImpact));
         if (keyPath == null)
         {
-            Note($"Chain Lightning's sphere has no shape key Kiln can read ({cast.GetJson(ChainImpactPath + ".joltObjects")?.ToJsonString() ?? "no value"}): its radius is set alone");
-            End();
-            return;
+            Note($"{what} has no shape key Kiln can read ({cast.GetJson(ImpactColliderPath(spawnImpact) + ".joltObjects")?.ToJsonString() ?? "no value"}): its radius is set alone");
+            return null;
         }
         PutNumber(cast, keyPath, game => SpellRules.Same(multiplier, 1) ? game : SpellRules.ShapeKey((uint)game, multiplier), whole: true);
-        End($"shape key {cast.Original(keyPath)} -> {cast.Get(keyPath)}");
+        return $"shape key {cast.Original(keyPath)} -> {cast.Get(keyPath)}";
     }
 
     // The first of the paths that holds a number in the entry (Kiln may name a 32-bit key with or without its inner field).
@@ -3233,18 +3241,127 @@ public sealed partial class BetterSpellsMod : Mod
         return null;
     }
 
-    // Chain Lightning Lock-On Range: how far away the spell's first target can be.
+    // Chain Lightning Lock-On Range and Lightning Channel Hit Range: how far away the spell's first target can be.
     private void ApplyLockOn()
     {
-        SettingInfo setting = SpellCatalog.Setting(SpellCatalog.ChainLockOnKey);
-        double multiplier = Value(SpellCatalog.ChainLockOnKey);
-        List<GameDataEntry> items = Items(SpellCatalog.ChainLightningItem);
+        ApplyTargetingRange(SpellCatalog.ChainLockOnKey, SpellCatalog.ChainLightningItem);
+        ApplyTargetingRange(SpellCatalog.LightningChannelHitRangeKey, SpellCatalog.LightningChannelItem);
+    }
+
+    private void ApplyTargetingRange(string key, Regex itemName)
+    {
+        SettingInfo setting = SpellCatalog.Setting(key);
+        double multiplier = Value(key);
+        List<GameDataEntry> items = Items(itemName);
         Begin($"{setting.Label} {setting.Format(multiplier)}: {items.Count} items");
         foreach (GameDataEntry item in items)
         {
             PutNumber(item, LockOnRangePath, game => SpellRules.Multiplied(game, multiplier));
         }
         End();
+    }
+
+    // Lightning Channel's Jump Radius and Tick Rate, both on its cast (SpellCatalog.LightningChannelSequence). They apply to the next cast.
+    private void ApplyLightningChannel()
+    {
+        GameDataEntry? cast = Content.Sequences.Get(SpellCatalog.LightningChannelSequence);
+        SettingInfo radiusSetting = SpellCatalog.Setting(SpellCatalog.LightningChannelJumpRadiusKey);
+        double radius = Value(SpellCatalog.LightningChannelJumpRadiusKey);
+        Begin($"{radiusSetting.Label} {radiusSetting.Format(radius)}");
+        if (cast == null)
+        {
+            Note("Lightning Channel's cast is not in this world's data");
+            End();
+            return;
+        }
+        string? keyChange = null;
+        int spheres = 0;
+        for (; spheres < MaxSpawnEventsTried && Has(cast, ImpactSpherePath(spheres)); spheres++)
+        {
+            keyChange = ScaleImpactSphere(cast, spheres, radius, "Lightning Channel's sphere") ?? keyChange;
+        }
+        if (spheres == 0)
+        {
+            Note("Lightning Channel's cast has no sphere Kiln can read");
+        }
+        End(keyChange);
+        ApplyChannelTickRate(cast);
+    }
+
+    // Lightning Channel Tick Rate: the channel's loop runs faster or slower (SpellRules.ChannelTime), and with it the pulses, the mana
+    // each pulse pays, the camera shakes and noises; what follows the loop and the cast's length move by as much as the loop changed.
+    // kiln.gamedata keeps the events sorted by time and counts [i] in that order, so no event may overtake another on the way: events that
+    // move later are written from the last to the first, then events that move earlier from the first to the last (as Kiln's own retimes
+    // do). The map keeps the order, so each index stays the same event.
+    private void ApplyChannelTickRate(GameDataEntry cast)
+    {
+        SettingInfo setting = SpellCatalog.Setting(SpellCatalog.LightningChannelTickRateKey);
+        double rate = Value(SpellCatalog.LightningChannelTickRateKey);
+        Begin($"{setting.Label} {setting.Format(rate)}");
+        var events = new List<(string Path, double Time, double Duration, bool Shake)>();
+        for (int index = 0; index < MaxChannelEventsTried; index++)
+        {
+            string path = string.Create(CultureInfo.InvariantCulture, $"events[{index}]");
+            if (!Has(cast, path + ".time"))
+            {
+                break;
+            }
+            double duration = Has(cast, path + ".duration") ? Original(cast, path + ".duration") : 0;
+            events.Add((path, Original(cast, path + ".time"), duration, Has(cast, path + ".trauma")));
+        }
+        // The channel: the loop around the first pulse.
+        double firstPulse = Has(cast, "events[SpawnImpact#0].time") ? Original(cast, "events[SpawnImpact#0].time") : double.NaN;
+        double loopStart = double.NaN;
+        double loopLength = 0;
+        for (int loop = 0; loop < MaxSpawnEventsTried && Has(cast, LoopPath(loop) + ".time"); loop++)
+        {
+            double start = Original(cast, LoopPath(loop) + ".time");
+            double length = Original(cast, LoopPath(loop) + ".duration");
+            if (start <= firstPulse && firstPulse < start + length)
+            {
+                loopStart = start;
+                loopLength = length;
+                break;
+            }
+        }
+        if (double.IsNaN(loopStart) || loopLength <= 0)
+        {
+            Note($"no loop around a pulse found in Lightning Channel's cast ({events.Count} events), left alone");
+            End();
+            return;
+        }
+        double Moved(double time) => SpellRules.ChannelTime(time, loopStart, loopLength, rate);
+        var moves = events.Select((channelEvent, index) => (channelEvent.Path, Index: index, To: Moved(channelEvent.Time), Now: Current(cast, channelEvent.Path + ".time"))).ToList();
+        foreach (var move in moves.Where(move => move.To > move.Now).OrderByDescending(move => move.Index))
+        {
+            PutTime(cast, move.Path + ".time", _ => move.To);
+        }
+        foreach (var move in moves.Where(move => !(move.To > move.Now)).OrderBy(move => move.Index))
+        {
+            PutTime(cast, move.Path + ".time", _ => move.To);
+        }
+        // A span's end moves with the map; a camera shake keeps its own length.
+        foreach (var channelEvent in events.Where(channelEvent => channelEvent.Duration > 0 && !channelEvent.Shake))
+        {
+            PutTime(cast, channelEvent.Path + ".duration", _ => Moved(channelEvent.Time + channelEvent.Duration) - Moved(channelEvent.Time));
+        }
+        PutTime(cast, "length", Moved);
+        End(string.Create(CultureInfo.InvariantCulture, $"loop {loopStart:0.###} s, {loopLength:0.###} -> {loopLength / rate:0.###} s"));
+    }
+
+    private static string LoopPath(int loop) => string.Create(CultureInfo.InvariantCulture, $"events[LoopEvent#{loop}]");
+
+    // The value Kiln has now (NaN when it can't be read).
+    private static double Current(GameDataEntry entry, string path)
+    {
+        try
+        {
+            return entry.Get(path).AsDouble;
+        }
+        catch (Exception error) when (IsRefusal(error))
+        {
+            return double.NaN;
+        }
     }
 
     // Kiln's game data ----------------------------------------------------------------------------------------------
