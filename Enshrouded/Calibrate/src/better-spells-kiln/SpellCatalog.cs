@@ -1431,7 +1431,7 @@ public static class SpellCatalog
             settings.Add(Arrow(family.DamageKey, family.Name + " Damage"));
         }
         settings.Add(Arrow(PoisonArrowPoisonKey, "Poison Arrows Poison Hit Damage"));
-        settings.Add(Arrow(PoisonArrowDotKey, "Poison Arrows Poison DoT Damage"));
+        settings.Add(new SettingInfo(PoisonArrowDotKey, "Poison Arrows Poison DoT Damage", GroupArrows, SettingKind.Multiplier, SpellRules.MinArrowMultiplier, SpellRules.MaxPoisonDotMultiplier, SpellRules.ArrowStep, 1));
         settings.Add(Arrow(PoisonArrowDurationKey, "Poison Arrows Poison Duration"));
         settings.Add(Arrow(ExplosiveArrowRadiusKey, "Explosive Arrows Explosion Radius"));
         settings.Add(Arrow(ExplosiveArrowTerrainDamageKey, "Explosive Arrows Terrain Damage"));

@@ -150,6 +150,8 @@ public static class SpellRules
     // quarter so arrows still fly.
     public const double MinArrowMultiplier = 0.1;
     public const double MaxArrowMultiplier = 10.0;
+    // Poison DoT Damage goes to x100 (the user's ask, 1.7.2): its ticks are small (8 to 30 a second) next to an arrow's hit.
+    public const double MaxPoisonDotMultiplier = 100.0;
     public const double ArrowStep = 0.05;
     public const double MinArrowSpeed = 0.25;
     public const double MaxArrowSpeed = 5.0;

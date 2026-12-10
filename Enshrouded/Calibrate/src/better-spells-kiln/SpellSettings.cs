@@ -1794,7 +1794,7 @@ public sealed class SpellSettings
 
     [ConfigKey("poisonArrowDotMultiplier")]
     [Comment("Poison Arrows Poison DoT Damage. The damage each second of the poison a poison arrow leaves (the game's fixed 8 to 30 by tier, before your bonuses). Applies at once, also to poison already ticking. Step 0.05.")]
-    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxPoisonDotMultiplier, SpellRules.ArrowStep)]
     public double PoisonArrowDotMultiplier { get; set; } = 1;
 
     [ConfigKey("poisonArrowDurationMultiplier")]
