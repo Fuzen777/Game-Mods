@@ -4,10 +4,10 @@ using System.Linq;
 
 namespace PerennialCrops;
 
-// Area Planting's spots, without Kiln: the pattern around a planted seedling (grid, row or the connected plot), snapped to the rows of a
-// crop nearby, and each spot judged through what the world can tell (ground height and soil, crops already there, the game's own
-// placement check). The mod gives it the world on the server's tick thread, or nothing on a joined player's game (the preview then shows
-// the pattern without judging it). The planner tests run it on a made-up world.
+// Area Planting's spots, without Kiln: the pattern around a planted seedling (grid, row or the connected plot), on the world's voxel grid or
+// snapped to the rows of a crop nearby, and each spot judged through what the world can tell (ground height and soil, crops already there,
+// the game's own placement check). The mod gives it the world on the server's tick thread, or nothing on a joined player's game (the preview
+// then shows the pattern without judging it). The planner tests run it on a made-up world.
 
 /// <summary>Which spots a planted seedling plants around it.</summary>
 public enum PlantingMode
@@ -27,15 +27,19 @@ public enum SpotState
     Plant,
     /// <summary>Plantable, but beyond the seedlings the player has.</summary>
     Short,
+    /// <summary>Plantable, but beyond Max Plants (Fill Plot).</summary>
+    Capped,
+    /// <summary>The world couldn't answer yet (its ground query is busy this step): asked again.</summary>
+    Pending,
     /// <summary>A planted crop is already there.</summary>
     Occupied,
-    /// <summary>No ground under it within reach.</summary>
+    /// <summary>No ground under it.</summary>
     NoGround,
     /// <summary>Its ground is more than a metre above or below the planted spot.</summary>
     TooSteep,
     /// <summary>Not the planted spot's soil (Same Soil Only), or a soil the seedling doesn't take.</summary>
     WrongSoil,
-    /// <summary>Farther from the player than the seedling reaches.</summary>
+    /// <summary>Farther from the planted spot than any pattern goes.</summary>
     OutOfReach,
     /// <summary>The game refuses building there (a no-build zone, outside the playable area).</summary>
     Refused,
@@ -46,16 +50,24 @@ public readonly record struct Point3(double X, double Y, double Z)
     public double HorizontalDistance(Point3 other) => Math.Sqrt((X - other.X) * (X - other.X) + (Z - other.Z) * (Z - other.Z));
 }
 
-/// <summary>The surface under a spot: its height and its voxel material (the game's soil id).</summary>
+/// <summary>The surface under a spot: its height and its voxel material.</summary>
 public readonly record struct GroundHit(double Y, uint Material);
+
+/// <summary>A ground question's answer: <see cref="Known"/> with a <see cref="Hit"/> (or none: no ground), or not known yet (ask again).</summary>
+public readonly record struct GroundProbe(bool Known, GroundHit? Hit)
+{
+    public static readonly GroundProbe Unknown = new(false, null);
+
+    public static GroundProbe Of(GroundHit? hit) => new(true, hit);
+}
 
 /// <summary>What the world can tell the planner about spots. <see cref="Knows"/> false: nothing (a joined player's game).</summary>
 public interface IPlantingWorld
 {
     bool Knows { get; }
 
-    /// <summary>The surface under (x, z), looking down from <paramref name="fromY"/> for at most <paramref name="depth"/> metres; null when none.</summary>
-    GroundHit? Ground(double x, double z, double fromY, double depth);
+    /// <summary>The surface under (x, z), looking down from <paramref name="fromY"/> for at most <paramref name="depth"/> metres.</summary>
+    GroundProbe Ground(double x, double z, double fromY, double depth);
 
     /// <summary>The planted crops (their roots) within <paramref name="radius"/> metres of <paramref name="center"/>.</summary>
     IReadOnlyList<Point3> CropsNear(Point3 center, double radius);
@@ -71,7 +83,7 @@ public sealed class UnknownWorld : IPlantingWorld
 
     public bool Knows => false;
 
-    public GroundHit? Ground(double x, double z, double fromY, double depth) => null;
+    public GroundProbe Ground(double x, double z, double fromY, double depth) => GroundProbe.Of(null);
 
     public IReadOnlyList<Point3> CropsNear(Point3 center, double radius) => Array.Empty<Point3>();
 
@@ -82,14 +94,20 @@ public sealed class UnknownWorld : IPlantingWorld
 public sealed record PlantingPattern(PlantingMode Mode, int GridWidth, int GridLength, int RowLength, int MaxPlants, double Spacing, bool SameSoilOnly,
     bool SnapToRows);
 
-/// <summary>What the planner needs to know about the seedling and the player.</summary>
-public sealed record PlantingContext(double HeadingDegrees, Point3? Player, double Reach, uint? HandMaterial, IReadOnlyCollection<uint>? AllowedSoil,
-    int? Available);
+/// <summary>What the planner needs to know besides the pattern: where the player looks, the soils the seedling takes, how many seedlings they have.</summary>
+public sealed record PlantingContext(double HeadingDegrees, uint? HandMaterial, IReadOnlyCollection<uint>? AllowedSoil, int? Available)
+{
+    /// <summary>No spot farther than this from the planted spot.</summary>
+    public double MaxDistance { get; init; } = AreaPlanner.MaxDistanceFromHand;
+}
 
 public sealed record PlannedSpot(Point3 Position, SpotState State);
 
-/// <summary>The planted spot (moved onto a nearby crop's rows when <see cref="Snapped"/>) and every other spot of the pattern, nearest first.</summary>
-public sealed record PlantingPlan(Point3 Hand, bool Snapped, IReadOnlyList<PlannedSpot> Spots)
+/// <summary>The planted spot (on the voxel grid, or moved onto a nearby crop's rows when <see cref="Snapped"/>) and every other spot of the
+/// pattern, nearest first. <see cref="Pending"/>: the world didn't answer for some spots yet; plan again next step. <see cref="Crops"/> are the
+/// crops the planner saw around, which the player's game snaps to between two plans.</summary>
+public sealed record PlantingPlan(Point3 Hand, bool Snapped, IReadOnlyList<PlannedSpot> Spots, bool Pending, double Spacing, IReadOnlyList<Point3> Crops,
+    IReadOnlyDictionary<uint, int> Soils)
 {
     public IEnumerable<PlannedSpot> ToPlant => Spots.Where(s => s.State == SpotState.Plant);
 }
@@ -112,15 +130,18 @@ public static class AreaPlanner
     public const double DefaultTreeSpacing = 4.0;
     /// <summary>The seedlings' own limit (minVerticalRelativeHeight -1, maxVerticalRelativeHeight 1).</summary>
     public const double HeightLimit = 1.0;
-    /// <summary>The seedlings' maxHorizontalDistance, when the item's data can't be read.</summary>
-    public const double DefaultReach = 8.0;
+    /// <summary>No spot farther than this from the planted spot (the crops are spawned, so the game's 8 m reach from the player doesn't apply).</summary>
+    public const double MaxDistanceFromHand = 32.0;
     /// <summary>How far above the planted spot the ground is looked for, and how deep below it.</summary>
     public const double GroundAbove = 1.5;
     public const double GroundDepth = GroundAbove + HeightLimit + 0.5;
     /// <summary>Snap To Rows looks for a crop within this many spacings of the aimed spot.</summary>
     public const double SnapReach = 1.5;
-    // Fill Plot looks at no more lattice points than this.
+    /// <summary>The game's voxels: a seedling placed with the game's snapping stands at a voxel's centre.</summary>
+    public const double VoxelSize = 0.5;
+    // Fill Plot looks at no more lattice points than this, and shows no more spots beyond Max Plants than this.
     private const int MaxFillVisits = 2000;
+    private const int MaxCappedShown = 200;
 
     /// <summary>True for an item that plants a crop: its name holds "Seedling" (every seedling item of the game does).</summary>
     public static bool IsSeedling(string? itemName) => itemName != null && itemName.Contains("Seedling", StringComparison.OrdinalIgnoreCase);
@@ -137,7 +158,11 @@ public static class AreaPlanner
     /// <summary>Two plants closer than this are on the same spot.</summary>
     public static double OccupiedRadius(double spacing) => Math.Min(0.75, spacing * 0.75);
 
-    /// <summary>The look direction snapped to the nearest of the four compass directions, as a unit step (x east, z north).</summary>
+    /// <summary>The centre of the voxel column a point stands in (x and z; y kept).</summary>
+    public static Point3 VoxelCentre(Point3 p) =>
+        new Point3((Math.Floor(p.X / VoxelSize) + 0.5) * VoxelSize, p.Y, (Math.Floor(p.Z / VoxelSize) + 0.5) * VoxelSize);
+
+    /// <summary>The look direction snapped to the nearest of the four compass directions, as a unit step along the world's axes (x east, z north).</summary>
     public static (int X, int Z) Forward(double headingDegrees)
     {
         double h = double.IsFinite(headingDegrees) ? headingDegrees % 360.0 : 0.0;
@@ -213,19 +238,35 @@ public static class AreaPlanner
         return steps;
     }
 
-    /// <summary>The spots around a seedling planted (or aimed) at <paramref name="aim"/>, judged through <paramref name="world"/>, nearest first.</summary>
+    /// <summary>The spots around a seedling planted (or aimed) at <paramref name="aim"/>, judged through <paramref name="world"/>, nearest first.
+    /// The lattice runs along the world's axes through the planted spot: on a crop's rows with Snap To Rows, else through the centre of the voxel
+    /// it stands on, so every spot is sampled at a voxel's centre.</summary>
     public static PlantingPlan Plan(Point3 aim, PlantingPattern pattern, PlantingContext context, IPlantingWorld world)
     {
         double spacing = ClampSpacing(pattern.Spacing);
-        double extent = spacing * (Math.Max(Math.Max(pattern.GridWidth, pattern.GridLength), pattern.RowLength) + 2) + context.Reach;
-        IReadOnlyList<Point3> crops = world.Knows ? world.CropsNear(aim, Math.Min(extent, 64.0)) : Array.Empty<Point3>();
+        double extent = spacing * (Math.Max(Math.Max(pattern.GridWidth, pattern.GridLength), pattern.RowLength) + 2);
+        if (pattern.Mode == PlantingMode.FillPlot)
+        {
+            extent = context.MaxDistance;
+        }
+        IReadOnlyList<Point3> crops = world.Knows ? world.CropsNear(aim, Math.Min(extent + spacing * 2, 64.0)) : Array.Empty<Point3>();
         bool snapped = false;
         Point3 hand = pattern.SnapToRows ? Snap(aim, crops, spacing, out snapped) : aim;
+        if (!snapped)
+        {
+            hand = VoxelCentre(hand);
+        }
         uint? handMaterial = context.HandMaterial;
+        bool pending = false;
+        var soils = new Dictionary<uint, int>();
         if (world.Knows)
         {
-            GroundHit? handGround = world.Ground(hand.X, hand.Z, hand.Y + GroundAbove, GroundDepth);
-            if (handGround is GroundHit g)
+            GroundProbe handGround = world.Ground(hand.X, hand.Z, hand.Y + GroundAbove, GroundDepth);
+            if (!handGround.Known)
+            {
+                pending = true;
+            }
+            else if (handGround.Hit is GroundHit g)
             {
                 hand = hand with { Y = g.Y };
                 handMaterial ??= g.Material;
@@ -240,17 +281,23 @@ public static class AreaPlanner
 
         SpotState Judge(ref Point3 spot)
         {
-            if (context.Player is Point3 player && spot.HorizontalDistance(player) > context.Reach)
+            if (spot.HorizontalDistance(hand) > context.MaxDistance)
             {
                 return SpotState.OutOfReach;
             }
             if (world.Knows)
             {
-                GroundHit? ground = world.Ground(spot.X, spot.Z, hand.Y + GroundAbove, GroundDepth);
-                if (ground is not GroundHit g)
+                GroundProbe probe = world.Ground(spot.X, spot.Z, hand.Y + GroundAbove, GroundDepth);
+                if (!probe.Known)
+                {
+                    pending = true;
+                    return SpotState.Pending;
+                }
+                if (probe.Hit is not GroundHit g)
                 {
                     return SpotState.NoGround;
                 }
+                soils[g.Material] = soils.TryGetValue(g.Material, out int seen) ? seen + 1 : 1;
                 if (Math.Abs(g.Y - hand.Y) > HeightLimit)
                 {
                     return SpotState.TooSteep;
@@ -294,6 +341,18 @@ public static class AreaPlanner
             }
         }
         List<PlannedSpot> ordered = spots.OrderBy(s => s.Position.HorizontalDistance(hand)).ToList();
+        if (pattern.Mode == PlantingMode.FillPlot)
+        {
+            // Max Plants: the nearest plantable spots of the whole plot; the rest show as capped.
+            int cap = Math.Clamp(pattern.MaxPlants, MinPlants, MaxPlantsLimit);
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                if (ordered[i].State == SpotState.Plant && cap-- <= 0)
+                {
+                    ordered[i] = ordered[i] with { State = SpotState.Capped };
+                }
+            }
+        }
         if (context.Available is int available)
         {
             int left = Math.Max(0, available);
@@ -313,13 +372,14 @@ public static class AreaPlanner
                 }
             }
         }
-        return new PlantingPlan(hand, snapped, ordered);
+        return new PlantingPlan(hand, snapped, ordered, pending, spacing, crops, soils);
     }
 
     private delegate SpotState JudgeSpot(ref Point3 spot);
 
-    /// <summary>Fill Plot: from the planted spot, every lattice neighbour of a spot that is plantable or already planted, until Max Plants spots
-    /// are found. A spot of other soil, without ground, too high or low, or out of reach ends the plot there and is not shown.</summary>
+    /// <summary>Fill Plot: from the planted spot, every lattice neighbour of a spot that is plantable or already planted: the whole connected plot,
+    /// with up to <see cref="MaxCappedShown"/> plantable spots beyond Max Plants (shown as capped). A spot of other soil, without ground, too high
+    /// or low, or too far ends the plot there and is not shown; a spot the world couldn't answer for yet is shown as pending and not followed.</summary>
     private static void FillPlot(Func<int, int, Point3> at, JudgeSpot judge, int maxPlants, List<PlannedSpot> spots)
     {
         var seen = new HashSet<(int, int)> { (0, 0) };
@@ -327,27 +387,27 @@ public static class AreaPlanner
         queue.Enqueue((0, 0));
         int plantable = 0;
         int visits = 0;
-        while (queue.Count > 0 && plantable < maxPlants && visits < MaxFillVisits)
+        while (queue.Count > 0 && plantable < maxPlants + MaxCappedShown && visits < MaxFillVisits)
         {
             (int a, int b) = queue.Dequeue();
             foreach ((int da, int db) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
             {
                 (int na, int nb) = (a + da, b + db);
-                if (!seen.Add((na, nb)) || plantable >= maxPlants)
+                if (!seen.Add((na, nb)))
                 {
                     continue;
                 }
                 visits++;
                 Point3 spot = at(na, nb);
                 SpotState state = judge(ref spot);
-                if (state is SpotState.Plant or SpotState.Occupied or SpotState.Refused)
+                if (state is SpotState.Plant or SpotState.Occupied or SpotState.Refused or SpotState.Pending)
                 {
                     spots.Add(new PlannedSpot(spot, state));
                     if (state == SpotState.Plant)
                     {
                         plantable++;
                     }
-                    if (state != SpotState.Refused)
+                    if (state is SpotState.Plant or SpotState.Occupied)
                     {
                         queue.Enqueue((na, nb));
                     }

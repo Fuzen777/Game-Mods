@@ -55,9 +55,12 @@ public sealed partial class PerennialCropsMod
     private const string PlantTag = "perennial-crops-area-plant";
     private const string PlantingChannelName = "perennial-crops:planting";
     private const int SpawnsPerStep = 25;
+    // How many steps a plan may wait for the ground query's budget before it plants what it knows.
+    private const int PlanSteps = 60;
+    private const long GroundCacheMilliseconds = 5_000;
     private const long PlantPayWaitMilliseconds = 5_000;
     private const long PlantAskedForgetMilliseconds = 30_000;
-    private const long PreviewIntervalMilliseconds = 100;
+    private const long PreviewIntervalMilliseconds = 50;
     private const long PreviewStaleMilliseconds = 600;
     private const long ChestCountIntervalMilliseconds = 2_000;
     private const long CursorRetryMilliseconds = 1_000;
@@ -74,6 +77,9 @@ public sealed partial class PerennialCropsMod
     private readonly Dictionary<EntityId, PlantingPrefsMessage> _plantingPrefs = new Dictionary<EntityId, PlantingPrefsMessage>();
     private readonly Dictionary<EntityId, int> _plantingFacing = new Dictionary<EntityId, int>();
     private readonly List<PlantJob> _plantJobs = new List<PlantJob>();
+    private readonly List<PlantRequest> _plantsToPlan = new List<PlantRequest>();
+    // Ground answers of the last few seconds (tick thread): the ground query has a budget per step, so a big plot is read over several steps.
+    private readonly Dictionary<(long, long, long), (GroundProbe Probe, long At)> _groundCache = new Dictionary<(long, long, long), (GroundProbe, long)>();
     private readonly Dictionary<string, (PlantJob Job, long At)> _plantAsked = new Dictionary<string, (PlantJob, long)>(StringComparer.Ordinal);
     private readonly Dictionary<uint, SeedlingFacts> _seedlingFacts = new Dictionary<uint, SeedlingFacts>();
     private int _plantLines;
@@ -96,6 +102,7 @@ public sealed partial class PerennialCropsMod
     private volatile int _localQuarter = -1;
     private int _sentQuarter = -1;
     private PlantingPrefsMessage? _sentPrefs;
+    private string? _previewSummary;
     private readonly Dictionary<uint, string?> _itemNames = new Dictionary<uint, string?>();
     // Linked chests' count of the held seedling for the host's preview (tick thread).
     private string? _chestCountId;
@@ -105,7 +112,29 @@ public sealed partial class PerennialCropsMod
 
     private sealed record PreviewPlan(PlantingPlan Plan, long At, uint Item);
 
-    private sealed record SeedlingFacts(double Reach, IReadOnlyCollection<uint>? AllowedSoil);
+    private sealed record SeedlingFacts(IReadOnlyCollection<uint>? AllowedSoil);
+
+    /// <summary>A seedling planted by hand, waiting for the world to answer for every spot of its pattern.</summary>
+    private sealed class PlantRequest
+    {
+        public PlantRequest(EntityId player, ItemInfo item, string root, Point3 at, PlantingPrefsMessage prefs, double heading)
+        {
+            Player = player;
+            Item = item;
+            Root = root;
+            At = at;
+            Prefs = prefs;
+            Heading = heading;
+        }
+
+        public EntityId Player { get; }
+        public ItemInfo Item { get; }
+        public string Root { get; }
+        public Point3 At { get; }
+        public PlantingPrefsMessage Prefs { get; }
+        public double Heading { get; }
+        public int Steps { get; set; }
+    }
 
     private sealed class PlantJob
     {
@@ -218,6 +247,8 @@ public sealed partial class PerennialCropsMod
     private void ForgetAreaPlanting()
     {
         _plantJobs.Clear();
+        _plantsToPlan.Clear();
+        _groundCache.Clear();
         _plantAsked.Clear();
         _plantLines = 0;
         _chestCountId = null;
@@ -323,74 +354,55 @@ public sealed partial class PerennialCropsMod
         return false;
     }
 
-    /// <summary>The seedling's reach and the soils it takes, from the game's item data (tick thread); the game's defaults when unreadable.</summary>
+    /// <summary>The soils the seedling takes, from the game's item data (tick thread); null when unreadable.</summary>
     private SeedlingFacts FactsOf(ItemInfo item)
     {
         if (_seedlingFacts.TryGetValue(item.Id.Value, out SeedlingFacts? known))
         {
             return known;
         }
-        double reach = AreaPlanner.DefaultReach;
         List<uint>? soil = null;
         try
         {
-            if (Content.GameDataAvailable && Content.ItemData.Get(item.Id.Value) is GameDataEntry data)
+            if (Content.GameDataAvailable && Content.ItemData.Get(item.Id.Value) is GameDataEntry data
+                && data.GetJson("equipment.cursorConfig.allowedVoxels") is JsonNode node && (node["value"] ?? node) is JsonArray array)
             {
-                double read = data.GetNumber("equipment.maxHorizontalDistance");
-                if (double.IsFinite(read) && read > 0)
-                {
-                    reach = read;
-                }
-                if (data.GetJson("equipment.cursorConfig.allowedVoxels") is JsonNode node)
-                {
-                    JsonNode? list = node["value"] ?? node;
-                    if (list is JsonArray array)
-                    {
-                        soil = array.Select(v => v?["soilMaterialId"]?.GetValue<double>()).Where(v => v != null).Select(v => (uint)v!.Value).ToList();
-                    }
-                }
+                soil = array.Select(v => v?["soilMaterialId"]?.GetValue<double>()).Where(v => v != null).Select(v => (uint)v!.Value).ToList();
             }
         }
         catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException
                                        || error is KeyNotFoundException || error is FormatException)
         {
-            Log.Debug($"area planting: {item.Name}'s placement data not read ({error.Message}); reach {reach} m, any soil");
+            Log.Debug($"area planting: {item.Name}'s placement data not read ({error.Message}); any soil");
         }
-        var facts = new SeedlingFacts(reach, soil is { Count: > 0 } ? soil : null);
+        var facts = new SeedlingFacts(soil is { Count: > 0 } ? soil : null);
         _seedlingFacts[item.Id.Value] = facts;
-        Log.Info($"area planting: {item.Name} reaches {reach:0.#} m, {(facts.AllowedSoil == null ? "soil not known" : facts.AllowedSoil.Count + " soils")}");
+        Log.Info($"area planting: {item.Name}: {(facts.AllowedSoil == null ? "soil not known" : facts.AllowedSoil.Count + " soils")}");
         return facts;
     }
 
     /// <summary>Plans the pattern around a seedling planted or aimed at in the world here (tick thread).</summary>
-    private PlantingPlan PlanHere(EntityId player, ItemInfo item, Point3 at, PlantingPrefsMessage prefs, double heading, int? available)
+    private PlantingPlan PlanHere(ItemInfo item, Point3 at, PlantingPrefsMessage prefs, double heading, int? available)
     {
         SeedlingFacts facts = FactsOf(item);
-        Point3? playerAt = null;
-        try
-        {
-            if (Players.Available && Players.PositionOf(player) is WorldPosition p)
-            {
-                playerAt = new Point3(p.X, p.Y, p.Z);
-            }
-        }
-        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is NotSupportedException)
-        {
-            // Reach is then the game's own business: it refuses nothing we spawn, so out-of-reach spots are not checked.
-        }
         var world = new ServerPlantingWorld(this, item.Name);
         IReadOnlyCollection<uint>? soil = facts.AllowedSoil;
-        if (soil != null && world.Ground(at.X, at.Z, at.Y + AreaPlanner.GroundAbove, AreaPlanner.GroundDepth) is GroundHit hand && !soil.Contains(hand.Material))
+        if (soil != null)
         {
-            // The game planted (or would plant) on this voxel, so the list is not in the ground query's numbers: Same Soil Only still works.
-            if (!_soilListIgnoredLogged)
+            Point3 hand = AreaPlanner.VoxelCentre(at);
+            GroundProbe probe = world.Ground(hand.X, hand.Z, at.Y + AreaPlanner.GroundAbove, AreaPlanner.GroundDepth);
+            if (probe.Hit is GroundHit ground && !soil.Contains(ground.Material))
             {
-                _soilListIgnoredLogged = true;
-                Log.Info($"area planting: {item.Name} stands on material {hand.Material}, not in its allowed soils: the soil list is not used");
+                // The game planted (or would plant) on this voxel, so the list is not in the ground query's numbers: Same Soil Only still works.
+                if (!_soilListIgnoredLogged)
+                {
+                    _soilListIgnoredLogged = true;
+                    Log.Info($"area planting: {item.Name} stands on material {ground.Material}, not in its allowed soils: the soil list is not used");
+                }
+                soil = null;
             }
-            soil = null;
         }
-        var context = new PlantingContext(heading, playerAt, facts.Reach, null, soil, available);
+        var context = new PlantingContext(heading, null, soil, available);
         return AreaPlanner.Plan(at, prefs.PatternFor(item.Name), context, world);
     }
 
@@ -413,36 +425,59 @@ public sealed partial class PerennialCropsMod
         {
             return;
         }
-        if (_plantJobs.Any(job => job.Player == e.Player && !job.Finished))
+        if (_plantJobs.Any(job => job.Player == e.Player && !job.Finished) || _plantsToPlan.Any(p => p.Player == e.Player))
         {
             // Still planting the last one: a seedling planted meanwhile stays alone.
             return;
         }
+        var request = new PlantRequest(e.Player, item, root, new Point3(e.Position.X, e.Position.Y, e.Position.Z), prefs, HeadingOf(e.Player));
+        if (!TryPlan(request))
+        {
+            _plantsToPlan.Add(request);
+        }
+    }
+
+    /// <summary>Plans a request and starts its job; false when the world couldn't answer for every spot yet (asked again next step, the answers
+    /// so far kept), until <see cref="PlanSteps"/> steps have passed.</summary>
+    private bool TryPlan(PlantRequest request)
+    {
         PlantingPlan plan;
         try
         {
-            plan = PlanHere(e.Player, item, new Point3(e.Position.X, e.Position.Y, e.Position.Z), prefs, HeadingOf(e.Player), null);
+            plan = PlanHere(request.Item, request.At, request.Prefs, request.Heading, null);
         }
         catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
         {
-            Log.Warn($"area planting around {item.Name} failed: {error.Message}");
-            return;
+            Log.Warn($"area planting around {request.Item.Name} failed: {error.Message}");
+            return true;
         }
+        if (plan.Pending && ++request.Steps < PlanSteps)
+        {
+            return false;
+        }
+        StartPlantJob(request, plan);
+        return true;
+    }
+
+    private void StartPlantJob(PlantRequest request, PlantingPlan plan)
+    {
+        EntityId player = request.Player;
+        ItemInfo item = request.Item;
         List<PlannedSpot> spots = plan.ToPlant.ToList();
-        PlantLine($"player {e.Player.Value} planted {item.Name} at {e.Position.X:0.##}, {e.Position.Y:0.##}, {e.Position.Z:0.##}: {(PlantingMode)prefs.Mode}, " +
-                  $"{spots.Count} spots to plant ({Summary(plan)})");
+        PlantLine($"player {player.Value} planted {item.Name} at {request.At.X:0.##}, {request.At.Y:0.##}, {request.At.Z:0.##}: {(PlantingMode)request.Prefs.Mode}, " +
+                  $"{spots.Count} spots to plant after {request.Steps + 1} step(s) ({Summary(plan)}; soils {Soils(plan)})");
         if (spots.Count == 0)
         {
             return;
         }
-        var job = new PlantJob(e.Player, item, root, spots, Environment.TickCount64);
-        int have = Items.Read(e.Player)?.Count(item.Id) ?? 0;
+        var job = new PlantJob(player, item, request.Root, spots, Environment.TickCount64);
+        int have = Items.Read(player)?.Count(item.Id) ?? 0;
         int fromBag = Math.Min(spots.Count, have);
         if (fromBag > 0)
         {
             try
             {
-                job.BagTake = Items.Take(e.Player, item.Id, fromBag);
+                job.BagTake = Items.Take(player, item.Id, fromBag);
                 job.BagCount = fromBag;
             }
             catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
@@ -451,12 +486,12 @@ public sealed partial class PerennialCropsMod
             }
         }
         int rest = spots.Count - job.BagCount;
-        if (rest > 0 && prefs.FromLinkedChests)
+        if (rest > 0 && request.Prefs.FromLinkedChests)
         {
             for (int i = 0; i < rest; i++)
             {
                 string id = Guid.NewGuid().ToString("N");
-                if (!Mods.Send(LogisticsId, TakeItemMethod, string.Create(CultureInfo.InvariantCulture, $"{id};{item.Id.Value};1;{e.Player.Value}")))
+                if (!Mods.Send(LogisticsId, TakeItemMethod, string.Create(CultureInfo.InvariantCulture, $"{id};{item.Id.Value};1;{player.Value}")))
                 {
                     break;
                 }
@@ -465,11 +500,13 @@ public sealed partial class PerennialCropsMod
             }
         }
         _plantJobs.Add(job);
-        StepAreaPlanting();
     }
 
     private static string Summary(PlantingPlan plan) =>
         string.Join(", ", plan.Spots.GroupBy(s => s.State).OrderBy(g => g.Key).Select(g => $"{g.Count()} {g.Key}")) + (plan.Snapped ? ", snapped" : "");
+
+    private static string Soils(PlantingPlan plan) =>
+        plan.Soils.Count == 0 ? "none read" : string.Join(", ", plan.Soils.OrderByDescending(s => s.Value).Select(s => $"{s.Key} x{s.Value}"));
 
     /// <summary>Streamlined Logistics' answer to one seedling asked for a plant job.</summary>
     private void AreaTakeAnswered(string id, bool taken)
@@ -508,6 +545,21 @@ public sealed partial class PerennialCropsMod
     /// <summary>Each step: follows each plant job's payment, then spawns the paid spots, nearest first.</summary>
     private void StepAreaPlanting()
     {
+        if (_groundCache.Count > 4096)
+        {
+            long old = Environment.TickCount64 - GroundCacheMilliseconds;
+            foreach ((long, long, long) key in _groundCache.Where(entry => entry.Value.At < old).Select(entry => entry.Key).ToList())
+            {
+                _groundCache.Remove(key);
+            }
+        }
+        foreach (PlantRequest request in _plantsToPlan.ToList())
+        {
+            if (TryPlan(request))
+            {
+                _plantsToPlan.Remove(request);
+            }
+        }
         if (_plantJobs.Count == 0)
         {
             return;
@@ -625,7 +677,7 @@ public sealed partial class PerennialCropsMod
         if (!_groundReasonLogged)
         {
             _groundReasonLogged = true;
-            Log.Info($"area planting: a ground query found nothing to read ({reason}); those spots are left out");
+            Log.Info($"area planting: a ground query couldn't answer ({reason}); the plan waits for it over the next steps");
         }
     }
 
@@ -643,23 +695,33 @@ public sealed partial class PerennialCropsMod
 
         public bool Knows => true;
 
-        public GroundHit? Ground(double x, double z, double fromY, double depth)
+        public GroundProbe Ground(double x, double z, double fromY, double depth)
         {
+            long now = Environment.TickCount64;
+            var key = ((long)Math.Round(x * 8), (long)Math.Round(z * 8), (long)Math.Round(fromY * 8));
+            if (_mod._groundCache.TryGetValue(key, out (GroundProbe Probe, long At) cached) && now - cached.At < GroundCacheMilliseconds)
+            {
+                return cached.Probe;
+            }
+            GroundProbe probe;
             try
             {
                 VoxelRayResult result = Queries.GroundBelow(new WorldPosition(x, fromY, z), depth);
                 if (!result.Ok)
                 {
+                    // BudgetExceeded (this step's rays are used up), NotLoaded: asked again next step.
                     _mod.GroundUnknown(result.Reason);
-                    return null;
+                    return GroundProbe.Unknown;
                 }
-                return result.Hit is VoxelRayHit hit ? new GroundHit(hit.Position.Y, hit.Material) : null;
+                probe = GroundProbe.Of(result.Hit is VoxelRayHit hit ? new GroundHit(hit.Position.Y, hit.Material) : null);
             }
             catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
             {
                 _mod.GroundUnknown(error.Message);
-                return null;
+                return GroundProbe.Unknown;
             }
+            _mod._groundCache[key] = (probe, now);
+            return probe;
         }
 
         public IReadOnlyList<Point3> CropsNear(Point3 center, double radius)
@@ -817,9 +879,19 @@ public sealed partial class PerennialCropsMod
         {
             HidePreview();
         }
-        if (settings.SnapToRows && preview.Plan.Snapped)
+        // The cursor follows the freshest crosshair every step, snapped onto the rows of the crops the last plan saw: the plan itself comes
+        // a step or two late from the tick thread, which made the ghost lag and glide between spots in 1.4.5.
+        if (settings.SnapToRows && Crosshair.TryGet(out CrosshairHit hit) && hit.IsHit && hit.Position is WorldPosition aimed)
         {
-            SnapCursorTo(preview.Plan.Hand);
+            Point3 snapped = AreaPlanner.Snap(new Point3(aimed.X, aimed.Y, aimed.Z), preview.Plan.Crops, preview.Plan.Spacing, out bool onRows);
+            if (onRows)
+            {
+                SnapCursorTo(snapped);
+            }
+            else
+            {
+                ClearSnapTarget();
+            }
         }
         else
         {
@@ -846,7 +918,6 @@ public sealed partial class PerennialCropsMod
             }
             _previewPending = true;
             EntityId player = Client.LocalPlayer;
-            uint? soil = hit.VoxelMaterial;
             Context.Scheduler.Post(() =>
             {
                 _previewPending = false;
@@ -862,8 +933,14 @@ public sealed partial class PerennialCropsMod
                         available = bag + ChestCountFor(player, held);
                     }
                     // The seedling in hand is the one planted by hand: the pattern gets the rest.
-                    _previewPlan = new PreviewPlan(PlanHere(player, item, aim, prefs, heading, available is int n ? Math.Max(0, n - 1) : null),
-                        Environment.TickCount64, held.Value);
+                    PlantingPlan plan = PlanHere(item, aim, prefs, heading, available is int n ? Math.Max(0, n - 1) : null);
+                    _previewPlan = new PreviewPlan(plan, Environment.TickCount64, held.Value);
+                    string summary = $"{(PlantingMode)prefs.Mode}: {Summary(plan)}{(plan.Pending ? ", pending" : "")}; soils {Soils(plan)}";
+                    if (summary != _previewSummary)
+                    {
+                        _previewSummary = summary;
+                        Log.Debug("area planting preview: " + summary);
+                    }
                 }
                 catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
                 {
@@ -873,8 +950,7 @@ public sealed partial class PerennialCropsMod
             return;
         }
         // A joined game: the pattern as asked, judged by nothing but reach (the server judges the rest when planting).
-        Point3? player2 = camera.Valid ? new Point3(camera.Pivot.X, camera.Pivot.Y, camera.Pivot.Z) : null;
-        var context = new PlantingContext(heading, player2, AreaPlanner.DefaultReach, null, null, null);
+        var context = new PlantingContext(heading, null, null, null);
         _previewPlan = new PreviewPlan(AreaPlanner.Plan(aim, prefs.PatternFor(seedling), context, UnknownWorld.Instance), Environment.TickCount64, held.Value);
     }
 
@@ -925,6 +1001,8 @@ public sealed partial class PerennialCropsMod
             {
                 SpotState.Plant => new Color(90, 220, 110, 150),
                 SpotState.Short => new Color(245, 200, 60, 150),
+                SpotState.Capped => new Color(120, 150, 210, 110),
+                SpotState.Pending => new Color(200, 200, 200, 60),
                 _ => new Color(235, 75, 65, 130),
             }));
         }
