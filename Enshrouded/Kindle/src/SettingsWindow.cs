@@ -14,7 +14,7 @@ internal sealed class SettingsWindow : IDisposable
     private const string Title = "Kindle";
     private const string PlacementId = "settings";
     private const float DefaultWidth = 520f;
-    private const float DefaultHeight = 640f;
+    private const float DefaultHeight = 760f;
 
     // The widgets' smaller size, for a dense tool window.
     private static readonly UiWidgetOptions Compact = new() { Compact = true };
@@ -91,6 +91,14 @@ internal sealed class SettingsWindow : IDisposable
         Slider(ui, "Flicker", LightRules.FlickerKey, current.Flicker, LightRules.MinFlicker, LightRules.MaxFlicker, LightRules.FlickerStep, "%.1f");
         Slider(ui, "Far Fade", LightRules.FarFadeKey, current.FarFadeMeters, LightRules.MinFarFadeMeters, LightRules.MaxFarFadeMeters, LightRules.FarFadeStepMeters, "%.0f m");
 
+        ui.SectionDivider("Automatic");
+        Toggle(ui, "Dusk To Dawn", LightRules.DuskToDawnKey, current.DuskToDawn);
+        ui.Tooltip("On at dusk, off once it is light again");
+        Toggle(ui, "Off In Shroud", LightRules.OffInShroudKey, current.OffInShroud);
+        ui.Tooltip("Off on entering the Shroud, on again on leaving");
+        Toggle(ui, "Off In Bases", LightRules.OffInBasesKey, current.OffInBases);
+        ui.Tooltip("Off on entering a base, on again on leaving");
+
         ui.SectionDivider("Color");
         DrawColor(ui, current.Color);
 
@@ -98,17 +106,11 @@ internal sealed class SettingsWindow : IDisposable
         Slider(ui, "Height", LightRules.HeightKey, current.HeightMeters, LightRules.MinHeightMeters, LightRules.MaxHeightMeters, LightRules.PositionStepMeters, "%.1f m");
         Slider(ui, "Forward", LightRules.ForwardKey, current.ForwardMeters, LightRules.MinForwardMeters, LightRules.MaxForwardMeters, LightRules.PositionStepMeters, "%.1f m");
 
-        ui.SectionDivider("Extras");
+        ui.SectionDivider("Area Light");
         Toggle(ui, "Area Light", LightRules.AreaLightKey, current.AreaLight);
         ui.Tooltip("25 soft lights round you, fixed to the world");
         Slider(ui, "Area Height", LightRules.AreaHeightKey, current.AreaHeightMeters, LightRules.MinAreaHeightMeters, LightRules.MaxAreaHeightMeters, LightRules.AreaHeightStepMeters, "%.1f m");
         Slider(ui, "Area Brightness", LightRules.AreaBrightnessKey, current.AreaBrightness, LightRules.MinAreaBrightnessPercent, LightRules.MaxAreaBrightnessPercent, LightRules.AreaBrightnessStepPercent, "%.0f%%");
-        Toggle(ui, "Dusk to Dawn", LightRules.DuskToDawnKey, current.DuskToDawn);
-        ui.Tooltip("On at dusk, off once it is light again");
-        Toggle(ui, "Off in Shroud", LightRules.OffInShroudKey, current.OffInShroud);
-        ui.Tooltip("Off on entering the Shroud, on again on leaving");
-        Toggle(ui, "Off in Bases", LightRules.OffInBasesKey, current.OffInBases);
-        ui.Tooltip("Off on entering a base, on again on leaving");
 
         DrawScrollbar(ui, contentTop);
     }

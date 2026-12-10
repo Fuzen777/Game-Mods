@@ -6,6 +6,13 @@ How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-34
 
 `Scripts\Build.ps1` runs the tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\kindle`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
+## 1.2.1 (not uploaded)
+
+- **Automatic settings near the top** (asked 10 Dec 2026): with Kiln's game look the settings window's widgets are about twice as big, so Dusk to Dawn, Off in Shroud and Off in Bases, at the end of the old "Extras" section, sat below the fold with only the thin scroll rail hinting at them; the user read it as the settings missing. They now have their own "Automatic" section right after "Light", labelled in Title Case ("Dusk To Dawn", "Off In Shroud", "Off In Bases"); "Extras" became "Area Light" (Area Light, Area Height, Area Brightness). The window opens 760 high instead of 640 (Kiln keeps a remembered size). All 14 config keys still have a control.
+
+> [!warning]
+> Not yet seen in game.
+
 ## 1.2.0
 
 - **Nexus upload of 1.1.3** (asked 8 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 1.1.1 to 1.1.3, everything since the last upload.

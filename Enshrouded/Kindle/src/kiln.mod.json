@@ -1,7 +1,7 @@
 {
   "id": "kindle",
   "name": "Kindle",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A light that follows your character, with nothing to equip: press K to switch it on or off, Shift+F5 for its settings. Brightness, radius, color, flicker and position are settings, with an optional area light and Dusk to Dawn. Formerly Pocket Light.",
   "authors": [
     "Fuzen777"
@@ -20,6 +20,13 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.2.1",
+      "date": "2026-12-10",
+      "notes": [
+        "Settings window - the automatic settings (Dusk To Dawn, Off In Shroud, Off In Bases) now have their own section near the top, so they no longer sit out of sight at the bottom with Kiln's new larger look. The window opens taller."
+      ]
+    },
     {
       "version": "1.2.0",
       "notes": [
