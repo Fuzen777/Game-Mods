@@ -1,7 +1,7 @@
 {
   "id": "streamlined-logistics",
   "name": "Streamlined Logistics",
-  "version": "1.5.6",
+  "version": "1.5.7",
   "description": "All your storage in one place: link chests and see, search, take and store their items from anywhere, favorites first; favorites stay in your backpack; quick deposit sends items to chests named for their category; stations can deposit their output there too. Formerly Remote Chests. Works in a world you host.",
   "authors": [
     "Fuzen777"
@@ -20,6 +20,13 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.5.7",
+      "date": "2026-12-10",
+      "notes": [
+        "Grid View - item counts of 1,000 and more are shortened to fit their cell: 1.2K, 12K, 1.2M. The tooltip still shows the full count."
+      ]
+    },
     {
       "version": "1.5.6",
       "date": "2026-12-10",

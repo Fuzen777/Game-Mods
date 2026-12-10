@@ -1122,19 +1122,25 @@ public static class ChestRules
     /// <summary>A count short enough for a grid cell: 950, 9,999, 12.3k, 150k, 2.5M.</summary>
     public static string ShortCount(long count)
     {
+        // At most three digits, so it fits a grid cell (Fuzen 2026-12-10): 999, 1.2K (1,200 to 1,299), 12K, 999K, 1.2M, 12M.
+        // Never rounded up, so it never shows more than there is; a whole thousand drops its ".0".
+        if (count < 1_000)
+        {
+            return count.ToString(CultureInfo.InvariantCulture);
+        }
         if (count < 10_000)
         {
-            return count.ToString("N0", CultureInfo.InvariantCulture);
-        }
-        if (count < 100_000)
-        {
-            return (Math.Floor(count / 100.0) / 10).ToString("0.#", CultureInfo.InvariantCulture) + "k";
+            return (count / 100 / 10.0).ToString("0.#", CultureInfo.InvariantCulture) + "K";
         }
         if (count < 1_000_000)
         {
-            return (count / 1000).ToString(CultureInfo.InvariantCulture) + "k";
+            return (count / 1000).ToString(CultureInfo.InvariantCulture) + "K";
         }
-        return (Math.Floor(count / 100_000.0) / 10).ToString("0.#", CultureInfo.InvariantCulture) + "M";
+        if (count < 10_000_000)
+        {
+            return (count / 100_000 / 10.0).ToString("0.#", CultureInfo.InvariantCulture) + "M";
+        }
+        return (count / 1_000_000).ToString(CultureInfo.InvariantCulture) + "M";
     }
 
     /// <summary>What the Chests column shows: the chest's name when one chest holds the item, else how many chests do.</summary>

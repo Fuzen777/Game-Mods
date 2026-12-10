@@ -7,6 +7,10 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.5.7 (not uploaded)
+
+- **Short counts** (Fuzen: three characters is about what fits a 1.5.6 grid cell): `ChestRules.ShortCount` now shortens from 1,000 (was 10,000): 999, 1.2K, 12K, 999K, 1.2M, 12M, capital K, floored, ".0" dropped. Used by the grid cells (items and hotbars); the list and the tooltips keep the full count.
+
 ## 1.5.6 (not uploaded)
 
 - **Denser menu** (Fuzen's test of 1.5.4 at 4K: everything far too big in the game look; chose a denser SL-only layout over ClassicLook or Kiln's global Size): `Draw` wraps the menu in `ui.FontSize(16)` (game look body text is 21 units) and `PushVar` FramePadding 8x4, ItemSpacing 8x5, ItemInnerSpacing 6x4 (UI units; game look defaults 13x13, 12x8, 8x6). The search box is `Compact`, 300 units. Grid cells 58 -> 44, list icons 30 -> 24, grid spacing 6 -> 5 (old-look values were in DPI pixels, about half the game look's scale at 4K).

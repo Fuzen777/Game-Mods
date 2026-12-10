@@ -249,10 +249,10 @@ Check(!ChestRules.IsStranded(layout, 10341, isGear: false, isMaterial: true), "a
 // Texts.
 Check(ChestRules.HoldersText(new List<string> { "Ores" }) == "Ores", "one chest shows its name");
 Check(ChestRules.HoldersText(new List<string> { "Ores", "Wood" }) == "2 chests", "two chests show their number");
-Check(ChestRules.ShortCount(950) == "950" && ChestRules.ShortCount(9999) == "9,999", "counts below 10,000 are written in full");
-Check(ChestRules.ShortCount(12345) == "12.3k" && ChestRules.ShortCount(19999) == "19.9k", "tens of thousands get one decimal, never rounded up");
-Check(ChestRules.ShortCount(150000) == "150k" && ChestRules.ShortCount(999999) == "999k", "hundreds of thousands are whole");
-Check(ChestRules.ShortCount(2500000) == "2.5M", "millions get one decimal");
+Check(ChestRules.ShortCount(0) == "0" && ChestRules.ShortCount(950) == "950" && ChestRules.ShortCount(999) == "999", "counts below 1,000 are written in full");
+Check(ChestRules.ShortCount(1000) == "1K" && ChestRules.ShortCount(1200) == "1.2K" && ChestRules.ShortCount(1299) == "1.2K" && ChestRules.ShortCount(1799) == "1.7K" && ChestRules.ShortCount(9999) == "9.9K", "thousands get one decimal, never rounded up");
+Check(ChestRules.ShortCount(12345) == "12K" && ChestRules.ShortCount(150000) == "150K" && ChestRules.ShortCount(999999) == "999K", "tens and hundreds of thousands are whole");
+Check(ChestRules.ShortCount(2500000) == "2.5M" && ChestRules.ShortCount(25000000) == "25M", "millions get one decimal, tens of millions none");
 
 // Categories: the file Quick Deposit uses. Names without case, * for any text, ids, a leading - to remove, "rest" for what nothing lists.
 const string CategoriesText = """
