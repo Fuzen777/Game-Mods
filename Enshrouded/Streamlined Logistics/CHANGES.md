@@ -7,6 +7,10 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.5.5 (not uploaded)
+
+- **Search focus outline** (Fuzen's test of 1.5.4): the focus given on open showed two outlines, Kiln's around the box and ImGui's navigation cursor around the text part (a focus moved by code makes the nav cursor visible; a click doesn't). `UiColorSlot.NavCursor` is pushed transparent around the `SearchField`, as Kiln's UiKit does.
+
 ## 1.5.4 (not uploaded)
 
 - **Game look, full-size menu** (Fuzen's ask): built for mod API 0.2.40 (was 0.2.21), so Kiln draws the screen in the game's look: gold frame, game UI scale, and the world blurred and dimmed behind it (the player's Blur Behind Menus setting; `DimBackground = true`). The screen opens centred at 1760 x 990 UI units (Kiln caps it at the display) and is no longer resizable; the kept window size (`windowWidth`/`windowHeight` in the state file) is no longer used, since it was in old-look pixels.

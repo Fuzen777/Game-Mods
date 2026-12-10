@@ -5539,7 +5539,12 @@ public sealed class StreamlinedLogisticsMod : Mod
             }
             ui.FocusKeyboardHere();
         }
-        ui.SearchField("##items-search", ref _search, "Search", new UiWidgetOptions { Width = SearchWidth });
+        // The search box draws its own focus outline: without this, a focus moved by code also gets ImGui's rectangle
+        // around the text part (two outlines on the first open). Kiln's UiKit does the same.
+        using (ui.PushColor(UiColorSlot.NavCursor, Color.Black.WithAlpha(0)))
+        {
+            ui.SearchField("##items-search", ref _search, "Search", new UiWidgetOptions { Width = SearchWidth });
+        }
     }
 
     private static char TypedLetter(UiDraw ui)
