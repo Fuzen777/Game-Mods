@@ -264,14 +264,23 @@ public sealed partial class BetterSpellsMod : Mod
         {
             Log.Info($"Sync With Player is not available here: {error.Message}");
         }
-        try
+        // Kiln attaches a damage hook on the tick thread only (OnLoad is not on it), so it waits for the first world step.
+        Context.Scheduler.Post(() =>
         {
-            _poisonTicks = HookPoisonTicks();
-        }
-        catch (Exception error)
-        {
-            Log.Info($"Poison DoT Damage is not available here (needs Kiln 0.2.0-dev.32.9 or newer): {error.Message}");
-        }
+            if (_poisonTicks != null || !_subscribed)
+            {
+                return;
+            }
+            try
+            {
+                _poisonTicks = HookPoisonTicks();
+                Log.Info("Poison DoT Damage: hooked the poison arrows' debuff ticks");
+            }
+            catch (Exception error)
+            {
+                Log.Info($"Poison DoT Damage is not available here (needs Kiln 0.2.0-dev.32.9 or newer): {error.Message}");
+            }
+        });
         // Runs at every world load, after Kiln has put the game's data in place.
         Content.OnReady(_ =>
         {
@@ -1820,7 +1829,7 @@ public sealed partial class BetterSpellsMod : Mod
 
         _poisonDot = (float)Value(SpellCatalog.PoisonArrowDotKey);
         Begin($"Poison Arrows Poison DoT Damage {Shown(SpellCatalog.PoisonArrowDotKey)}: {SpellCatalog.PoisonArrowDebuffPrograms.Count} debuff programs");
-        End(_poisonTicks == null ? "Kiln's damage hook is not available" : _poisonTickUnwired ? "a tick passed no attack modifier, so it kept its damage" : null);
+        End(_poisonTicks == null ? "Kiln's damage hook is not in place yet" : _poisonTickUnwired ? "a tick passed no attack modifier, so it kept its damage" : null);
 
         double poisonDuration = Value(SpellCatalog.PoisonArrowDurationKey);
         Begin($"Poison Arrows Poison Duration {Shown(SpellCatalog.PoisonArrowDurationKey)}: {poisonProjectiles.Count} projectiles");

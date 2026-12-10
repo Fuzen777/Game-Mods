@@ -5,6 +5,10 @@ A **Kiln mod** (`src\better-spells-kiln`, id `better-spells`, C#) that changes t
 > [!note] History
 > Up to 2.0.9 Better Spells was a Shroudforge Lua mod (called Lasting Spells until 1.0.6) that applied its settings at game start, with a companion, **Better Spells Live** (id `better-spells-live`, its own versions headed Live below, tags `better-spells-live/vX.Y.Z`), that applied some of them while playing. 3.0.0 moved every setting of both into the Kiln mod, and the two Shroudforge mods were retired. Their sources, tests, probes and build script were removed on 21 Nov 2026 and are in the repository's history under the tags `better-spells/v2.0.9` and `better-spells-live/v1.0.5`, so paths in the older entries below, such as `src\better-spells`, `tests\test_live.py` or `Scripts\Build.ps1`, name files of that history. The Kiln Proof entry below is the small mod that tested the move. The spellbook became its own mod, Grimoire, on 24 Nov 2026.
 
+## 1.7.3 (not uploaded)
+
+- **Poison DoT Damage did nothing** (the user's test, 10 Dec 2026: ticks stayed at 30 whatever the setting): kiln.log said `Natives.Attach: not on the tick thread (or inside a native call)`. `Abilities.OnDamage` must be called on the tick thread, and OnLoad is not on it, so the hook was never attached. It is now attached through `Context.Scheduler.Post` (the first world step), and kiln.log says "hooked the poison arrows' debuff ticks". Not seen in game yet.
+
 ## 1.7.2 (not uploaded)
 
 - **Poison DoT Damage up to x100** (the user's ask, 10 Dec 2026): its maximum was the Arrows tab's x10; it now has its own `SpellRules.MaxPoisonDotMultiplier` (100), in the window and the config range. Other arrow settings keep x10. Not seen in game yet.
