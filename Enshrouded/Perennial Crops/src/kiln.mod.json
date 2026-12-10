@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -25,6 +25,14 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.4.2",
+      "date": "2026-12-10",
+      "notes": [
+        "Settings window - every setting of Kiln's settings page now shows, Auto Replant and Replant From Linked Chests included. A setting that doesn't apply with your current choices says so under it.",
+        "Settings window - refitted for Kiln's new game look: Kiln's own switches and sliders (click a value to type it), wide enough for every label, and Kiln remembers where you left the window and how big. Growth and Regrowth Time now reach 24 hours on the slider. Escape closes it."
+      ]
+    },
     {
       "version": "1.4.1",
       "date": "2026-12-08",

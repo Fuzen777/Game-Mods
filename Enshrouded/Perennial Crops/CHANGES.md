@@ -146,3 +146,8 @@ The 64 planted growth roots of game build 26430625: 5 perennials, 40 one-shot cr
 
 > [!warning]
 > Not yet seen in game. Unknowns: whether a Kiln-spawned root is saved by the game and comes back after a restart (Kiln's lab world kept nothing Kiln spawned, docs/re/spawn.md); whether a spawned root differs from a hand-planted one (base ownership); `LootEvent` arriving before the root is gone.
+
+## 1.4.2 (not uploaded)
+
+- Settings window shows every setting Kiln's settings page shows (Fuzen 10 Dec 2026: Auto Replant was missing). Auto Replant and Replant From Linked Chests were drawn only while Crops Regrow was off; Growth Time only with Sync Growth Time on; Regrowth Time and Hide While Regrowing only with Crops Regrow on. All now always show, with a muted line under those that don't apply ("Applies With ...", or "Replanting Starts After A Restart" when Crops Regrow was switched off since the game started, as the seedling map is built at boot).
+- Window refit for Kiln's game look (Fuzen chose "keep the new look, refit windows", 10 Dec 2026): the window was 460x480 fixed pixels and too narrow at the game look's 21-unit text. Now 560x760 UI units, PlacementId "settings" + RememberPlacement, ClassicLook = false on purpose; sections Crops / Harvest / Replanting; Kiln's compact Toggle and ValueSlider (times on a log scale 1 s to 24 h, so the slider covers the config's full range; a drag saves once when it ends); Escape closes. The "Ctrl+Click A Slider" hint is gone (click the value to type it).

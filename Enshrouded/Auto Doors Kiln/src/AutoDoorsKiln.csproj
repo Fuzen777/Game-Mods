@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- Kiln's game-look widgets and ClassicLook (mod API 0.2.35+). -->
+    <NoWarn>$(NoWarn);KILNX033</NoWarn>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>AutoDoorsKiln</AssemblyName>
     <RootNamespace>AutoDoorsKiln</RootNamespace>

@@ -1003,110 +1003,143 @@ public sealed partial class PerennialCropsMod : Mod
         {
             return;
         }
-        _window = Ui.Window(Context.Info.Name, DrawWindow, new UiWindowOptions { Width = 460, Height = 480, StartOpen = false });
+        // Laid out for Kiln's game look (mod API 0.2.35+: the game's UI scale and 21-unit text): Kiln's compact widgets, a size in UI units
+        // that fits every row at the default text size, and Kiln remembering where the player left it and how big.
+        _window = Ui.Window(Context.Info.Name, DrawWindow, new UiWindowOptions
+        {
+            Interactive = true,
+            StartOpen = false,
+            Width = WindowWidth,
+            Height = WindowHeight,
+            PlacementId = WindowPlacementId,
+            RememberPlacement = true,
+            ClassicLook = false,
+        });
         _windowKey = KeyBindings.Register(WindowBindingId, WindowDefaultKey, () => _window?.Toggle(), "Open Perennial Crops Settings", Context.Info.Name);
     }
 
-    /// <summary>Runs on the render thread: reads the settings' current values and posts every change to the tick thread, which writes the file.</summary>
+    private const float WindowWidth = 560f;
+    private const float WindowHeight = 760f;
+    private const string WindowPlacementId = "settings";
+    private static readonly UiWidgetOptions Compact = new() { Compact = true };
+    private static readonly UiSliderScale TimeScale = UiSliderScale.Log(CropSettings.MinSeconds, CropSettings.MaxSeconds);
+
+    // Slider values shown while dragged or on their way to the config (render thread only).
+    private readonly Dictionary<string, float> _shownValues = new();
+
+    /// <summary>Runs on the render thread: reads the settings' current values and posts every change to the tick thread, which writes the file.
+    /// Every setting of Kiln's settings page shows here; one that doesn't apply with the current choices gets a muted line under it.</summary>
     private void DrawWindow(UiDraw ui)
     {
+        if (ui.KeyPressed(UiKey.Escape, claim: true))
+        {
+            _window?.Hide();
+            return;
+        }
         CropSettings? crops = _crops?.Value;
         HarvestSettings? harvest = _harvest?.Value;
         if (crops == null || harvest == null)
         {
             return;
         }
+        if (!UiWidgets.Available)
+        {
+            ui.TextWrapped("Kiln's widgets are not available here. The same settings are in the Kiln menu.");
+            return;
+        }
 
-        ui.Separator("Crops");
-        bool enabled = crops.Enabled;
-        if (ui.Checkbox("Mod Enabled", ref enabled))
-        {
-            Change(_crops, "enabled", enabled);
-        }
+        ui.SectionDivider("Crops");
+        Toggle(ui, _crops, "enabled", "Mod Enabled", crops.Enabled, "Off: every crop is the game's own again and area harvest is off.");
         bool regrow = crops.CropsRegrow;
-        if (ui.Checkbox("Crops Regrow", ref regrow))
-        {
-            Change(_crops, "cropsRegrow", regrow);
-        }
-        ui.Tooltip("Planted crops keep producing after harvest. Off: crops are used up when harvested and need replanting, as in the game. Area harvest still works.");
+        Toggle(ui, _crops, "cropsRegrow", "Crops Regrow", regrow, "Planted crops keep producing after harvest. Off: crops are used up when harvested and need replanting, as in the game. Area harvest still works.");
         bool sync = crops.SyncGrowthTime;
-        if (ui.Checkbox("Sync Growth Time", ref sync))
+        Toggle(ui, _crops, "syncGrowthTime", "Sync Growth Time", sync, "Every planted crop and tree takes Growth Time to ripen. Off: each keeps the game's own growth time.");
+        TimeSlider(ui, _crops, "growthSeconds", "Growth Time", crops.GrowthSeconds, "From planting to ripe, before soil and world growth speed.");
+        if (!sync)
         {
-            Change(_crops, "syncGrowthTime", sync);
+            ui.TextDisabled("Applies With Sync Growth Time On");
         }
-        ui.Tooltip("Every planted crop and tree takes Growth Time to ripen. Off: each keeps the game's own growth time.");
-        if (sync)
+        TimeSlider(ui, _crops, "regrowthSeconds", "Regrowth Time", crops.RegrowthSeconds, "How long a harvested crop takes to produce again.");
+        Toggle(ui, _crops, "hideWhileRegrowing", "Hide While Regrowing", crops.HideWhileRegrowing, "A harvested crop hides its ripe model until it has produce again.");
+        if (!regrow)
         {
-            int growth = crops.GrowthSeconds;
-            if (ui.Slider("Growth Time (s)", ref growth, CropSettings.MinSeconds, 7200))
-            {
-                Change(_crops, "growthSeconds", growth);
-            }
+            ui.TextDisabled("Applies With Crops Regrow On");
         }
-        if (regrow)
-        {
-            int regrowth = crops.RegrowthSeconds;
-            if (ui.Slider("Regrowth Time (s)", ref regrowth, CropSettings.MinSeconds, 7200))
-            {
-                Change(_crops, "regrowthSeconds", regrowth);
-            }
-            bool hide = crops.HideWhileRegrowing;
-            if (ui.Checkbox("Hide While Regrowing", ref hide))
-            {
-                Change(_crops, "hideWhileRegrowing", hide);
-            }
-        }
-        ui.TextDisabled("Ctrl+Click A Slider To Type A Value");
         if (_bootCrops != null && !SameCrops(_bootCrops, crops))
         {
             ui.Text(new Color(255, 190, 80, 255), "Restart The Game To Apply");
         }
 
-        ui.Spacing();
-        ui.Separator("Area Harvest");
-        bool area = harvest.AreaHarvest;
-        if (ui.Checkbox("Area Harvest", ref area))
+        ui.SectionDivider("Harvest");
+        Toggle(ui, _harvest, "areaHarvest", "Area Harvest", harvest.AreaHarvest, "Harvesting a planted crop by hand also harvests the ripe ones around it, in a world you host.");
+        Toggle(ui, _harvest, "harvestAnyCrop", "Harvest Any Crop", harvest.HarvestAnyCrop, "Off: only crops of the kind you harvested.");
+        Toggle(ui, _harvest, "hitPlants", "Hit Plants (Experimental)", harvest.HitPlants, "Harvesting a planted Aloe, cactus, yucca, bush or bamboo with a hit also hits the ripe ones around it.");
+        Toggle(ui, _harvest, "fellTrees", "Fell Trees (Experimental)", harvest.FellTrees, "Felling a planted tree also fells the grown planted trees around it.");
+        Slider(ui, _harvest, "areaSizeMeters", "Harvest Area Size", (float)HarvestRules.AreaMeters(harvest.AreaSizeMeters),
+            (float)HarvestRules.MinAreaMeters, (float)HarvestRules.MaxAreaMeters, 1f, "%.0f m", v => (double)v, "Side length of the square around the crop you harvest.");
+
+        ui.SectionDivider("Replanting");
+        Toggle(ui, _harvest, "autoReplant", "Auto Replant", harvest.AutoReplant, "With Crops Regrow off: a harvested crop is replanted in its spot with one of its seedlings, from your backpack first. No seedling: the spot stays empty.");
+        Toggle(ui, _harvest, "replantFromLinkedChests", "Replant From Linked Chests", harvest.ReplantFromLinkedChests, "With Streamlined Logistics: Auto Replant takes the seedling from your linked chests when your backpack has none.");
+        if (_bootCrops?.CropsRegrow != false)
         {
-            Change(_harvest, "areaHarvest", area);
+            ui.TextDisabled(crops.CropsRegrow ? "Applies With Crops Regrow Off" : "Starts After A Restart");
         }
-        ui.Tooltip("Harvesting a planted crop by hand also harvests the ripe ones around it, in a world you host.");
-        bool any = harvest.HarvestAnyCrop;
-        if (ui.Checkbox("Harvest Any Crop", ref any))
+    }
+
+    private void Toggle(UiDraw ui, ConfigFile? file, string key, string label, bool current, string tip)
+    {
+        bool on = current;
+        if (ui.Toggle(label, ref on, Compact))
         {
-            Change(_harvest, "harvestAnyCrop", any);
+            Change(file, key, on);
         }
-        ui.Tooltip("Off: only crops of the kind you harvested.");
-        bool hitPlants = harvest.HitPlants;
-        if (ui.Checkbox("Hit Plants (Experimental)", ref hitPlants))
+        ui.Tooltip(tip);
+    }
+
+    private void TimeSlider(UiDraw ui, ConfigFile? file, string key, string label, int current, string tip)
+    {
+        float value = Shown(key, current);
+        bool changed = ui.ValueSlider(label, ref value, TimeScale, 1f, "%.0f s", Compact);
+        Commit(ui, file, key, changed, value, v => (int)Math.Round(v));
+        ui.Tooltip(tip);
+    }
+
+    private void Slider(UiDraw ui, ConfigFile? file, string key, string label, float current, float min, float max, float step, string format,
+        Func<float, object> convert, string tip)
+    {
+        float value = Shown(key, current);
+        bool changed = ui.ValueSlider(label, ref value, min, max, step, format, Compact);
+        Commit(ui, file, key, changed, value, convert);
+        ui.Tooltip(tip);
+    }
+
+    // The value shown: the one being dragged or sent, until the config holds it.
+    private float Shown(string key, float current)
+    {
+        if (_shownValues.TryGetValue(key, out float shown))
         {
-            Change(_harvest, "hitPlants", hitPlants);
-        }
-        ui.Tooltip("Harvesting a planted Aloe, cactus, yucca, bush or bamboo with a hit also hits the ripe ones around it.");
-        bool fellTrees = harvest.FellTrees;
-        if (ui.Checkbox("Fell Trees (Experimental)", ref fellTrees))
-        {
-            Change(_harvest, "fellTrees", fellTrees);
-        }
-        ui.Tooltip("Felling a planted tree also fells the grown planted trees around it.");
-        if (_bootCrops?.CropsRegrow == false || !crops.CropsRegrow)
-        {
-            bool replant = harvest.AutoReplant;
-            if (ui.Checkbox("Auto Replant", ref replant))
+            if (Math.Abs(shown - current) < 0.5f)
             {
-                Change(_harvest, "autoReplant", replant);
+                _shownValues.Remove(key);
             }
-            ui.Tooltip("With Crops Regrow off: a harvested crop is replanted in its spot with one of its seedlings, from your backpack first. No seedling: the spot stays empty.");
-            bool fromChests = harvest.ReplantFromLinkedChests;
-            if (ui.Checkbox("Replant From Linked Chests", ref fromChests))
-            {
-                Change(_harvest, "replantFromLinkedChests", fromChests);
-            }
-            ui.Tooltip("With Streamlined Logistics: Auto Replant takes the seedling from your linked chests when your backpack has none.");
+            return shown;
         }
-        int size = (int)Math.Round(HarvestRules.AreaMeters(harvest.AreaSizeMeters));
-        if (ui.Slider("Harvest Area Size (m)", ref size, (int)HarvestRules.MinAreaMeters, (int)HarvestRules.MaxAreaMeters))
+        return current;
+    }
+
+    // A drag is written once, when it ends; a click, a key or a typed value at once.
+    private void Commit(UiDraw ui, ConfigFile? file, string key, bool changed, float value, Func<float, object> convert)
+    {
+        UiWidgetState state = ui.LastWidget;
+        if (changed)
         {
-            Change(_harvest, "areaSizeMeters", (double)size);
+            _shownValues[key] = value;
+        }
+        if (state.Committed || state.GestureEnd || (changed && !state.Active))
+        {
+            float sent = _shownValues.TryGetValue(key, out float held) ? held : value;
+            Change(file, key, convert(sent));
         }
     }
 
