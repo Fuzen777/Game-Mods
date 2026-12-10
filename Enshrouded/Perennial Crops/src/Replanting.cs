@@ -132,12 +132,13 @@ public sealed partial class PerennialCropsMod
     private void StartReplanting(Dictionary<string, string>? seedlings)
     {
         _seedlings = new Dictionary<string, string>(seedlings ?? new Dictionary<string, string>(), StringComparer.Ordinal);
+        // Streamlined Logistics' answers: Auto Replant's and Area Planting's.
+        _takeItemResult = Context.Messages.On(TakeItemResultMethod, OnTakeItemResult);
+        _countItemResult = Context.Messages.On(CountItemResultMethod, OnCountItemResult);
         if (_seedlings.Count == 0)
         {
             return;
         }
-        _takeItemResult = Context.Messages.On(TakeItemResultMethod, OnTakeItemResult);
-        _countItemResult = Context.Messages.On(CountItemResultMethod, OnCountItemResult);
         Log.Info($"auto replant can run: {_seedlings.Count} crops have a seedling (Crops Regrow off)");
     }
 
@@ -363,6 +364,10 @@ public sealed partial class PerennialCropsMod
         string[] parts = (message.PayloadAs<string>() ?? "").Split(';');
         if (parts.Length < 2 || !_seedlingChecks.Remove(parts[0], out SeedlingCheck? check))
         {
+            if (parts.Length >= 2)
+            {
+                AreaCountAnswered(parts[0], parts[1]);
+            }
             return;
         }
         string[] counts = parts[1].Split(',');
@@ -428,7 +433,7 @@ public sealed partial class PerennialCropsMod
         string text = $"Not enough seedlings to replant: {missing}\nHarvest again to confirm";
         try
         {
-            NoticeResult shown = Notices.ShowAt(player, text, NoticePlace.GameLine, ToastKind.Warning, seconds);
+            NoticeResult shown = Notices.Show(player, text, ToastKind.Warning, seconds);
             if (!shown.Ok)
             {
                 Log.Info($"seedling warning for player {player.Value} not shown: {shown.Reason}");
@@ -629,6 +634,10 @@ public sealed partial class PerennialCropsMod
         string[] parts = (message.PayloadAs<string>() ?? "").Split(';');
         if (parts.Length < 2 || !_replantAsked.Remove(parts[0], out ReplantWatch? watch))
         {
+            if (parts.Length >= 2)
+            {
+                AreaTakeAnswered(parts[0], parts[1] == "1");
+            }
             return;
         }
         watch.AskedId = null;
@@ -645,19 +654,7 @@ public sealed partial class PerennialCropsMod
     private void Replant(ReplantWatch watch)
     {
         _replantWatch.Remove(watch.Root.Value);
-        string? why = null;
-        try
-        {
-            SpawnResult made = Spawn.TryEntity(watch.Template, watch.Position, watch.Yaw, new SpawnOptions { Tag = ReplantTag });
-            if (!made.Ok)
-            {
-                why = made.Reason ?? "refused";
-            }
-        }
-        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
-        {
-            why = error.Message;
-        }
+        string? why = SpawnRoot(watch.Template, watch.Position, watch.Yaw, ReplantTag);
         if (why != null)
         {
             GiveSeedling(watch);

@@ -43,6 +43,65 @@ public sealed class CropSettings
     public bool HideWhileRegrowing { get; set; } = true;
 }
 
+/// <summary>Area Planting: each player's own choices (kiln config perennial-crops-client.json). A joined player's game sends them to the server,
+/// which plants.</summary>
+public sealed class PlantingSettings
+{
+    [ConfigKey("areaPlanting")]
+    [Comment("Area Planting. Planting a seedling by hand also plants the spots around it, with seedlings from your backpack.")]
+    public bool AreaPlanting { get; set; } = true;
+
+    [ConfigKey("plantingMode")]
+    [Comment("Planting Mode. Grid: Grid Width x Grid Length around the seedling. Row: Row Length in a line the way you look. Fill Plot: the connected spots of the same soil, up to Max Plants.")]
+    public PlantingMode PlantingMode { get; set; } = PlantingMode.Grid;
+
+    [ConfigKey("gridWidth")]
+    [Comment("Grid Width. Spots across, the planted seedling in the middle.")]
+    [Range(AreaPlanner.MinSide, AreaPlanner.MaxSide)]
+    public int GridWidth { get; set; } = AreaPlanner.DefaultSide;
+
+    [ConfigKey("gridLength")]
+    [Comment("Grid Length. Spots along the way you look, the planted seedling in the middle.")]
+    [Range(AreaPlanner.MinSide, AreaPlanner.MaxSide)]
+    public int GridLength { get; set; } = AreaPlanner.DefaultSide;
+
+    [ConfigKey("rowLength")]
+    [Comment("Row Length. Spots in the row, the planted seedling first.")]
+    [Range(AreaPlanner.MinRow, AreaPlanner.MaxRow)]
+    public int RowLength { get; set; } = AreaPlanner.DefaultRow;
+
+    [ConfigKey("maxPlants")]
+    [Comment("Max Plants. The most seedlings Fill Plot plants at once.")]
+    [Range(AreaPlanner.MinPlants, AreaPlanner.MaxPlantsLimit)]
+    public int MaxPlants { get; set; } = AreaPlanner.DefaultMaxPlants;
+
+    [ConfigKey("cropSpacing")]
+    [Comment("Crop Spacing (m). Distance between planted crops.")]
+    [Range(AreaPlanner.MinSpacing, AreaPlanner.MaxSpacing, AreaPlanner.SpacingStep)]
+    public double CropSpacing { get; set; } = AreaPlanner.DefaultCropSpacing;
+
+    [ConfigKey("treeSpacing")]
+    [Comment("Tree Spacing (m). Distance between planted tree saplings.")]
+    [Range(AreaPlanner.MinSpacing, AreaPlanner.MaxSpacing, AreaPlanner.SpacingStep)]
+    public double TreeSpacing { get; set; } = AreaPlanner.DefaultTreeSpacing;
+
+    [ConfigKey("sameSoilOnly")]
+    [Comment("Same Soil Only. Plants only on the soil the seedling you planted stands on.")]
+    public bool SameSoilOnly { get; set; } = true;
+
+    [ConfigKey("snapToRows")]
+    [Comment("Snap To Rows. Aiming next to a planted crop lines the pattern, and the seedling you plant, up with its rows.")]
+    public bool SnapToRows { get; set; } = true;
+
+    [ConfigKey("showPreview")]
+    [Comment("Show Preview. Marks the spots on the ground while you hold a seedling: green planted, yellow beyond your seedlings, red blocked.")]
+    public bool ShowPreview { get; set; } = true;
+
+    [ConfigKey("plantFromLinkedChests")]
+    [Comment("Plant From Linked Chests. With Streamlined Logistics, Area Planting takes seedlings from your linked chests when your backpack runs out.")]
+    public bool PlantFromLinkedChests { get; set; } = true;
+}
+
 /// <summary>The area harvest settings: kiln config perennial-crops-server.json, used by the world's host while playing.</summary>
 public sealed class HarvestSettings
 {

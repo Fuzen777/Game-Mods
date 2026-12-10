@@ -157,6 +157,7 @@ public sealed partial class PerennialCropsMod : Mod
             HitRoots = new Dictionary<string, string>(plan.HitRoots, StringComparer.Ordinal),
             HitStages = new Dictionary<string, bool>(plan.HitStages, StringComparer.Ordinal),
             Seedlings = new Dictionary<string, string>(plan.Seedlings, StringComparer.Ordinal),
+            PlantedBy = new Dictionary<string, string>(plan.PlantedBy, StringComparer.Ordinal),
         }));
         foreach (string line in plan.Report)
         {
@@ -172,6 +173,7 @@ public sealed partial class PerennialCropsMod : Mod
     {
         _crops = Config.Register<CropSettings>(ConfigKind.Common, null);
         _harvest = Config.Register<HarvestSettings>(ConfigKind.Server, null);
+        _planting = Config.Register<PlantingSettings>(ConfigKind.Client, null);
         OpenWindowOnKey();
 
         BootModReport boot = Mods.BootState(Context.Info.Id);
@@ -203,6 +205,7 @@ public sealed partial class PerennialCropsMod : Mod
         _hitStages = new Dictionary<string, bool>(plan.HitStages ?? new Dictionary<string, bool>(), StringComparer.Ordinal);
         StartAreaHarvest();
         StartReplanting(plan.Seedlings);
+        StartAreaPlanting(plan.PlantedBy);
         if (plan.Items == null || plan.Items.Count == 0)
         {
             return;
@@ -226,6 +229,7 @@ public sealed partial class PerennialCropsMod : Mod
         _wildWatch.Clear();
         StopReplanting();
         ForgetReplants();
+        StopAreaPlanting();
         _windowKey?.Dispose();
         _windowKey = null;
     }
@@ -435,6 +439,7 @@ public sealed partial class PerennialCropsMod : Mod
         _verbWritten = 0;
         _offerLines = 0;
         ForgetReplants();
+        ForgetAreaPlanting();
     }
 
     private void OnTick(in TickInfo _)
@@ -444,6 +449,7 @@ public sealed partial class PerennialCropsMod : Mod
         StepWildWatch();
         ScanWildVerbs();
         StepReplant();
+        StepAreaPlanting();
     }
 
     private void QueueAround(EntityId player, EntityId trigger, EntityInfo triggerCrop, HarvestSettings settings, bool lootAll)
@@ -1045,7 +1051,7 @@ public sealed partial class PerennialCropsMod : Mod
     }
 
     private const float WindowWidth = 560f;
-    private const float WindowHeight = 1060f;
+    private const float WindowHeight = 1640f;
     private const string WindowPlacementId = "settings";
     private static readonly UiWidgetOptions Compact = new() { Compact = true };
     private static readonly UiSliderScale TimeScale = UiSliderScale.Log(CropSettings.MinSeconds, CropSettings.MaxSeconds);
@@ -1119,6 +1125,55 @@ public sealed partial class PerennialCropsMod : Mod
         {
             ui.TextDisabled(crops.CropsRegrow ? "Applies With Crops Regrow Off" : "Starts After A Restart");
         }
+
+        if (_planting?.Value is PlantingSettings planting)
+        {
+            DrawPlanting(ui, planting);
+        }
+    }
+
+    private static readonly string[] PlantingModeLabels = { "Grid", "Row", "Fill Plot" };
+
+    /// <summary>Area Planting: the player's own settings (each player's game keeps its own).</summary>
+    private void DrawPlanting(UiDraw ui, PlantingSettings planting)
+    {
+        ui.SectionDivider("Planting");
+        Toggle(ui, _planting, "areaPlanting", "Area Planting", planting.AreaPlanting, "Planting a seedling by hand also plants the spots around it, with seedlings from your backpack.");
+        int mode = Math.Clamp((int)planting.PlantingMode, 0, PlantingModeLabels.Length - 1);
+        if (ui.Combo("Planting Mode", ref mode, PlantingModeLabels))
+        {
+            Change(_planting, "plantingMode", (PlantingMode)mode);
+        }
+        ui.Tooltip("Grid: Grid Width x Grid Length around the seedling. Row: Row Length the way you look. Fill Plot: the connected spots of the same soil, up to Max Plants.");
+        PlantingMode current = (PlantingMode)mode;
+        Slider(ui, _planting, "gridWidth", "Grid Width", planting.GridWidth, AreaPlanner.MinSide, AreaPlanner.MaxSide, 1f, "%.0f",
+            v => (int)Math.Round(v), "Spots across, the planted seedling in the middle.");
+        Slider(ui, _planting, "gridLength", "Grid Length", planting.GridLength, AreaPlanner.MinSide, AreaPlanner.MaxSide, 1f, "%.0f",
+            v => (int)Math.Round(v), "Spots along the way you look, the planted seedling in the middle.");
+        if (current != PlantingMode.Grid)
+        {
+            ui.TextDisabled("Applies In Grid Mode");
+        }
+        Slider(ui, _planting, "rowLength", "Row Length", planting.RowLength, AreaPlanner.MinRow, AreaPlanner.MaxRow, 1f, "%.0f",
+            v => (int)Math.Round(v), "Spots in the row, the planted seedling first.");
+        if (current != PlantingMode.Row)
+        {
+            ui.TextDisabled("Applies In Row Mode");
+        }
+        Slider(ui, _planting, "maxPlants", "Max Plants", planting.MaxPlants, AreaPlanner.MinPlants, AreaPlanner.MaxPlantsLimit, 1f, "%.0f",
+            v => (int)Math.Round(v), "The most seedlings Fill Plot plants at once.");
+        if (current != PlantingMode.FillPlot)
+        {
+            ui.TextDisabled("Applies In Fill Plot Mode");
+        }
+        Slider(ui, _planting, "cropSpacing", "Crop Spacing", (float)AreaPlanner.ClampSpacing(planting.CropSpacing), (float)AreaPlanner.MinSpacing,
+            (float)AreaPlanner.MaxSpacing, (float)AreaPlanner.SpacingStep, "%.2f m", v => AreaPlanner.ClampSpacing(v), "Distance between planted crops.");
+        Slider(ui, _planting, "treeSpacing", "Tree Spacing", (float)AreaPlanner.ClampSpacing(planting.TreeSpacing), (float)AreaPlanner.MinSpacing,
+            (float)AreaPlanner.MaxSpacing, (float)AreaPlanner.SpacingStep, "%.2f m", v => AreaPlanner.ClampSpacing(v), "Distance between planted tree saplings.");
+        Toggle(ui, _planting, "sameSoilOnly", "Same Soil Only", planting.SameSoilOnly, "Plants only on the soil the seedling you planted stands on.");
+        Toggle(ui, _planting, "snapToRows", "Snap To Rows", planting.SnapToRows, "Aiming next to a planted crop lines the pattern, and the seedling you plant, up with its rows.");
+        Toggle(ui, _planting, "showPreview", "Show Preview", planting.ShowPreview, "Marks the spots on the ground while you hold a seedling: green planted, yellow beyond your seedlings, red blocked.");
+        Toggle(ui, _planting, "plantFromLinkedChests", "Plant From Linked Chests", planting.PlantFromLinkedChests, "With Streamlined Logistics: Area Planting takes seedlings from your linked chests when your backpack runs out.");
     }
 
     private void Toggle(UiDraw ui, ConfigFile? file, string key, string label, bool current, string tip)
@@ -1228,6 +1283,9 @@ public sealed partial class PerennialCropsMod : Mod
 
         /// <summary>With Crops Regrow off: each growth root's seedling item, for Auto Replant (null in a plan from 1.4.0 or older).</summary>
         public Dictionary<string, string>? Seedlings { get; init; }
+
+        /// <summary>Area Planting: each seedling item to the growth root it plants (null in a plan from 1.4.4 or older).</summary>
+        public Dictionary<string, string>? PlantedBy { get; init; }
 
         /// <summary>Their own verbs before the copy (null in a plan from 1.2.2 or older).</summary>
         public Dictionary<string, uint>? OwnVerbs { get; init; }

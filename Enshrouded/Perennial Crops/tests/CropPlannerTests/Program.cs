@@ -245,6 +245,54 @@ Check(plan.Seedlings.Count == 0, "Crops Regrow on: no seedling lookup");
 CropPlan untouched = CropPlanner.Plan(Read, null, 600, true, regrow: false);
 Check(untouched.Patches.Count == 0, $"Crops Regrow and Sync Growth Time off: no template patched (got {untouched.Patches.Count})");
 
+// Area Planting: every seedling item knows the growth root it plants, whatever Crops Regrow says.
+Check(plan.PlantedBy.GetValueOrDefault("T1_Seedling_Vegetable_Tomato") == "T1_Plant_Growth_Tomato", "the tomato seedling plants T1_Plant_Growth_Tomato (Crops Regrow on)");
+Check(oneShot.PlantedBy.Count == plan.PlantedBy.Count && plan.PlantedBy.Count >= 60, $"area planting: a root for (nearly) every seedling, either way (got {plan.PlantedBy.Count})");
+Check(AreaPlanner.IsTree("T1_Seedling_Greenhillzone_Tree_01") && AreaPlanner.IsTree("T5_Seedling_Pine") && AreaPlanner.IsTree("T6_Seedling_Coconut_Palm"), "saplings are trees");
+Check(!AreaPlanner.IsTree("T1_Seedling_Vegetable_Tomato") && !AreaPlanner.IsTree("T6_Seedling_Banana"), "crops are not trees");
+Check(AreaPlanner.IsSeedling("T1_Seedling_Vegetable_Tomato") && !AreaPlanner.IsSeedling("Material_T1_Wood_Logs") && !AreaPlanner.IsSeedling(null), "seedling names");
+Check(AreaPlanner.Forward(0) == (0, 1) && AreaPlanner.Forward(80) == (1, 0) && AreaPlanner.Forward(200) == (0, -1) && AreaPlanner.Forward(-60) == (-1, 0), "headings snap to 90 degrees");
+Check(AreaPlanner.ClampSpacing(1.1) == 1.0 && AreaPlanner.ClampSpacing(0) == 0.5 && AreaPlanner.ClampSpacing(50) == 10, "spacing in 0.25 steps, 0.5 to 10 m");
+
+var hand = new Point3(100, 50, 200);
+var pattern = new PlantingPattern(PlantingMode.Grid, 3, 3, 5, 25, 1.0, true, true);
+var open = new PlantingContext(0, null, 8, null, null, null);
+var flat = new FakeWorld(_ => 50, _ => 41u);
+PlantingPlan grid = AreaPlanner.Plan(hand, pattern, open, flat);
+Check(grid.Spots.Count == 8 && grid.ToPlant.Count() == 8, $"3x3 grid: 8 spots around the planted one (got {grid.Spots.Count})");
+Check(grid.Spots.All(s => Math.Abs(s.Position.X - 100) <= 1.0001 && Math.Abs(s.Position.Z - 200) <= 1.0001), "3x3 grid: within a metre");
+Check(Math.Abs(grid.Spots[0].Position.HorizontalDistance(hand) - 1.0) < 1e-9, "nearest spots first");
+PlantingPlan row = AreaPlanner.Plan(hand, pattern with { Mode = PlantingMode.Row }, new PlantingContext(90, null, 8, null, null, null), flat);
+Check(row.Spots.Count == 4 && row.Spots.All(s => s.Position.Z == 200 && s.Position.X > 100), "row of 5 looking east: 4 spots east");
+PlantingPlan trees = AreaPlanner.Plan(hand, pattern with { Spacing = 4 }, open, flat);
+Check(trees.Spots.Any(s => Math.Abs(s.Position.X - 104) < 1e-9), "tree spacing: 4 m apart");
+
+var slope = new FakeWorld(p => p.X > 100.5 ? 51.5 : 50, p => p.Z > 200.5 ? 12u : 41u);
+PlantingPlan uneven = AreaPlanner.Plan(hand, pattern, open, slope);
+Check(uneven.Spots.Count(s => s.State == SpotState.TooSteep) == 3, "a bed 1.5 m higher is too steep");
+Check(uneven.Spots.Count(s => s.State == SpotState.WrongSoil) == 2, "other soil is left with Same Soil Only");
+Check(AreaPlanner.Plan(hand, pattern with { SameSoilOnly = false }, open, slope).Spots.Count(s => s.State == SpotState.WrongSoil) == 0, "any soil without Same Soil Only");
+Check(AreaPlanner.Plan(hand, pattern with { SameSoilOnly = false }, open with { AllowedSoil = new uint[] { 41 } }, slope).Spots.Count(s => s.State == SpotState.WrongSoil) == 2,
+    "a soil the seedling doesn't take is left");
+var bumpy = new FakeWorld(p => 50 + (p.X - 100) * 0.4, _ => 41u);
+Check(AreaPlanner.Plan(hand, pattern, open, bumpy).Spots.All(s => s.State == SpotState.Plant && Math.Abs(s.Position.Y - (50 + (s.Position.X - 100) * 0.4)) < 1e-9),
+    "each plant sits on the ground at its own spot");
+
+var crowded = new FakeWorld(_ => 50, _ => 41u, new Point3(101, 50, 200), new Point3(98.2, 50, 201.6));
+PlantingPlan snapped = AreaPlanner.Plan(new Point3(99.8, 50, 200.3), pattern, open, crowded);
+Check(snapped.Snapped && Math.Abs(snapped.Hand.X - 100) < 1e-9 && Math.Abs(snapped.Hand.Z - 200) < 1e-9, $"snap to rows: the aimed spot moves onto the crop's rows (got {snapped.Hand})");
+Check(snapped.Spots.Count(s => s.State == SpotState.Occupied) == 1, "a spot with a crop is occupied");
+Check(!AreaPlanner.Plan(new Point3(99.8, 50, 200.3), pattern with { SnapToRows = false }, open, crowded).Snapped, "no snapping when off");
+Check(AreaPlanner.Plan(hand, pattern, open with { Player = new Point3(100, 50, 192.5) }, flat).Spots.Count(s => s.State == SpotState.OutOfReach) == 3, "beyond the seedling's reach");
+Check(AreaPlanner.Plan(hand, pattern, open with { Available = 5 }, flat).Spots.Count(s => s.State == SpotState.Short) == 3, "beyond the seedlings in hand: short");
+
+var plot = new FakeWorld(p => p.X >= 98 && p.X <= 103 && p.Z >= 199 && p.Z <= 201 ? 50 : 50, p => p.X >= 98 && p.X <= 103 && p.Z >= 199 && p.Z <= 201 ? 41u : 3u);
+PlantingPlan fill = AreaPlanner.Plan(hand, pattern with { Mode = PlantingMode.FillPlot }, open, plot);
+Check(fill.ToPlant.Count() == 17, $"fill plot: the 6 x 3 bed less the planted spot (got {fill.ToPlant.Count()})");
+Check(AreaPlanner.Plan(hand, pattern with { Mode = PlantingMode.FillPlot, MaxPlants = 5 }, open, plot).ToPlant.Count() == 5, "fill plot stops at Max Plants");
+Check(!AreaPlanner.Plan(hand, pattern with { Mode = PlantingMode.FillPlot }, open, UnknownWorld.Instance).Spots.Any(), "fill plot needs the world");
+Check(AreaPlanner.Plan(hand, pattern, open, UnknownWorld.Instance).ToPlant.Count() == 8, "without the world: the pattern as asked");
+
 reader.StandardInput.Close();
 reader.WaitForExit(10_000);
 if (args.Contains("--report"))
@@ -253,3 +301,31 @@ if (args.Contains("--report"))
 }
 Console.WriteLine(failures == 0 ? "All crop planner checks passed." : $"{failures} check(s) failed.");
 return failures == 0 ? 0 : 1;
+
+/// <summary>A made-up world for Area Planting: ground height and soil by position, a few crops, no refusals.</summary>
+internal sealed class FakeWorld : IPlantingWorld
+{
+    private readonly Func<Point3, double> _height;
+    private readonly Func<Point3, uint> _soil;
+    private readonly Point3[] _crops;
+
+    public FakeWorld(Func<Point3, double> height, Func<Point3, uint> soil, params Point3[] crops)
+    {
+        _height = height;
+        _soil = soil;
+        _crops = crops;
+    }
+
+    public bool Knows => true;
+
+    public GroundHit? Ground(double x, double z, double fromY, double depth)
+    {
+        var at = new Point3(x, 0, z);
+        double y = _height(at);
+        return y <= fromY && y >= fromY - depth ? new GroundHit(y, _soil(at)) : null;
+    }
+
+    public IReadOnlyList<Point3> CropsNear(Point3 center, double radius) => _crops.Where(c => c.HorizontalDistance(center) <= radius).ToList();
+
+    public bool Refused(Point3 spot) => false;
+}

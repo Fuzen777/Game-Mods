@@ -12,6 +12,7 @@
     <!-- The mod's planner and area harvest rules, without Kiln: the planner runs on Kiln's offline snapshot of the game's data. -->
     <Compile Include="..\..\src\CropPlanner.cs" Link="CropPlanner.cs" />
     <Compile Include="..\..\src\HarvestRules.cs" Link="HarvestRules.cs" />
+    <Compile Include="..\..\src\AreaPlanner.cs" Link="AreaPlanner.cs" />
     <None Include="snapshot_reader.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

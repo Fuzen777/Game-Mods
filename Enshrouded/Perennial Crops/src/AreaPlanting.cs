@@ -1,0 +1,1024 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Numerics;
+using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using Kiln;
+
+namespace PerennialCrops;
+
+/// <summary>Player to server: the player's Area Planting settings (sent when they change and when the game joins a server).</summary>
+internal sealed record PlantingPrefsMessage(bool Enabled, byte Mode, byte GridWidth, byte GridLength, byte RowLength, byte MaxPlants, float CropSpacing,
+    float TreeSpacing, bool SameSoilOnly, bool SnapToRows, bool FromLinkedChests) : INetMessage<PlantingPrefsMessage>
+{
+    public static readonly PlantingPrefsMessage Defaults = From(new PlantingSettings());
+
+    public static PlantingPrefsMessage From(PlantingSettings s) => new(s.AreaPlanting, (byte)s.PlantingMode,
+        (byte)Math.Clamp(s.GridWidth, AreaPlanner.MinSide, AreaPlanner.MaxSide), (byte)Math.Clamp(s.GridLength, AreaPlanner.MinSide, AreaPlanner.MaxSide),
+        (byte)Math.Clamp(s.RowLength, AreaPlanner.MinRow, AreaPlanner.MaxRow), (byte)Math.Clamp(s.MaxPlants, AreaPlanner.MinPlants, AreaPlanner.MaxPlantsLimit),
+        (float)AreaPlanner.ClampSpacing(s.CropSpacing), (float)AreaPlanner.ClampSpacing(s.TreeSpacing), s.SameSoilOnly, s.SnapToRows, s.PlantFromLinkedChests);
+
+    public PlantingPattern PatternFor(string seedling) => new(Enum.IsDefined((PlantingMode)Mode) ? (PlantingMode)Mode : PlantingMode.Grid, GridWidth,
+        GridLength, RowLength, MaxPlants, AreaPlanner.ClampSpacing(AreaPlanner.IsTree(seedling) ? TreeSpacing : CropSpacing), SameSoilOnly, SnapToRows);
+
+    public void Encode(NetWriter w) => w.Bool(Enabled).Byte(Mode).Byte(GridWidth).Byte(GridLength).Byte(RowLength).Byte(MaxPlants).Single(CropSpacing)
+        .Single(TreeSpacing).Bool(SameSoilOnly).Bool(SnapToRows).Bool(FromLinkedChests);
+
+    public static PlantingPrefsMessage Decode(ref NetReader r) => new(r.Bool(), r.Byte(), r.Byte(), r.Byte(), r.Byte(), r.Byte(), r.Single(), r.Single(),
+        r.Bool(), r.Bool(), r.Bool());
+}
+
+/// <summary>Player to server: the compass quarter the player looks at while holding a seedling (0 north, 1 east, 2 south, 3 west).</summary>
+internal sealed record PlantingFacingMessage(byte Quarter) : INetMessage<PlantingFacingMessage>
+{
+    public void Encode(NetWriter w) => w.Byte(Quarter);
+
+    public static PlantingFacingMessage Decode(ref NetReader r) => new(r.Byte());
+}
+
+/// <summary>
+/// Area Planting: a seedling planted by hand also plants the spots around it (a grid, a row, or the connected plot of the same soil). The server
+/// half runs where the world runs (a hosted world or a dedicated server): at the game's own placement of a seedling (Kiln's BuildEvent) it
+/// judges the pattern's spots (ground within a metre up or down, soil, crops already there, the game's no-build checks, reach), takes one seedling
+/// per spot from the player's backpack, then from Streamlined Logistics' linked chests, and spawns each crop's growth root as Auto Replant does,
+/// a few dozen per step. Each player's own settings and facing come from their game over the channel (the host's own directly). The player's
+/// half shows the spots on the ground while a seedling is held, and with Snap To Rows moves the game's building cursor onto the rows of the crop
+/// nearby (Kiln's BuildCursor), so the seedling planted by hand lines up too. TODO: linked chests count only through Streamlined Logistics' IMC,
+/// so a joined player's preview shows no yellow spots.
+/// The planting step sits behind <see cref="IPlanter"/>: spawning is the one used; a planter pressing the game's own place action per spot (paced,
+/// for a server without the mod) would fit the same seam.
+/// </summary>
+public sealed partial class PerennialCropsMod
+{
+    private const string PlantTag = "perennial-crops-area-plant";
+    private const string PlantingChannelName = "perennial-crops:planting";
+    private const int SpawnsPerStep = 25;
+    private const long PlantPayWaitMilliseconds = 5_000;
+    private const long PlantAskedForgetMilliseconds = 30_000;
+    private const long PreviewIntervalMilliseconds = 100;
+    private const long PreviewStaleMilliseconds = 600;
+    private const long ChestCountIntervalMilliseconds = 2_000;
+    private const long CursorRetryMilliseconds = 1_000;
+    private const int PlantInfoLines = 40;
+    private const float MarkSize = 0.4f;
+
+    private ModConfig<PlantingSettings>? _planting;
+    private Dictionary<string, string> _plantedBy = new Dictionary<string, string>(StringComparer.Ordinal);
+    private NetChannel? _plantingChannel;
+    private IPlanter? _planter;
+
+    // Server half (tick thread, except the channel's handlers, which take the gate).
+    private readonly object _plantingGate = new object();
+    private readonly Dictionary<EntityId, PlantingPrefsMessage> _plantingPrefs = new Dictionary<EntityId, PlantingPrefsMessage>();
+    private readonly Dictionary<EntityId, int> _plantingFacing = new Dictionary<EntityId, int>();
+    private readonly List<PlantJob> _plantJobs = new List<PlantJob>();
+    private readonly Dictionary<string, (PlantJob Job, long At)> _plantAsked = new Dictionary<string, (PlantJob, long)>(StringComparer.Ordinal);
+    private readonly Dictionary<uint, SeedlingFacts> _seedlingFacts = new Dictionary<uint, SeedlingFacts>();
+    private int _plantLines;
+    private bool _plantMissingLogged;
+    private bool _groundReasonLogged;
+    private bool _soilListIgnoredLogged;
+
+    // Player's half (the game's main thread; the host's preview plans on the tick thread and hands its plan over).
+    private KeyBinding? _plantingToggleKey;
+    private KeyBinding? _plantingModeKey;
+    private WorldFaceBatch? _previewFaces;
+    private PreviewPlan? _shownPreview;
+    private volatile PreviewPlan? _previewPlan;
+    private volatile bool _previewPending;
+    private long _nextPreviewAt;
+    private BuildCursorSession? _snapCursor;
+    private long _cursorRetryAt;
+    private bool _cursorLogged;
+    private bool _facesLogged;
+    private volatile int _localQuarter = -1;
+    private int _sentQuarter = -1;
+    private PlantingPrefsMessage? _sentPrefs;
+    private readonly Dictionary<uint, string?> _itemNames = new Dictionary<uint, string?>();
+    // Linked chests' count of the held seedling for the host's preview (tick thread).
+    private string? _chestCountId;
+    private uint _chestCountItem;
+    private long _chestCountAt;
+    private int _chestCount;
+
+    private sealed record PreviewPlan(PlantingPlan Plan, long At, uint Item);
+
+    private sealed record SeedlingFacts(double Reach, IReadOnlyCollection<uint>? AllowedSoil);
+
+    private sealed class PlantJob
+    {
+        public PlantJob(EntityId player, ItemInfo item, string root, List<PlannedSpot> spots, long startedAt)
+        {
+            Player = player;
+            Item = item;
+            Root = root;
+            Spots = spots;
+            StartedAt = startedAt;
+        }
+
+        public EntityId Player { get; }
+        public ItemInfo Item { get; }
+        public string Root { get; }
+        public List<PlannedSpot> Spots { get; }
+        public long StartedAt { get; }
+        public Task<ItemsResult>? BagTake { get; set; }
+        public int BagCount { get; set; }
+        public int ChestAsked { get; set; }
+        public int Paid { get; set; }
+        public int Spawned { get; set; }
+        public int Failed { get; set; }
+        public int FromChests { get; set; }
+        public bool PaymentDone { get; set; }
+        public bool Finished { get; set; }
+    }
+
+    /// <summary>Plants one spot. The server's spawn is the one used; another (pressing the game's place action) would fit here.</summary>
+    private interface IPlanter
+    {
+        /// <summary>Null when planted, else why not.</summary>
+        string? Plant(string root, Point3 spot, float yawDegrees);
+    }
+
+    /// <summary>Spawns the crop's growth root at the spot, as Auto Replant does: the game grows it from its first stage, and it is saved.</summary>
+    private sealed class SpawnPlanter : IPlanter
+    {
+        public string? Plant(string root, Point3 spot, float yawDegrees) =>
+            SpawnRoot(root, new WorldPosition(spot.X, spot.Y, spot.Z), yawDegrees, PlantTag);
+    }
+
+    /// <summary>Spawns a crop's growth root; null when it is there, else why not.</summary>
+    private static string? SpawnRoot(string root, WorldPosition position, float yawDegrees, string tag)
+    {
+        try
+        {
+            SpawnResult made = Spawn.TryEntity(root, position, yawDegrees, new SpawnOptions { Tag = tag });
+            return made.Ok ? null : made.Reason ?? "refused";
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+        {
+            return error.Message;
+        }
+    }
+
+    private void StartAreaPlanting(Dictionary<string, string>? plantedBy)
+    {
+        _plantedBy = new Dictionary<string, string>(plantedBy ?? new Dictionary<string, string>(), StringComparer.Ordinal);
+        _planter = new SpawnPlanter();
+        try
+        {
+            // Not required: a player without the mod joins as before and plants as in the game.
+            _plantingChannel = Network.Channel(PlantingChannelName, "1", required: false)
+                .Register<PlantingPrefsMessage>(OnPlantingPrefs, NetDirection.ToServer)
+                .Register<PlantingFacingMessage>(OnPlantingFacing, NetDirection.ToServer);
+            Network.ServerReady += OnPlantingServerReady;
+        }
+        catch (Exception error) when (error is KilnUnavailableException or InvalidOperationException)
+        {
+            Log.Warn($"no channel {PlantingChannelName}: {error.Message}; Area Planting follows only the host's own settings");
+        }
+        if (Client.Available && Client.IsClient)
+        {
+            Client.Tick += OnPlantingClientTick;
+            if (Ui.Available)
+            {
+                _plantingToggleKey = KeyBindings.Register("perennial-crops.area-planting", "none", ToggleAreaPlanting, "Toggle Area Planting", Context.Info.Name);
+                _plantingModeKey = KeyBindings.Register("perennial-crops.planting-mode", "none", NextPlantingMode, "Next Planting Mode", Context.Info.Name);
+            }
+        }
+        Log.Info($"area planting: {_plantedBy.Count} seedling items plant a growth root");
+    }
+
+    private void StopAreaPlanting()
+    {
+        if (Client.Available && Client.IsClient)
+        {
+            Client.Tick -= OnPlantingClientTick;
+        }
+        try
+        {
+            Network.ServerReady -= OnPlantingServerReady;
+        }
+        catch (Exception error) when (error is KilnUnavailableException or InvalidOperationException)
+        {
+            // The channel never came up.
+        }
+        _plantingToggleKey?.Dispose();
+        _plantingToggleKey = null;
+        _plantingModeKey?.Dispose();
+        _plantingModeKey = null;
+        EndSnapCursor();
+        _previewFaces?.Dispose();
+        _previewFaces = null;
+        _plantJobs.Clear();
+        _plantAsked.Clear();
+    }
+
+    private void ForgetAreaPlanting()
+    {
+        _plantJobs.Clear();
+        _plantAsked.Clear();
+        _plantLines = 0;
+        _chestCountId = null;
+        lock (_plantingGate)
+        {
+            _plantingFacing.Clear();
+        }
+    }
+
+    // ---- server half ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>True where the world runs: a dedicated server, or a game hosting its world (single player too).</summary>
+    private static bool WorldHere => !Client.Available || !Client.IsClient || Client.IsHosting;
+
+    private static bool IsLocalPlayer(EntityId player) => Client.Available && Client.IsClient && Client.IsHosting && !player.IsNone && player == Client.LocalPlayer;
+
+    private void OnPlantingPrefs(PlantingPrefsMessage prefs, NetContext ctx)
+    {
+        if (ctx.Player.IsNone)
+        {
+            return;
+        }
+        lock (_plantingGate)
+        {
+            _plantingPrefs[ctx.Player] = prefs;
+        }
+        Log.Info($"area planting settings of {ctx.Sender.Name}: {(prefs.Enabled ? "on" : "off")}, {(PlantingMode)prefs.Mode}");
+    }
+
+    private void OnPlantingFacing(PlantingFacingMessage facing, NetContext ctx)
+    {
+        if (!ctx.Player.IsNone)
+        {
+            lock (_plantingGate)
+            {
+                _plantingFacing[ctx.Player] = facing.Quarter & 3;
+            }
+        }
+    }
+
+    private PlantingPrefsMessage PlantingPrefsOf(EntityId player)
+    {
+        if (IsLocalPlayer(player) && _planting?.Value is PlantingSettings own)
+        {
+            return PlantingPrefsMessage.From(own);
+        }
+        lock (_plantingGate)
+        {
+            return _plantingPrefs.TryGetValue(player, out PlantingPrefsMessage? prefs) ? prefs : PlantingPrefsMessage.Defaults;
+        }
+    }
+
+    /// <summary>The compass heading the player plants toward: their game's quarter, else their character's facing.</summary>
+    private double HeadingOf(EntityId player)
+    {
+        int quarter = -1;
+        if (IsLocalPlayer(player))
+        {
+            quarter = _localQuarter;
+        }
+        else
+        {
+            lock (_plantingGate)
+            {
+                quarter = _plantingFacing.TryGetValue(player, out int q) ? q : -1;
+            }
+        }
+        if (quarter >= 0)
+        {
+            return quarter * 90.0;
+        }
+        return Spawn.Inspect(player)?.YawDegrees ?? 0.0;
+    }
+
+    private bool PlantingReady()
+    {
+        var missing = new List<string>();
+        if (!Capabilities.Is("queries.ground"))
+        {
+            missing.Add("queries.ground (ground heights)");
+        }
+        if (!Capabilities.Is(CropsCapability))
+        {
+            missing.Add(CropsCapability + " (crops already planted)");
+        }
+        if (!Capabilities.Is("kiln.spawn"))
+        {
+            missing.Add("kiln.spawn (planting)");
+        }
+        if (!Items.Available)
+        {
+            missing.Add("kiln.items (seedlings)");
+        }
+        if (missing.Count == 0)
+        {
+            return true;
+        }
+        if (!_plantMissingLogged)
+        {
+            _plantMissingLogged = true;
+            Log.Warn($"area planting can't run here: {string.Join(", ", missing)} not available");
+        }
+        return false;
+    }
+
+    /// <summary>The seedling's reach and the soils it takes, from the game's item data (tick thread); the game's defaults when unreadable.</summary>
+    private SeedlingFacts FactsOf(ItemInfo item)
+    {
+        if (_seedlingFacts.TryGetValue(item.Id.Value, out SeedlingFacts? known))
+        {
+            return known;
+        }
+        double reach = AreaPlanner.DefaultReach;
+        List<uint>? soil = null;
+        try
+        {
+            if (Content.GameDataAvailable && Content.ItemData.Get(item.Id.Value) is GameDataEntry data)
+            {
+                double read = data.GetNumber("equipment.maxHorizontalDistance");
+                if (double.IsFinite(read) && read > 0)
+                {
+                    reach = read;
+                }
+                if (data.GetJson("equipment.cursorConfig.allowedVoxels") is JsonNode node)
+                {
+                    JsonNode? list = node["value"] ?? node;
+                    if (list is JsonArray array)
+                    {
+                        soil = array.Select(v => v?["soilMaterialId"]?.GetValue<double>()).Where(v => v != null).Select(v => (uint)v!.Value).ToList();
+                    }
+                }
+            }
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException
+                                       || error is KeyNotFoundException || error is FormatException)
+        {
+            Log.Debug($"area planting: {item.Name}'s placement data not read ({error.Message}); reach {reach} m, any soil");
+        }
+        var facts = new SeedlingFacts(reach, soil is { Count: > 0 } ? soil : null);
+        _seedlingFacts[item.Id.Value] = facts;
+        Log.Info($"area planting: {item.Name} reaches {reach:0.#} m, {(facts.AllowedSoil == null ? "soil not known" : facts.AllowedSoil.Count + " soils")}");
+        return facts;
+    }
+
+    /// <summary>Plans the pattern around a seedling planted or aimed at in the world here (tick thread).</summary>
+    private PlantingPlan PlanHere(EntityId player, ItemInfo item, Point3 at, PlantingPrefsMessage prefs, double heading, int? available)
+    {
+        SeedlingFacts facts = FactsOf(item);
+        Point3? playerAt = null;
+        try
+        {
+            if (Players.Available && Players.PositionOf(player) is WorldPosition p)
+            {
+                playerAt = new Point3(p.X, p.Y, p.Z);
+            }
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is NotSupportedException)
+        {
+            // Reach is then the game's own business: it refuses nothing we spawn, so out-of-reach spots are not checked.
+        }
+        var world = new ServerPlantingWorld(this, item.Name);
+        IReadOnlyCollection<uint>? soil = facts.AllowedSoil;
+        if (soil != null && world.Ground(at.X, at.Z, at.Y + AreaPlanner.GroundAbove, AreaPlanner.GroundDepth) is GroundHit hand && !soil.Contains(hand.Material))
+        {
+            // The game planted (or would plant) on this voxel, so the list is not in the ground query's numbers: Same Soil Only still works.
+            if (!_soilListIgnoredLogged)
+            {
+                _soilListIgnoredLogged = true;
+                Log.Info($"area planting: {item.Name} stands on material {hand.Material}, not in its allowed soils: the soil list is not used");
+            }
+            soil = null;
+        }
+        var context = new PlantingContext(heading, playerAt, facts.Reach, null, soil, available);
+        return AreaPlanner.Plan(at, prefs.PatternFor(item.Name), context, world);
+    }
+
+    /// <summary>The game placed a prop: a seedling planted by a player plants the spots around it.</summary>
+    [Subscribe]
+    private void OnBuildForPlanting(BuildEvent e)
+    {
+        if (e.Kind != BuildKind.PlaceProp || e.Outcome != BuildOutcome.Done || e.Player.IsNone || _plantedBy.Count == 0 || _planter == null
+            || !Lifecycle.IsServerRunning)
+        {
+            return;
+        }
+        ItemInfo? item = Items.Available ? Items.Get(new ItemId(e.ItemId)) : null;
+        if (item?.Name == null || !_plantedBy.TryGetValue(item.Name, out string? root))
+        {
+            return;
+        }
+        PlantingPrefsMessage prefs = PlantingPrefsOf(e.Player);
+        if (!prefs.Enabled || !PlantingReady())
+        {
+            return;
+        }
+        if (_plantJobs.Any(job => job.Player == e.Player && !job.Finished))
+        {
+            // Still planting the last one: a seedling planted meanwhile stays alone.
+            return;
+        }
+        PlantingPlan plan;
+        try
+        {
+            plan = PlanHere(e.Player, item, new Point3(e.Position.X, e.Position.Y, e.Position.Z), prefs, HeadingOf(e.Player), null);
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+        {
+            Log.Warn($"area planting around {item.Name} failed: {error.Message}");
+            return;
+        }
+        List<PlannedSpot> spots = plan.ToPlant.ToList();
+        PlantLine($"player {e.Player.Value} planted {item.Name} at {e.Position.X:0.##}, {e.Position.Y:0.##}, {e.Position.Z:0.##}: {(PlantingMode)prefs.Mode}, " +
+                  $"{spots.Count} spots to plant ({Summary(plan)})");
+        if (spots.Count == 0)
+        {
+            return;
+        }
+        var job = new PlantJob(e.Player, item, root, spots, Environment.TickCount64);
+        int have = Items.Read(e.Player)?.Count(item.Id) ?? 0;
+        int fromBag = Math.Min(spots.Count, have);
+        if (fromBag > 0)
+        {
+            try
+            {
+                job.BagTake = Items.Take(e.Player, item.Id, fromBag);
+                job.BagCount = fromBag;
+            }
+            catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+            {
+                Log.Warn($"area planting: the seedlings could not be taken ({error.Message})");
+            }
+        }
+        int rest = spots.Count - job.BagCount;
+        if (rest > 0 && prefs.FromLinkedChests)
+        {
+            for (int i = 0; i < rest; i++)
+            {
+                string id = Guid.NewGuid().ToString("N");
+                if (!Mods.Send(LogisticsId, TakeItemMethod, string.Create(CultureInfo.InvariantCulture, $"{id};{item.Id.Value};1;{e.Player.Value}")))
+                {
+                    break;
+                }
+                _plantAsked[id] = (job, job.StartedAt);
+                job.ChestAsked++;
+            }
+        }
+        _plantJobs.Add(job);
+        StepAreaPlanting();
+    }
+
+    private static string Summary(PlantingPlan plan) =>
+        string.Join(", ", plan.Spots.GroupBy(s => s.State).OrderBy(g => g.Key).Select(g => $"{g.Count()} {g.Key}")) + (plan.Snapped ? ", snapped" : "");
+
+    /// <summary>Streamlined Logistics' answer to one seedling asked for a plant job.</summary>
+    private void AreaTakeAnswered(string id, bool taken)
+    {
+        if (!_plantAsked.Remove(id, out (PlantJob Job, long At) asked))
+        {
+            return;
+        }
+        PlantJob job = asked.Job;
+        job.ChestAsked = Math.Max(0, job.ChestAsked - 1);
+        if (!taken)
+        {
+            return;
+        }
+        if (job.Finished || job.PaymentDone)
+        {
+            // Too late for that job: the seedling goes back to the player.
+            GiveSeedlings(job.Player, job.Item, 1);
+            return;
+        }
+        job.Paid++;
+        job.FromChests++;
+    }
+
+    /// <summary>Streamlined Logistics' count of the held seedling in the linked chests, for the host's preview.</summary>
+    private void AreaCountAnswered(string id, string counts)
+    {
+        if (id != _chestCountId)
+        {
+            return;
+        }
+        _chestCountId = null;
+        _chestCount = int.TryParse(counts.Split(',')[0], NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : 0;
+    }
+
+    /// <summary>Each step: follows each plant job's payment, then spawns the paid spots, nearest first.</summary>
+    private void StepAreaPlanting()
+    {
+        if (_plantJobs.Count == 0)
+        {
+            return;
+        }
+        long now = Environment.TickCount64;
+        int spawned = 0;
+        foreach (PlantJob job in _plantJobs.ToList())
+        {
+            if (job.BagTake is Task<ItemsResult> take && take.IsCompleted)
+            {
+                job.BagTake = null;
+                if (take.IsCompletedSuccessfully && take.Result.Ok)
+                {
+                    job.Paid += job.BagCount;
+                }
+                else
+                {
+                    PlantLine($"the {job.BagCount} {job.Item.Name} from player {job.Player.Value}'s backpack could not be taken: " +
+                              (take.IsCompletedSuccessfully ? take.Result.Reason : take.Exception?.GetBaseException().Message), warn: true);
+                }
+            }
+            if (!job.PaymentDone && job.BagTake == null && (job.ChestAsked == 0 || now - job.StartedAt > PlantPayWaitMilliseconds))
+            {
+                job.PaymentDone = true;
+            }
+            while (job.Spawned < Math.Min(job.Paid, job.Spots.Count) && spawned < SpawnsPerStep)
+            {
+                PlannedSpot spot = job.Spots[job.Spawned++];
+                spawned++;
+                string? why = _planter!.Plant(job.Root, spot.Position, (float)(Random.Shared.NextDouble() * 360.0));
+                if (why != null)
+                {
+                    job.Failed++;
+                    GiveSeedlings(job.Player, job.Item, 1);
+                    PlantLine($"{job.Root} not planted at {spot.Position.X:0.##}, {spot.Position.Y:0.##}, {spot.Position.Z:0.##} ({why}); seedling given back", warn: true);
+                }
+            }
+            if (job.PaymentDone && job.Spawned >= Math.Min(job.Paid, job.Spots.Count))
+            {
+                Finish(job);
+            }
+        }
+        if (_plantAsked.Count > 0)
+        {
+            foreach (string id in _plantAsked.Where(entry => now - entry.Value.At > PlantAskedForgetMilliseconds).Select(entry => entry.Key).ToList())
+            {
+                _plantAsked.Remove(id);
+            }
+        }
+    }
+
+    private void Finish(PlantJob job)
+    {
+        job.Finished = true;
+        _plantJobs.Remove(job);
+        if (job.Paid > job.Spots.Count)
+        {
+            // More came from the chests than spots left (should not happen): the rest goes back.
+            GiveSeedlings(job.Player, job.Item, job.Paid - job.Spots.Count);
+        }
+        int planted = job.Spawned - job.Failed;
+        PlantLine($"player {job.Player.Value}: planted {planted} of {job.Spots.Count} {job.Root} ({job.Paid - job.FromChests} from the backpack, {job.FromChests} from linked chests)");
+        if (job.Paid < job.Spots.Count)
+        {
+            string text = $"Out Of Seedlings: {planted} Of {job.Spots.Count} Planted";
+            try
+            {
+                NoticeResult shown = Notices.Show(job.Player, text, ToastKind.Warning, 4);
+                if (!shown.Ok)
+                {
+                    Log.Debug($"area planting notice for player {job.Player.Value} not shown: {shown.Reason}");
+                }
+            }
+            catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+            {
+                Log.Debug($"area planting notice not shown: {error.Message}");
+            }
+        }
+    }
+
+    private void GiveSeedlings(EntityId player, ItemInfo item, int count)
+    {
+        if (count <= 0)
+        {
+            return;
+        }
+        try
+        {
+            _ = Items.Give(player, item.Id, count);
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+        {
+            Log.Warn($"area planting: could not give {count} {item.Name} back to player {player.Value}: {error.Message}");
+        }
+    }
+
+    private void PlantLine(string line, bool warn = false)
+    {
+        if (warn)
+        {
+            Log.Warn("area planting: " + line);
+        }
+        else if (_plantLines++ < PlantInfoLines)
+        {
+            Log.Info("area planting: " + line);
+        }
+        else
+        {
+            Log.Debug("area planting: " + line);
+        }
+    }
+
+    private void GroundUnknown(string? reason)
+    {
+        if (!_groundReasonLogged)
+        {
+            _groundReasonLogged = true;
+            Log.Info($"area planting: a ground query found nothing to read ({reason}); those spots are left out");
+        }
+    }
+
+    /// <summary>The world as the server sees it (tick thread): Kiln's ground query, Kiln's crops and the game's own placement check.</summary>
+    private sealed class ServerPlantingWorld : IPlantingWorld
+    {
+        private readonly PerennialCropsMod _mod;
+        private readonly string _item;
+
+        public ServerPlantingWorld(PerennialCropsMod mod, string item)
+        {
+            _mod = mod;
+            _item = item;
+        }
+
+        public bool Knows => true;
+
+        public GroundHit? Ground(double x, double z, double fromY, double depth)
+        {
+            try
+            {
+                VoxelRayResult result = Queries.GroundBelow(new WorldPosition(x, fromY, z), depth);
+                if (!result.Ok)
+                {
+                    _mod.GroundUnknown(result.Reason);
+                    return null;
+                }
+                return result.Hit is VoxelRayHit hit ? new GroundHit(hit.Position.Y, hit.Material) : null;
+            }
+            catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+            {
+                _mod.GroundUnknown(error.Message);
+                return null;
+            }
+        }
+
+        public IReadOnlyList<Point3> CropsNear(Point3 center, double radius)
+        {
+            var crops = new List<Point3>();
+            foreach (CropResult crop in Crops.All(new WorldPosition(center.X, center.Y, center.Z), radius))
+            {
+                if (Spawn.Inspect(crop.Crop) is EntityInfo root)
+                {
+                    crops.Add(new Point3(root.Position.X, root.Position.Y, root.Position.Z));
+                }
+            }
+            return crops;
+        }
+
+        public bool Refused(Point3 spot)
+        {
+            if (!Build.PlacementAvailable)
+            {
+                return false;
+            }
+            try
+            {
+                return !Build.CheckPlacement(_item, new WorldPosition(spot.X, spot.Y, spot.Z), Quaternion.Identity).Ok;
+            }
+            catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException
+                                           || error is BuildException)
+            {
+                return false;
+            }
+        }
+    }
+
+    // ---- player's half -------------------------------------------------------------------------------------------------------
+
+    private void OnPlantingServerReady(NetPeer server)
+    {
+        _sentPrefs = null;
+        _sentQuarter = -1;
+    }
+
+    private bool ServerPlants => _plantingChannel != null && Network.ServerHasKiln && Network.Server?.HasChannel(PlantingChannelName) == true;
+
+    private void ToggleAreaPlanting()
+    {
+        if (_planting?.Value is not PlantingSettings settings)
+        {
+            return;
+        }
+        bool on = !settings.AreaPlanting;
+        Change(_planting, "areaPlanting", on);
+        Hud.Toast(on ? "Area Planting On" : "Area Planting Off", ToastKind.Info, 2);
+    }
+
+    private void NextPlantingMode()
+    {
+        if (_planting?.Value is not PlantingSettings settings)
+        {
+            return;
+        }
+        PlantingMode next = (PlantingMode)(((int)settings.PlantingMode + 1) % 3);
+        Change(_planting, "plantingMode", next);
+        Hud.Toast($"Planting Mode: {ModeLabel(next)}", ToastKind.Info, 2);
+    }
+
+    private static string ModeLabel(PlantingMode mode) => mode switch
+    {
+        PlantingMode.Row => "Row",
+        PlantingMode.FillPlot => "Fill Plot",
+        _ => "Grid",
+    };
+
+    private string? NameOf(ItemId id)
+    {
+        if (_itemNames.TryGetValue(id.Value, out string? known))
+        {
+            return known;
+        }
+        string? name = null;
+        try
+        {
+            name = Items.Available ? Items.Get(id)?.Name : null;
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException)
+        {
+            name = null;
+        }
+        if (name != null)
+        {
+            // Not known yet (the world's items load a few seconds in, and a joined game may never have them): asked again next time.
+            _itemNames[id.Value] = name;
+        }
+        return name;
+    }
+
+    /// <summary>Each client step: sends a joined game's settings and facing, and draws the preview and the snapped cursor while a seedling is held.</summary>
+    private void OnPlantingClientTick(in TickInfo _)
+    {
+        PlantingSettings? settings = _planting?.Value;
+        if (settings == null)
+        {
+            return;
+        }
+        bool joined = !WorldHere;
+        if (joined && ServerPlants)
+        {
+            PlantingPrefsMessage prefs = PlantingPrefsMessage.From(settings);
+            if (prefs != _sentPrefs && _plantingChannel!.SendToServer(prefs))
+            {
+                _sentPrefs = prefs;
+            }
+        }
+        ItemId? held = GameInput.Available ? GameInput.HeldItem : null;
+        string? seedling = held is ItemId id ? NameOf(id) : null;
+        if (!settings.AreaPlanting || !AreaPlanner.IsSeedling(seedling))
+        {
+            HidePreview();
+            EndSnapCursor();
+            return;
+        }
+        RenderCamera camera = Render.Camera;
+        if (camera.Valid)
+        {
+            int quarter = AreaPlanner.Quarter(camera.Heading);
+            _localQuarter = quarter;
+            if (joined && quarter != _sentQuarter && ServerPlants && _plantingChannel!.SendToServer(new PlantingFacingMessage((byte)quarter)))
+            {
+                _sentQuarter = quarter;
+            }
+        }
+        if (!settings.ShowPreview && !settings.SnapToRows)
+        {
+            HidePreview();
+            EndSnapCursor();
+            return;
+        }
+        long now = Environment.TickCount64;
+        if (now >= _nextPreviewAt)
+        {
+            _nextPreviewAt = now + PreviewIntervalMilliseconds;
+            RequestPreview(settings, held!.Value, seedling!, camera);
+        }
+        PreviewPlan? preview = _previewPlan;
+        if (preview == null || preview.Item != held!.Value.Value || now - preview.At > PreviewStaleMilliseconds)
+        {
+            HidePreview();
+            ClearSnapTarget();
+            return;
+        }
+        if (settings.ShowPreview)
+        {
+            ShowPreview(preview);
+        }
+        else
+        {
+            HidePreview();
+        }
+        if (settings.SnapToRows && preview.Plan.Snapped)
+        {
+            SnapCursorTo(preview.Plan.Hand);
+        }
+        else
+        {
+            ClearSnapTarget();
+        }
+    }
+
+    /// <summary>Plans the preview around the crosshair: on the tick thread where the world runs here, else here without the world.</summary>
+    private void RequestPreview(PlantingSettings settings, ItemId held, string seedling, RenderCamera camera)
+    {
+        if (!Crosshair.Available || !Crosshair.TryGet(out CrosshairHit hit) || !hit.IsHit || hit.Position is not WorldPosition aimed)
+        {
+            _previewPlan = null;
+            return;
+        }
+        var aim = new Point3(aimed.X, aimed.Y, aimed.Z);
+        PlantingPrefsMessage prefs = PlantingPrefsMessage.From(settings);
+        double heading = camera.Valid ? camera.Heading : 0.0;
+        if (WorldHere && Lifecycle.IsServerRunning)
+        {
+            if (_previewPending)
+            {
+                return;
+            }
+            _previewPending = true;
+            EntityId player = Client.LocalPlayer;
+            uint? soil = hit.VoxelMaterial;
+            Context.Scheduler.Post(() =>
+            {
+                _previewPending = false;
+                try
+                {
+                    if (!PlantingReady() || Items.Get(held) is not ItemInfo item)
+                    {
+                        return;
+                    }
+                    int? available = Items.Read(player)?.Count(held);
+                    if (available is int bag && prefs.FromLinkedChests)
+                    {
+                        available = bag + ChestCountFor(player, held);
+                    }
+                    // The seedling in hand is the one planted by hand: the pattern gets the rest.
+                    _previewPlan = new PreviewPlan(PlanHere(player, item, aim, prefs, heading, available is int n ? Math.Max(0, n - 1) : null),
+                        Environment.TickCount64, held.Value);
+                }
+                catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+                {
+                    Log.Debug($"area planting preview: {error.Message}");
+                }
+            });
+            return;
+        }
+        // A joined game: the pattern as asked, judged by nothing but reach (the server judges the rest when planting).
+        Point3? player2 = camera.Valid ? new Point3(camera.Pivot.X, camera.Pivot.Y, camera.Pivot.Z) : null;
+        var context = new PlantingContext(heading, player2, AreaPlanner.DefaultReach, null, null, null);
+        _previewPlan = new PreviewPlan(AreaPlanner.Plan(aim, prefs.PatternFor(seedling), context, UnknownWorld.Instance), Environment.TickCount64, held.Value);
+    }
+
+    /// <summary>The linked chests' count of an item, refreshed every two seconds through Streamlined Logistics (0 until it answers).</summary>
+    private int ChestCountFor(EntityId player, ItemId item)
+    {
+        long now = Environment.TickCount64;
+        if (item.Value != _chestCountItem)
+        {
+            _chestCountItem = item.Value;
+            _chestCount = 0;
+            _chestCountAt = 0;
+        }
+        if (now - _chestCountAt > ChestCountIntervalMilliseconds)
+        {
+            _chestCountAt = now;
+            string id = Guid.NewGuid().ToString("N");
+            if (Mods.Send(LogisticsId, CountItemMethod, string.Create(CultureInfo.InvariantCulture, $"{id};{item.Value};{player.Value}")))
+            {
+                _chestCountId = id;
+            }
+        }
+        return _chestCount;
+    }
+
+    private void ShowPreview(PreviewPlan preview)
+    {
+        if (ReferenceEquals(preview, _shownPreview) && _previewFaces is { State: WorldFaceBatchState.Live })
+        {
+            return;
+        }
+        if (!Render.FacesAvailable)
+        {
+            if (!_facesLogged)
+            {
+                _facesLogged = true;
+                Log.Info($"area planting preview not shown: {Capabilities.Why("ui.world_faces")}");
+            }
+            return;
+        }
+        _shownPreview = preview;
+        PlantingPlan plan = preview.Plan;
+        var origin = new WorldPosition(plan.Hand.X, plan.Hand.Y, plan.Hand.Z);
+        var faces = new List<WorldFace> { Mark(plan.Hand, plan.Hand, new Color(230, 230, 230, 150)) };
+        foreach (PlannedSpot spot in plan.Spots)
+        {
+            faces.Add(Mark(plan.Hand, spot.Position, spot.State switch
+            {
+                SpotState.Plant => new Color(90, 220, 110, 150),
+                SpotState.Short => new Color(245, 200, 60, 150),
+                _ => new Color(235, 75, 65, 130),
+            }));
+        }
+        var options = new WorldFaceOptions { Origin = origin, Depth = WorldFaceDepth.TestedOrPlain, OccludedAlpha = 0.3f };
+        try
+        {
+            if (_previewFaces is not { State: WorldFaceBatchState.Live })
+            {
+                _previewFaces?.Dispose();
+                _previewFaces = Render.CreateFaces(faces.ToArray(), options, "Area Planting");
+                return;
+            }
+            if (_previewFaces.SetFaces(faces.ToArray()) == WorldFaceBatchReason.None)
+            {
+                _previewFaces.SetOptions(options);
+            }
+        }
+        catch (Exception error) when (error is ArgumentException || error is InvalidOperationException)
+        {
+            if (!_facesLogged)
+            {
+                _facesLogged = true;
+                Log.Warn($"area planting preview not shown: {error.Message}");
+            }
+        }
+    }
+
+    /// <summary>A small flat square on the ground, facing up, in metres from <paramref name="origin"/>.</summary>
+    private static WorldFace Mark(Point3 origin, Point3 spot, Color color)
+    {
+        float half = MarkSize / 2f;
+        var corner = new Vector3((float)(spot.X - origin.X) - half, (float)(spot.Y - origin.Y) + 0.05f, (float)(spot.Z - origin.Z) - half);
+        return new WorldFace(corner, new Vector3(0, 0, MarkSize), new Vector3(MarkSize, 0, 0), color);
+    }
+
+    private void HidePreview()
+    {
+        _shownPreview = null;
+        if (_previewFaces is { State: WorldFaceBatchState.Live } faces && !faces.Options.Hidden)
+        {
+            faces.SetOptions(faces.Options with { Hidden = true });
+        }
+    }
+
+    /// <summary>Points the game's building cursor at the snapped spot, so the seedling planted by hand lands on the rows too.</summary>
+    private void SnapCursorTo(Point3 spot)
+    {
+        if (!BuildCursor.Available)
+        {
+            if (!_cursorLogged)
+            {
+                _cursorLogged = true;
+                Log.Info($"snap to rows moves only the other spots here: {Capabilities.Why(BuildCursor.Capability)}");
+            }
+            return;
+        }
+        if (_snapCursor is not { Active: true })
+        {
+            long now = Environment.TickCount64;
+            if (now < _cursorRetryAt)
+            {
+                return;
+            }
+            _cursorRetryAt = now + CursorRetryMilliseconds;
+            _snapCursor?.Dispose();
+            _snapCursor = BuildCursor.Begin(new BuildCursorOptions { DisplayName = "Snap To Rows" });
+            if (!_snapCursor.Ok)
+            {
+                Log.Debug($"snap to rows: no building cursor now ({_snapCursor.Reason})");
+                _snapCursor = null;
+                return;
+            }
+        }
+        try
+        {
+            _snapCursor.SetTarget(new WorldPosition(spot.X, spot.Y, spot.Z), Vector3.UnitY);
+        }
+        catch (ArgumentOutOfRangeException error)
+        {
+            Log.Debug($"snap to rows: {error.Message}");
+        }
+    }
+
+    private void ClearSnapTarget()
+    {
+        if (_snapCursor is { Active: true } cursor && cursor.Target != null)
+        {
+            cursor.ClearTarget();
+        }
+    }
+
+    private void EndSnapCursor()
+    {
+        _snapCursor?.Dispose();
+        _snapCursor = null;
+    }
+}

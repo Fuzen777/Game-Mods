@@ -1,8 +1,8 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.4.4",
-  "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included. Shift+F6 opens the settings.",
+  "version": "1.4.5",
+  "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included, and planting a seedling plants the spots around it. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
   ],
@@ -25,6 +25,18 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.4.5",
+      "date": "2026-12-11",
+      "notes": [
+        "Area Planting - new, on by default. Plant a seedling by hand and the spots around it get planted at once, with seedlings from your backpack, then from your linked chests with Streamlined Logistics (Plant From Linked Chests). Each seedling sits on the ground at its own spot, skipping spots already planted, more than a metre up or down, or on other soil (Same Soil Only).",
+        "Planting Mode - Grid (3 x 3 by default), Row (5 by default, the way you look) or Fill Plot (the connected spots of the same soil, up to 25). Next Planting Mode and Toggle Area Planting are keys you can bind in Kiln's Keys tab.",
+        "Crop Spacing and Tree Spacing - 1 m between crops and 4 m between tree saplings by default.",
+        "Snap To Rows - on by default. Aim next to a planted crop and the pattern, the seedling you plant included, lines up with its rows.",
+        "Show Preview - on by default. While you hold a seedling, the spots show on the ground: green planted, yellow beyond your seedlings, red blocked.",
+        "Seedling Warning - now shows as a Kiln notification."
+      ]
+    },
     {
       "version": "1.4.4",
       "date": "2026-12-10",

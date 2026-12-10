@@ -72,6 +72,10 @@ public sealed class CropPlan
     /// Found through the items' placedEntity, among the items whose name holds "Seedling".</summary>
     public SortedDictionary<string, string> Seedlings { get; } = new SortedDictionary<string, string>(StringComparer.Ordinal);
 
+    /// <summary>For Area Planting: each seedling item's name to the growth root template it plants (the reverse of <see cref="SeedlingItems"/>),
+    /// whatever Crops Regrow says.</summary>
+    public SortedDictionary<string, string> PlantedBy { get; } = new SortedDictionary<string, string>(StringComparer.Ordinal);
+
     public int GrowthRoots { get; set; }
 
     public int MadePerennial { get; set; }
@@ -343,9 +347,16 @@ public static class CropPlanner
             string produce = string.Join(", ", yield.Select(y => $"{y.Count} x {ItemName(read, y.Item)}"));
             plan.Report.Add($"PLANT {rootName}: {timing}; made perennial ({stageName}): {produce} every {Seconds(regrowthSeconds)}");
         }
+        SortedDictionary<string, string> seedlingItems = SeedlingItems(read, rootsByGuid);
+        foreach (KeyValuePair<string, string> seedling in seedlingItems)
+        {
+            // Area Planting: every seedling item to the growth root it plants, whatever Crops Regrow says.
+            plan.PlantedBy.TryAdd(seedling.Value, seedling.Key);
+        }
+        plan.Report.Add($"area planting: {plan.PlantedBy.Count} seedling items plant a growth root");
         if (!regrow)
         {
-            foreach (KeyValuePair<string, string> seedling in SeedlingItems(read, rootsByGuid))
+            foreach (KeyValuePair<string, string> seedling in seedlingItems)
             {
                 plan.Seedlings[seedling.Key] = seedling.Value;
             }
