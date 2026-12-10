@@ -1019,7 +1019,7 @@ public sealed partial class PerennialCropsMod : Mod
     }
 
     private const float WindowWidth = 560f;
-    private const float WindowHeight = 760f;
+    private const float WindowHeight = 900f;
     private const string WindowPlacementId = "settings";
     private static readonly UiWidgetOptions Compact = new() { Compact = true };
     private static readonly UiSliderScale TimeScale = UiSliderScale.Log(CropSettings.MinSeconds, CropSettings.MaxSeconds);

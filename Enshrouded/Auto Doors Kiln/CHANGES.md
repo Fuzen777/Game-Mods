@@ -2,6 +2,10 @@
 
 A rebuild of Auto Doors (SellTheWorldGames, closed source) as a Kiln mod, from its described behaviour, not its code. Doors are toggled by sending the game's own `ToggleInteractionEvent {guest, host, offer}` from the mod's ECS program `door_toggle` (`src\kiln.programs.json`); `interaction_toggle_new` flips `ServerToggleState` and `interaction_directional` swings the door away from the guest.
 
+## 1.5.2 (not uploaded)
+
+- Default window size 1000x620 -> 1000x880 UI units (Fuzen 10 Dec 2026: too small by default; he resized it to 982x868, ui-placement.json).
+
 ## 1.5.1 (not uploaded)
 
 - **Settings window refit for Kiln's game look** (Fuzen 10 Dec 2026: the window needed scrolling). Since mod API 0.2.35 Kiln draws a mod's windows in the game look (game UI scale, 21-unit text), so the old fixed-pixel Ui.Screen (470x650) overflowed. Now a Ui.Window (1000x620 UI units, PlacementId "settings", RememberPlacement, ClassicLook = false said on purpose) with Mod Enabled on top and two columns (Where + Who Opens Doors | Distances + Doors Used By Hand + On Screen; Timing Log moved under On Screen), Kiln's compact Toggle and ValueSlider widgets (step 0.1 m, Close Delay 1 s; a drag saves once when it ends). The [-]/[+] buttons and Shift steps are gone; Escape and the window's close button close it. Needs Kiln 0.2.0-dev.32.28 (`dependencies`, for UiWidgetState.Committed).

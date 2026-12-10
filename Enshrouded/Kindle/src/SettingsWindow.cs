@@ -12,9 +12,10 @@ namespace Kindle;
 internal sealed class SettingsWindow : IDisposable
 {
     private const string Title = "Kindle";
-    private const string PlacementId = "settings";
-    private const float DefaultWidth = 520f;
-    private const float DefaultHeight = 760f;
+    // Two columns since 1.2.2: a new placement id, so a size remembered for the old one-column window doesn't squeeze the new one.
+    private const string PlacementId = "settings-columns";
+    private const float DefaultWidth = 1040f;
+    private const float DefaultHeight = 620f;
 
     // The widgets' smaller size, for a dense tool window.
     private static readonly UiWidgetOptions Compact = new() { Compact = true };
@@ -80,67 +81,48 @@ internal sealed class SettingsWindow : IDisposable
             return;
         }
 
-        // Where the content starts on screen once scrolled back to the top: the scrollbar's rail starts there.
+        // Two columns, so every setting shows at once in Kiln's game look: the light and when it switches itself on the left, its color,
+        // place and the area light on the right. Each column scrolls on its own if the player makes the window smaller.
         UiCursor start = ui.Cursor;
-        float contentTop = start.ScreenY + start.ScrollY;
+        float gap = 24f * ui.Scale;
+        float columnWidth = Math.Max(200f * ui.Scale, (start.AvailWidth - gap) / 2f);
+        float columnHeight = Math.Max(120f * ui.Scale, start.AvailHeight);
 
-        ui.SectionDivider("Light");
-        Toggle(ui, "Light On", LightRules.LightOnKey, current.LightOn);
-        Slider(ui, "Brightness", LightRules.BrightnessKey, current.Brightness, LightRules.MinBrightness, LightRules.MaxBrightness, LightRules.BrightnessStep, "%.0f");
-        Slider(ui, "Radius", LightRules.RadiusKey, current.RadiusMeters, LightRules.MinRadiusMeters, LightRules.MaxRadiusMeters, LightRules.RadiusStepMeters, "%.0f m");
-        Slider(ui, "Flicker", LightRules.FlickerKey, current.Flicker, LightRules.MinFlicker, LightRules.MaxFlicker, LightRules.FlickerStep, "%.1f");
-        Slider(ui, "Far Fade", LightRules.FarFadeKey, current.FarFadeMeters, LightRules.MinFarFadeMeters, LightRules.MaxFarFadeMeters, LightRules.FarFadeStepMeters, "%.0f m");
-
-        ui.SectionDivider("Automatic");
-        Toggle(ui, "Dusk To Dawn", LightRules.DuskToDawnKey, current.DuskToDawn);
-        ui.Tooltip("On at dusk, off once it is light again");
-        Toggle(ui, "Off In Shroud", LightRules.OffInShroudKey, current.OffInShroud);
-        ui.Tooltip("Off on entering the Shroud, on again on leaving");
-        Toggle(ui, "Off In Bases", LightRules.OffInBasesKey, current.OffInBases);
-        ui.Tooltip("Off on entering a base, on again on leaving");
-
-        ui.SectionDivider("Color");
-        DrawColor(ui, current.Color);
-
-        ui.SectionDivider("Position");
-        Slider(ui, "Height", LightRules.HeightKey, current.HeightMeters, LightRules.MinHeightMeters, LightRules.MaxHeightMeters, LightRules.PositionStepMeters, "%.1f m");
-        Slider(ui, "Forward", LightRules.ForwardKey, current.ForwardMeters, LightRules.MinForwardMeters, LightRules.MaxForwardMeters, LightRules.PositionStepMeters, "%.1f m");
-
-        ui.SectionDivider("Area Light");
-        Toggle(ui, "Area Light", LightRules.AreaLightKey, current.AreaLight);
-        ui.Tooltip("25 soft lights round you, fixed to the world");
-        Slider(ui, "Area Height", LightRules.AreaHeightKey, current.AreaHeightMeters, LightRules.MinAreaHeightMeters, LightRules.MaxAreaHeightMeters, LightRules.AreaHeightStepMeters, "%.1f m");
-        Slider(ui, "Area Brightness", LightRules.AreaBrightnessKey, current.AreaBrightness, LightRules.MinAreaBrightnessPercent, LightRules.MaxAreaBrightnessPercent, LightRules.AreaBrightnessStepPercent, "%.0f%%");
-
-        DrawScrollbar(ui, contentTop);
-    }
-
-    // The game look hides the window's own scrollbar, so nothing showed that more settings were below. A thin rail with a thumb on the
-    // window's right edge, while the content is taller than the window: the thumb's length is the visible share, its place the scroll.
-    private static void DrawScrollbar(UiDraw ui, float contentTop)
-    {
-        UiCursor end = ui.Cursor;
-        if (end.ScrollMaxY <= 0f)
+        if (ui.BeginChild("left", columnWidth, columnHeight))
         {
-            return;
+            ui.SectionDivider("Light");
+            Toggle(ui, "Light On", LightRules.LightOnKey, current.LightOn);
+            Slider(ui, "Brightness", LightRules.BrightnessKey, current.Brightness, LightRules.MinBrightness, LightRules.MaxBrightness, LightRules.BrightnessStep, "%.0f");
+            Slider(ui, "Radius", LightRules.RadiusKey, current.RadiusMeters, LightRules.MinRadiusMeters, LightRules.MaxRadiusMeters, LightRules.RadiusStepMeters, "%.0f m");
+            Slider(ui, "Flicker", LightRules.FlickerKey, current.Flicker, LightRules.MinFlicker, LightRules.MaxFlicker, LightRules.FlickerStep, "%.1f");
+            Slider(ui, "Far Fade", LightRules.FarFadeKey, current.FarFadeMeters, LightRules.MinFarFadeMeters, LightRules.MaxFarFadeMeters, LightRules.FarFadeStepMeters, "%.0f m");
+
+            ui.SectionDivider("Automatic");
+            Toggle(ui, "Dusk To Dawn", LightRules.DuskToDawnKey, current.DuskToDawn);
+            ui.Tooltip("On at dusk, off once it is light again");
+            Toggle(ui, "Off In Shroud", LightRules.OffInShroudKey, current.OffInShroud);
+            ui.Tooltip("Off on entering the Shroud, on again on leaving");
+            Toggle(ui, "Off In Bases", LightRules.OffInBasesKey, current.OffInBases);
+            ui.Tooltip("Off on entering a base, on again on leaving");
         }
-        (float x, float y, float width, float height) = ui.WindowRect;
-        float edge = 6f * ui.Scale;
-        float railWidth = 4f * ui.Scale;
-        float railRight = x + width - edge;
-        float railTop = Math.Max(contentTop, y);
-        float railBottom = y + height - edge;
-        float railHeight = railBottom - railTop;
-        if (railHeight <= railWidth * 4f)
+        ui.EndChild();
+        ui.SameLine(0f, gap);
+        if (ui.BeginChild("right", columnWidth, columnHeight))
         {
-            return;
+            ui.SectionDivider("Color");
+            DrawColor(ui, current.Color);
+
+            ui.SectionDivider("Position");
+            Slider(ui, "Height", LightRules.HeightKey, current.HeightMeters, LightRules.MinHeightMeters, LightRules.MaxHeightMeters, LightRules.PositionStepMeters, "%.1f m");
+            Slider(ui, "Forward", LightRules.ForwardKey, current.ForwardMeters, LightRules.MinForwardMeters, LightRules.MaxForwardMeters, LightRules.PositionStepMeters, "%.1f m");
+
+            ui.SectionDivider("Area Light");
+            Toggle(ui, "Area Light", LightRules.AreaLightKey, current.AreaLight);
+            ui.Tooltip("25 soft lights round you, fixed to the world");
+            Slider(ui, "Area Height", LightRules.AreaHeightKey, current.AreaHeightMeters, LightRules.MinAreaHeightMeters, LightRules.MaxAreaHeightMeters, LightRules.AreaHeightStepMeters, "%.1f m");
+            Slider(ui, "Area Brightness", LightRules.AreaBrightnessKey, current.AreaBrightness, LightRules.MinAreaBrightnessPercent, LightRules.MaxAreaBrightnessPercent, LightRules.AreaBrightnessStepPercent, "%.0f%%");
         }
-        float visible = railHeight / (railHeight + end.ScrollMaxY);
-        float thumbHeight = Math.Max(railWidth * 4f, railHeight * visible);
-        float thumbTop = railTop + (railHeight - thumbHeight) * Math.Clamp(end.ScrollY / end.ScrollMaxY, 0f, 1f);
-        Color muted = ui.Palette.TextMuted;
-        ui.DrawRect(UiLayer.Window, railRight - railWidth, railTop, railRight, railBottom, new Color(muted.R, muted.G, muted.B, 60), railWidth / 2f);
-        ui.DrawRect(UiLayer.Window, railRight - railWidth, thumbTop, railRight, thumbTop + thumbHeight, ui.Palette.Accent, railWidth / 2f);
+        ui.EndChild();
     }
 
     private void Toggle(UiDraw ui, string label, string key, bool current)

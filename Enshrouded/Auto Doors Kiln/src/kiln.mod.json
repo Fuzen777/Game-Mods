@@ -1,7 +1,7 @@
 {
   "id": "auto-doors-kiln",
   "name": "Auto Doors",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "Doors open when you, a survivor or the build camera come near and close again once everyone has left. Distances, who opens doors and a mode for each door are settings. Rebuilt on Kiln from Auto Doors' described behaviour. Works in a world you host.",
   "authors": [
     "Fuzen777"
@@ -21,6 +21,13 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.5.2",
+      "date": "2026-12-10",
+      "notes": [
+        "Settings window - opens tall enough to show every setting without resizing."
+      ]
+    },
     {
       "version": "1.5.1",
       "date": "2026-12-10",

@@ -12,7 +12,7 @@ public sealed partial class AutoDoorsMod
 {
     private const string ScreenTitle = "Auto Doors";
     private const float WindowWidth = 1000f;
-    private const float WindowHeight = 620f;
+    private const float WindowHeight = 880f;
     private const string WindowPlacementId = "settings";
     private static readonly UiWidgetOptions Compact = new() { Compact = true };
 
