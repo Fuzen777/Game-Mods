@@ -70,6 +70,23 @@ public sealed class HarvestSettings
     [Comment("Replant From Linked Chests. With Streamlined Logistics, Auto Replant takes the seedling from the linked chests when the backpack has none.")]
     public bool ReplantFromLinkedChests { get; set; } = true;
 
+    public const int MinConfirmSeconds = 1;
+    public const int MaxConfirmSeconds = 30;
+    public const int DefaultConfirmSeconds = 5;
+
+    [ConfigKey("seedlingWarning")]
+    [Comment("Seedling Warning. With Auto Replant on, harvesting a planted crop by hand when you lack the seedlings to replant all it would take (area harvest included) is refused once with a warning; harvest it again within Confirm Window to go ahead.")]
+    public bool SeedlingWarning { get; set; } = true;
+
+    [ConfigKey("confirmSeconds")]
+    [Comment("Confirm Window (s). How long after a Seedling Warning harvesting the same crop again goes ahead.")]
+    [Range(MinConfirmSeconds, MaxConfirmSeconds)]
+    public int ConfirmSeconds { get; set; } = DefaultConfirmSeconds;
+
+    [ConfigKey("protectGrowingCrops")]
+    [Comment("Protect Growing Crops. Other mods (Kiln Auto Loot, area harvest mods) can't harvest a planted crop before it is ripe, which would destroy it. Your own hand harvest still can.")]
+    public bool ProtectGrowingCrops { get; set; } = true;
+
     [ConfigKey("areaSizeMeters")]
     [Comment("Harvest Area Size (m). Side length of the square around the crop you harvest.")]
     [Range(HarvestRules.MinAreaMeters, HarvestRules.MaxAreaMeters, 1)]

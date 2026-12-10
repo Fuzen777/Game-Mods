@@ -311,6 +311,18 @@ public sealed partial class PerennialCropsMod : Mod
     [Subscribe]
     private void OnLoot(LootEvent e)
     {
+        // A harvest the mod makes again for the player after a seedling check: it counts as the player's own (area harvest included).
+        bool reinjected = e.Host.Value != 0 && _reinjected.Remove(e.Host.Value);
+        bool injected = (e.Injected || e.BypassInteraction) && !reinjected;
+        if (Lifecycle.IsServerRunning && !reinjected)
+        {
+            if (ProtectsGrowing(e) || !injected && e.ByPlayer && HoldsForSeedlings(e))
+            {
+                // Refused before anything happens: another mod's loot of a growing crop, or a harvest waiting for the player's confirmation.
+                e.Cancel();
+                return;
+            }
+        }
         // Every loot counts for wild plants, injected ones too: Kiln Auto Loot and other area harvest mods loot through Gameplay.Inject, and in 1.2.1
         // those wild plants were left regrowing.
         bool wildLoot = Lifecycle.IsServerRunning && WatchWild(e.Host, e.Injected || e.BypassInteraction ? "injected loot" : "loot", accepted: false);
@@ -323,7 +335,7 @@ public sealed partial class PerennialCropsMod : Mod
         {
             DiagnoseOffer(e.Injected || e.BypassInteraction ? "injected loot" : "loot", e.Host, e.OfferId, e.Kind.ToString());
         }
-        if (e.Injected || e.BypassInteraction)
+        if (injected)
         {
             // Our own requests (and other mods') coming through: that crop is taken care of.
             _queuedAt.Remove(e.Host.Value);
@@ -441,18 +453,39 @@ public sealed partial class PerennialCropsMod : Mod
         {
             _queuedAt.Remove(id);
         }
+        List<(EntityId Crop, uint Offer)> found = FindAround(trigger, triggerCrop, settings, out int regrowing, out int notOffered);
+        foreach ((EntityId crop, uint offer) in found)
+        {
+            _queuedAt[crop.Value] = now;
+            _pending.Enqueue((player, crop, offer, lootAll));
+        }
+        int queued = found.Count;
+        if (_harvestLines < MaxDiagnosticLines && (queued > 0 || regrowing > 0 || notOffered > 0))
+        {
+            _harvestLines++;
+            string which = settings.HarvestAnyCrop ? "ripe crop(s)" : "ripe crop(s) of the same kind";
+            double areaMeters = HarvestRules.AreaMeters(settings.AreaSizeMeters);
+            Log.Info($"player {player.Value} harvested {triggerCrop.TemplateName}: {queued} more {which} in the {areaMeters:0.#} m square sent for harvest ({regrowing} regrowing, {notOffered} with no harvest offered)");
+        }
+    }
 
+    /// <summary>The ripe planted crops around a harvested one that area harvest takes (not already queued), with their loot offers. Changes
+    /// nothing: Seedling Warning counts them before the harvest happens.</summary>
+    private List<(EntityId Crop, uint Offer)> FindAround(EntityId trigger, EntityInfo triggerCrop, HarvestSettings settings, out int regrowing, out int notOffered)
+    {
+        var takes = new List<(EntityId Crop, uint Offer)>();
+        regrowing = 0;
+        notOffered = 0;
         double areaMeters = HarvestRules.AreaMeters(settings.AreaSizeMeters);
         WorldPosition center = triggerCrop.Position;
         double half = areaMeters / 2.0;
         EntityQueryResult found = Queries.EntitiesInBox(center, new WorldPosition(half, 1_000_000_000.0, half), trigger, Queries.MaxEntities);
         if (!found.Ok)
         {
-            return;
+            return takes;
         }
         // More entities in the box than one query returns: look at every entity with an interaction instead.
         IEnumerable<EntityId> candidates = found.Truncated ? Ecs.All<Ecs.InteractionOfferRuntime>() : found.Entities;
-        int queued = 0, regrowing = 0, notOffered = 0;
         bool knowsWild = CropsReady();
         foreach (EntityId candidate in candidates)
         {
@@ -477,16 +510,9 @@ public sealed partial class PerennialCropsMod : Mod
                 regrowing++;
                 continue;
             }
-            _queuedAt[candidate.Value] = now;
-            _pending.Enqueue((player, candidate, offer.offerId, lootAll));
-            queued++;
+            takes.Add((candidate, offer.offerId));
         }
-        if (_harvestLines < MaxDiagnosticLines && (queued > 0 || regrowing > 0 || notOffered > 0))
-        {
-            _harvestLines++;
-            string which = settings.HarvestAnyCrop ? "ripe crop(s)" : "ripe crop(s) of the same kind";
-            Log.Info($"player {player.Value} harvested {triggerCrop.TemplateName}: {queued} more {which} in the {areaMeters:0.#} m square sent for harvest ({regrowing} regrowing, {notOffered} with no harvest offered)");
-        }
+        return takes;
     }
 
     private void SendPending()
@@ -1019,7 +1045,7 @@ public sealed partial class PerennialCropsMod : Mod
     }
 
     private const float WindowWidth = 560f;
-    private const float WindowHeight = 900f;
+    private const float WindowHeight = 1060f;
     private const string WindowPlacementId = "settings";
     private static readonly UiWidgetOptions Compact = new() { Compact = true };
     private static readonly UiSliderScale TimeScale = UiSliderScale.Log(CropSettings.MinSeconds, CropSettings.MaxSeconds);
@@ -1075,12 +1101,20 @@ public sealed partial class PerennialCropsMod : Mod
         Toggle(ui, _harvest, "harvestAnyCrop", "Harvest Any Crop", harvest.HarvestAnyCrop, "Off: only crops of the kind you harvested.");
         Toggle(ui, _harvest, "hitPlants", "Hit Plants (Experimental)", harvest.HitPlants, "Harvesting a planted Aloe, cactus, yucca, bush or bamboo with a hit also hits the ripe ones around it.");
         Toggle(ui, _harvest, "fellTrees", "Fell Trees (Experimental)", harvest.FellTrees, "Felling a planted tree also fells the grown planted trees around it.");
+        Toggle(ui, _harvest, "protectGrowingCrops", "Protect Growing Crops", harvest.ProtectGrowingCrops, "Other mods (Kiln Auto Loot, area harvest mods) can't harvest a planted crop before it is ripe, which would destroy it. Your own hand harvest still can.");
         Slider(ui, _harvest, "areaSizeMeters", "Harvest Area Size", (float)HarvestRules.AreaMeters(harvest.AreaSizeMeters),
             (float)HarvestRules.MinAreaMeters, (float)HarvestRules.MaxAreaMeters, 1f, "%.0f m", v => (double)v, "Side length of the square around the crop you harvest.");
 
         ui.SectionDivider("Replanting");
         Toggle(ui, _harvest, "autoReplant", "Auto Replant", harvest.AutoReplant, "With Crops Regrow off: a harvested crop is replanted in its spot with one of its seedlings, from your backpack first. No seedling: the spot stays empty.");
         Toggle(ui, _harvest, "replantFromLinkedChests", "Replant From Linked Chests", harvest.ReplantFromLinkedChests, "With Streamlined Logistics: Auto Replant takes the seedling from your linked chests when your backpack has none.");
+        Toggle(ui, _harvest, "seedlingWarning", "Seedling Warning", harvest.SeedlingWarning, "Harvesting a crop by hand when you lack the seedlings to replant all it would take (area harvest included) is refused once with a warning. Harvest it again to go ahead.");
+        Slider(ui, _harvest, "confirmSeconds", "Confirm Window", harvest.ConfirmSeconds, HarvestSettings.MinConfirmSeconds, HarvestSettings.MaxConfirmSeconds, 1f, "%.0f s",
+            v => (int)Math.Round(v), "How long after a Seedling Warning harvesting the same crop again goes ahead.");
+        if (!harvest.SeedlingWarning)
+        {
+            ui.TextDisabled("Applies With Seedling Warning On");
+        }
         if (_bootCrops?.CropsRegrow != false)
         {
             ui.TextDisabled(crops.CropsRegrow ? "Applies With Crops Regrow Off" : "Starts After A Restart");

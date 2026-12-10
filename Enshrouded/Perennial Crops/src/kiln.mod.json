@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -25,6 +25,15 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.4.4",
+      "date": "2026-12-10",
+      "notes": [
+        "Auto Replant - crops are replanted right after the harvest instead of a few seconds later. The seedling is taken as you harvest, and given back if the harvest didn't happen.",
+        "Seedling Warning - new setting, on by default. With Auto Replant on, harvesting a crop when you lack the seedlings to replant all it would take, area harvest included, is refused once with a warning on screen. Harvest it again within Confirm Window (5 s by default) to go ahead. Counts your linked chests with Streamlined Logistics 1.5.3 or newer.",
+        "Protect Growing Crops - new setting, on by default. Other mods, such as Kiln Auto Loot, can no longer pick your planted crops before they are ripe, which destroyed crops like chanterelles and algae without a replant."
+      ]
+    },
     {
       "version": "1.4.3",
       "date": "2026-12-10",

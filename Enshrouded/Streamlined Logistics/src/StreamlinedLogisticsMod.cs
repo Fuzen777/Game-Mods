@@ -382,6 +382,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         _settings = Config.Register<ChestSettings>(ConfigKind.Client, null);
         TurnOnThroughWallsOnce();
         _takeItemRequests = Context.Messages.On(TakeItemMethod, OnTakeItemRequest);
+        _countItemRequests = Context.Messages.On(CountItemMethod, OnCountItemRequest);
         if (!Client.Available || !Client.IsClient || !Ui.Available)
         {
             Log.Warn($"loaded {Context.Info.Version}, but it can't show anything here: Kiln's client and UI services are not both available");
@@ -436,6 +437,8 @@ public sealed class StreamlinedLogisticsMod : Mod
     {
         _takeItemRequests?.Dispose();
         _takeItemRequests = null;
+        _countItemRequests?.Dispose();
+        _countItemRequests = null;
         if (_subscribed)
         {
             Context.Tick.Pre -= OnTick;
@@ -1336,6 +1339,51 @@ public sealed class StreamlinedLogisticsMod : Mod
     private const string TakeItemMethod = "take-item";
     private const string TakeItemResultMethod = "take-item-result";
     private IDisposable? _takeItemRequests;
+    private const string CountItemMethod = "count-item";
+    private const string CountItemResultMethod = "count-item-result";
+    private IDisposable? _countItemRequests;
+
+    /// <summary>Another mod (Perennial Crops' Seedling Warning) asks how many of some items the linked chests hold: payload
+    /// "id;item,item,...;player", answered with count-item-result "id;count,count,..." in the same order (all 0 when nothing can be counted).
+    /// Only in a world this game hosts.</summary>
+    private void OnCountItemRequest(ImcMessage message)
+    {
+        string[] parts = (message.PayloadAs<string>() ?? "").Split(';');
+        if (parts.Length < 2 || parts[0].Length == 0)
+        {
+            return;
+        }
+        string[] asked = parts[1].Split(',');
+        var counts = new int[asked.Length];
+        if (Client.IsHosting && Items.Available)
+        {
+            LoadStateOnce();
+            var items = new ItemId?[asked.Length];
+            for (int i = 0; i < asked.Length; i++)
+            {
+                if (uint.TryParse(asked[i], NumberStyles.None, CultureInfo.InvariantCulture, out uint item) && item != 0)
+                {
+                    items[i] = new ItemId(item);
+                }
+            }
+            foreach (uint chest in FindLinkedContainers())
+            {
+                InventoryContents? contents = Items.Read(new EntityId(chest));
+                if (contents == null)
+                {
+                    continue;
+                }
+                for (int i = 0; i < items.Length; i++)
+                {
+                    if (items[i] is ItemId id)
+                    {
+                        counts[i] += contents.Count(id);
+                    }
+                }
+            }
+        }
+        Mods.Send(message.Sender, CountItemResultMethod, parts[0] + ";" + string.Join(",", Array.ConvertAll(counts, n => n.ToString(CultureInfo.InvariantCulture))));
+    }
 
     /// <summary>Another mod (Perennial Crops' Auto Replant) asks for items from the linked chests: payload "id;item;count;player", answered with
     /// take-item-result "id;1" when they were taken (from one chest, all or nothing), else "id;0". Only in a world this game hosts.</summary>

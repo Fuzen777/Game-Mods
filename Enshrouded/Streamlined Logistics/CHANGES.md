@@ -7,6 +7,10 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.5.3 (not uploaded)
+
+- **Count items for other mods**: IMC `count-item` (payload "id;item,item,...;player") answers `count-item-result` "id;count,count,..." with how many of each item all linked chests hold, in the order asked (0s when not hosting). Used by Perennial Crops 1.4.4's Seedling Warning.
+
 ## 1.5.2 (not uploaded)
 
 - **Category table rebuilt for build 27234833** (a Nexus report, 9 Dec 2026: Ring_TX_HollowHall, Ring_TX_Fishing and Shield_TX_Fishing landed in Armor). New dump, `make_item_categories.py --build 27234833`: 121 new items (the fishing gear, the Cozy Winter DLC's decorations and cosmetics), 3 gone (deprecated or test items).

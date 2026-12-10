@@ -9,32 +9,56 @@ namespace PerennialCrops;
 
 /// <summary>
 /// Auto Replant (Crops Regrow off): a planted crop's ripe stage is destroyed by the game when it is looted (by hand, by area harvest, by Kiln Auto
-/// Loot or any other injected loot), and the game's growth program then removes the crop's root. Kiln's CropStageEvent says when a crop ripens:
-/// the mod notes its ripe stage, root, template, place and facing then, so a loot whose stage is already gone still finds them. At the loot it
-/// notes who looted; once the root is gone it takes one of the crop's seedlings from that player's backpack, else (Replant From
-/// Linked Chests) asks Streamlined Logistics to take one from its linked chests, and spawns the root again where it stood: the game grows it from
-/// its first stage, as Kiln's crops lab saw with a spawned cattail root. No seedling: the spot stays empty, as in the game.
+/// Loot or any other injected loot), and the game's growth program then removes the crop's root on its own schedule (0.4 to 4 s seen). Kiln's
+/// CropStageEvent says when a crop ripens: the mod notes its ripe stage, root, template, place and facing then, so a loot whose stage is already
+/// gone still finds them. At the loot it notes who looted and takes one of the crop's seedlings at once: from that player's backpack, else (Replant
+/// From Linked Chests) from Streamlined Logistics' linked chests. As soon as the ripe stage is gone it removes the root itself instead of waiting
+/// for the game, and spawns the root again where it stood: the game grows it from its first stage, as Kiln's crops lab saw with a spawned cattail
+/// root. No seedling: the spot stays empty, as in the game. A loot that leaves the ripe stage (declined, partial) gives the seedling back.
+///
+/// Seedling Warning: a hand harvest of a planted ripe crop that would take more crops (itself and its area harvest) than the player has seedlings
+/// for (backpack, then linked chests through Streamlined Logistics' count-item) is refused once, with a notice on the player's screen; the same
+/// crop harvested again within Confirm Window goes ahead. Protect Growing Crops: an injected loot (another mod's) of a planted crop's growing stage
+/// is refused, since every stage of crops like chanterelle and algae can be looted and the loot destroys the crop.
 /// </summary>
 public sealed partial class PerennialCropsMod
 {
     private const string LogisticsId = "streamlined-logistics";
     private const string TakeItemMethod = "take-item";
     private const string TakeItemResultMethod = "take-item-result";
+    private const string CountItemMethod = "count-item";
+    private const string CountItemResultMethod = "count-item-result";
+    private const string NoticesCapability = "ui.notices";
+    private const string DestroyCapability = "spawn.destroy";
     private const string ReplantTag = "perennial-crops-replant";
-    // How long a looted crop's root may stay before the watch is dropped (a partial loot, a declined loot, a game perennial that stays).
+    // How long a looted crop's ripe stage may stay before the watch is dropped (a partial loot, a declined loot, a game perennial that stays).
+    private const long ReplantStageWaitMilliseconds = 10_000;
+    // After the ripe stage is gone: how long the root may stay when the mod can't remove it itself (the game's growth program removes it).
     private const long ReplantRootWaitMilliseconds = 10_000;
     // How long Streamlined Logistics may take to answer.
     private const long ReplantLogisticsWaitMilliseconds = 5_000;
+    // How long a Seedling Warning waits for Streamlined Logistics' count before it warns with the backpack's alone.
+    private const long CountWaitMilliseconds = 1_000;
     private const int ReplantInfoLines = 40;
+    private const int ProtectInfoLines = 8;
 
     private Dictionary<string, string> _seedlings = new Dictionary<string, string>(StringComparer.Ordinal);
     private readonly Dictionary<uint, ReplantWatch> _replantWatch = new Dictionary<uint, ReplantWatch>();
     private readonly Dictionary<string, ReplantWatch> _replantAsked = new Dictionary<string, ReplantWatch>(StringComparer.Ordinal);
     private IDisposable? _takeItemResult;
+    private IDisposable? _countItemResult;
     // Ripe stages of planted crops that have a seedling (stage id to its crop), from CropStageEvent while Auto Replant can run.
     private readonly Dictionary<uint, RipeCrop> _ripe = new Dictionary<uint, RipeCrop>();
     private IDisposable? _cropWatch;
     private bool _cropWatchFailed;
+    // Seedling Warning: (player, crop) the player was warned about, until when a second harvest goes ahead.
+    private readonly Dictionary<ulong, long> _confirmUntil = new Dictionary<ulong, long>();
+    // Seedling checks waiting for Streamlined Logistics' count, by request id.
+    private readonly Dictionary<string, SeedlingCheck> _seedlingChecks = new Dictionary<string, SeedlingCheck>(StringComparer.Ordinal);
+    // Crops the mod harvests again for the player after a check found enough seedlings: their injected loot counts as the player's hand harvest.
+    private readonly Dictionary<uint, long> _reinjected = new Dictionary<uint, long>();
+    private int _protectLines;
+    private int _warnLines;
 
     private sealed record RipeCrop(EntityId Root, string Template, WorldPosition Position, float Yaw);
     private int _replantLines;
@@ -42,26 +66,67 @@ public sealed partial class PerennialCropsMod
 
     private sealed class ReplantWatch
     {
-        public ReplantWatch(EntityId root, string template, string seedling, WorldPosition position, float yaw, EntityId player, long since)
+        public ReplantWatch(EntityId root, EntityId stage, string template, string seedling, WorldPosition position, float yaw, EntityId player, long lootedAt)
         {
             Root = root;
+            Stage = stage;
             Template = template;
             Seedling = seedling;
             Position = position;
             Yaw = yaw;
             Player = player;
-            Since = since;
+            LootedAt = lootedAt;
         }
 
         public EntityId Root { get; }
+        public EntityId Stage { get; }
         public string Template { get; }
         public string Seedling { get; }
         public WorldPosition Position { get; }
         public float Yaw { get; }
         public EntityId Player { get; }
-        public long Since { get; set; }
+        public long LootedAt { get; }
+        // When the ripe stage was first seen gone (0 while it stands).
+        public long StageGoneAt { get; set; }
         public Task<ItemsResult>? Payment { get; set; }
         public string? AskedId { get; set; }
+        public long AskedAt { get; set; }
+        // Where the seedling came from once it is paid ("backpack", "linked chest").
+        public string? PaidFrom { get; set; }
+    }
+
+    private sealed class SeedlingCheck
+    {
+        public SeedlingCheck(EntityId player, EntityId crop, uint offer, bool lootAll, List<SeedlingNeed> needs, long since)
+        {
+            Player = player;
+            Crop = crop;
+            Offer = offer;
+            LootAll = lootAll;
+            Needs = needs;
+            Since = since;
+        }
+
+        public EntityId Player { get; }
+        public EntityId Crop { get; }
+        public uint Offer { get; }
+        public bool LootAll { get; }
+        public List<SeedlingNeed> Needs { get; }
+        public long Since { get; }
+    }
+
+    private sealed class SeedlingNeed
+    {
+        public SeedlingNeed(ItemInfo item, int needed, int have)
+        {
+            Item = item;
+            Needed = needed;
+            Have = have;
+        }
+
+        public ItemInfo Item { get; }
+        public int Needed { get; }
+        public int Have { get; set; }
     }
 
     private void StartReplanting(Dictionary<string, string>? seedlings)
@@ -72,6 +137,7 @@ public sealed partial class PerennialCropsMod
             return;
         }
         _takeItemResult = Context.Messages.On(TakeItemResultMethod, OnTakeItemResult);
+        _countItemResult = Context.Messages.On(CountItemResultMethod, OnCountItemResult);
         Log.Info($"auto replant can run: {_seedlings.Count} crops have a seedling (Crops Regrow off)");
     }
 
@@ -79,6 +145,8 @@ public sealed partial class PerennialCropsMod
     {
         _takeItemResult?.Dispose();
         _takeItemResult = null;
+        _countItemResult?.Dispose();
+        _countItemResult = null;
         StopCropWatch();
     }
 
@@ -145,11 +213,247 @@ public sealed partial class PerennialCropsMod
         StopCropWatch();
         _replantWatch.Clear();
         _replantAsked.Clear();
+        _confirmUntil.Clear();
+        _seedlingChecks.Clear();
+        _reinjected.Clear();
         _replantLines = 0;
         _replanted = 0;
+        _protectLines = 0;
+        _warnLines = 0;
     }
 
-    /// <summary>At a loot of anything (hand or injected): when it is a planted crop's ripe stage and its crop has a seedling, watches its root.</summary>
+    // ---- Protect Growing Crops -------------------------------------------------------------------------------------------------
+
+    /// <summary>True when an injected loot (another mod's) is about to take a planted crop's growing stage: the loot is refused.</summary>
+    private bool ProtectsGrowing(LootEvent e)
+    {
+        if (!(e.Injected || e.BypassInteraction) || e.Host.Value == 0 || _reinjected.ContainsKey(e.Host.Value)
+            || _harvest?.Value.ProtectGrowingCrops != true || !Capabilities.Is(CropsCapability))
+        {
+            return false;
+        }
+        CropResult crop;
+        try
+        {
+            crop = Crops.Of(e.Host);
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+        {
+            return false;
+        }
+        if (crop.Part != CropPart.Stage || crop.IsLastStage)
+        {
+            return false;
+        }
+        string line = $"protect growing crops: refused an injected loot of growing {crop.CropTemplateName ?? "crop"} (stage {crop.StageLevel}) for entity {e.Guest.Value}";
+        if (_protectLines++ < ProtectInfoLines)
+        {
+            Log.Info(line);
+        }
+        else
+        {
+            Log.Debug(line);
+        }
+        return true;
+    }
+
+    // ---- Seedling Warning ------------------------------------------------------------------------------------------------------
+
+    private static ulong ConfirmKey(EntityId player, EntityId crop) => ((ulong)player.Value << 32) | crop.Value;
+
+    /// <summary>At a player's own harvest of a planted ripe crop (Pre, before it happens): true when the harvest is refused for now, because the
+    /// player lacks seedlings for what it would take (a warning shows), or because Streamlined Logistics is being asked for its count.</summary>
+    private bool HoldsForSeedlings(LootEvent e)
+    {
+        HarvestSettings? settings = _harvest?.Value;
+        if (settings == null || !settings.AutoReplant || !settings.SeedlingWarning || _seedlings.Count == 0 || e.Host.Value == 0
+            || !Capabilities.Is(CropsCapability) || !Capabilities.Is("kiln.spawn") || !Capabilities.Is(NoticesCapability) || !Items.Available)
+        {
+            return false;
+        }
+        long now = Environment.TickCount64;
+        ulong key = ConfirmKey(e.Guest, e.Host);
+        if (_confirmUntil.Remove(key, out long until) && now <= until)
+        {
+            // The second harvest within the window: go ahead.
+            return false;
+        }
+        if (_seedlingChecks.Values.Any(check => check.Crop == e.Host))
+        {
+            // Already being counted: this press waits for the answer too.
+            return true;
+        }
+        RipeCrop? ripe = _ripe.TryGetValue(e.Host.Value, out RipeCrop? known) ? known : AskRipe(e.Host);
+        if (ripe == null || !_seedlings.ContainsKey(ripe.Template))
+        {
+            return false;
+        }
+        bool canShow;
+        try
+        {
+            canShow = Notices.CanShow(e.Guest);
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException)
+        {
+            canShow = false;
+        }
+        if (!canShow)
+        {
+            // Never refuse a harvest the player can't be told about.
+            return false;
+        }
+
+        // What the harvest would take: the crop itself, then what area harvest would send for the same player.
+        var needed = new Dictionary<string, int>(StringComparer.Ordinal) { [_seedlings[ripe.Template]] = 1 };
+        foreach (EntityId other in AreaHarvestTargets(e.Host, settings))
+        {
+            string? template = _ripe.TryGetValue(other.Value, out RipeCrop? otherRipe) ? otherRipe.Template : AskRipe(other)?.Template;
+            if (template != null && _seedlings.TryGetValue(template, out string? seedling))
+            {
+                needed[seedling] = needed.TryGetValue(seedling, out int n) ? n + 1 : 1;
+            }
+        }
+
+        InventoryContents? bag = Items.Read(e.Guest);
+        var needs = new List<SeedlingNeed>();
+        foreach (KeyValuePair<string, int> entry in needed)
+        {
+            ItemInfo? item = Items.Lookup(entry.Key);
+            if (item != null)
+            {
+                needs.Add(new SeedlingNeed(item, entry.Value, bag?.Count(item.Id) ?? 0));
+            }
+        }
+        if (needs.All(need => need.Have >= need.Needed))
+        {
+            return false;
+        }
+        if (settings.ReplantFromLinkedChests)
+        {
+            string id = Guid.NewGuid().ToString("N");
+            string items = string.Join(",", needs.Select(need => need.Item.Id.Value.ToString(CultureInfo.InvariantCulture)));
+            if (Mods.Send(LogisticsId, CountItemMethod, string.Create(CultureInfo.InvariantCulture, $"{id};{items};{e.Guest.Value}")))
+            {
+                _seedlingChecks[id] = new SeedlingCheck(e.Guest, e.Host, e.OfferId, e.LootAll, needs, now);
+                return true;
+            }
+        }
+        Warn(e.Guest, e.Host, needs, settings);
+        return true;
+    }
+
+    /// <summary>The ripe planted crops an area harvest from this one would send (none when it would not run).</summary>
+    private IEnumerable<EntityId> AreaHarvestTargets(EntityId trigger, HarvestSettings settings)
+    {
+        if (!settings.AreaHarvest || !HarvestReady())
+        {
+            return Array.Empty<EntityId>();
+        }
+        EntityInfo? crop = Spawn.Inspect(trigger);
+        if (crop?.TemplateName == null || !_perennialStages.Contains(crop.TemplateName))
+        {
+            return Array.Empty<EntityId>();
+        }
+        return FindAround(trigger, crop, settings, out _, out _).Select(found => found.Crop);
+    }
+
+    /// <summary>Streamlined Logistics' count: "id;count,count,..." (linked chests, in the order asked).</summary>
+    private void OnCountItemResult(ImcMessage message)
+    {
+        string[] parts = (message.PayloadAs<string>() ?? "").Split(';');
+        if (parts.Length < 2 || !_seedlingChecks.Remove(parts[0], out SeedlingCheck? check))
+        {
+            return;
+        }
+        string[] counts = parts[1].Split(',');
+        for (int i = 0; i < check.Needs.Count && i < counts.Length; i++)
+        {
+            if (int.TryParse(counts[i], NumberStyles.None, CultureInfo.InvariantCulture, out int inChests))
+            {
+                check.Needs[i].Have += inChests;
+            }
+        }
+        HarvestSettings? settings = _harvest?.Value;
+        if (settings == null)
+        {
+            return;
+        }
+        if (check.Needs.All(need => need.Have >= need.Needed))
+        {
+            // Enough with the linked chests: harvest it for the player now, as their own harvest (area harvest included).
+            _reinjected[check.Crop.Value] = Environment.TickCount64;
+            _pending.Enqueue((check.Player, check.Crop, check.Offer, check.LootAll));
+            SendPending();
+            return;
+        }
+        Warn(check.Player, check.Crop, check.Needs, settings);
+    }
+
+    private void StepSeedlingChecks(long now)
+    {
+        if (_seedlingChecks.Count > 0)
+        {
+            HarvestSettings? settings = _harvest?.Value;
+            foreach (KeyValuePair<string, SeedlingCheck> entry in _seedlingChecks.Where(entry => now - entry.Value.Since > CountWaitMilliseconds).ToList())
+            {
+                _seedlingChecks.Remove(entry.Key);
+                if (settings != null)
+                {
+                    Warn(entry.Value.Player, entry.Value.Crop, entry.Value.Needs, settings);
+                }
+            }
+        }
+        if (_confirmUntil.Count > 64)
+        {
+            foreach (ulong key in _confirmUntil.Where(entry => entry.Value < now).Select(entry => entry.Key).ToList())
+            {
+                _confirmUntil.Remove(key);
+            }
+        }
+        if (_reinjected.Count > 0)
+        {
+            foreach (uint id in _reinjected.Where(entry => now - entry.Value > QueuedForgetMilliseconds).Select(entry => entry.Key).ToList())
+            {
+                _reinjected.Remove(id);
+            }
+        }
+    }
+
+    private void Warn(EntityId player, EntityId crop, List<SeedlingNeed> needs, HarvestSettings settings)
+    {
+        int seconds = Math.Clamp(settings.ConfirmSeconds, HarvestSettings.MinConfirmSeconds, HarvestSettings.MaxConfirmSeconds);
+        _confirmUntil[ConfirmKey(player, crop)] = Environment.TickCount64 + seconds * 1000L;
+        string missing = string.Join(", ", needs.Where(need => need.Have < need.Needed)
+            .Select(need => $"{need.Have}/{need.Needed} {need.Item.DisplayName ?? need.Item.Name}"));
+        string text = $"Not enough seedlings to replant: {missing}\nHarvest again to confirm";
+        try
+        {
+            NoticeResult shown = Notices.ShowAt(player, text, NoticePlace.GameLine, ToastKind.Warning, seconds);
+            if (!shown.Ok)
+            {
+                Log.Info($"seedling warning for player {player.Value} not shown: {shown.Reason}");
+            }
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+        {
+            // Not told, but the window is open: the next harvest goes ahead.
+            Log.Warn($"seedling warning could not be shown: {error.Message}");
+        }
+        string line = $"seedling warning: player {player.Value} lacks seedlings ({missing}); harvest of entity {crop.Value} refused until confirmed";
+        if (_warnLines++ < ReplantInfoLines)
+        {
+            Log.Info(line);
+        }
+        else
+        {
+            Log.Debug(line);
+        }
+    }
+
+    // ---- replanting ------------------------------------------------------------------------------------------------------------
+
+    /// <summary>At a loot of anything (hand or injected): when it is a planted crop's ripe stage and its crop has a seedling, watches its root
+    /// and takes the seedling at once.</summary>
     private void WatchReplant(EntityId host, EntityId player)
     {
         HarvestSettings? settings = _harvest?.Value;
@@ -171,7 +475,9 @@ public sealed partial class PerennialCropsMod
         {
             return;
         }
-        _replantWatch[ripe.Root.Value] = new ReplantWatch(ripe.Root, ripe.Template, seedling, ripe.Position, ripe.Yaw, player, Environment.TickCount64);
+        var watch = new ReplantWatch(ripe.Root, host, ripe.Template, seedling, ripe.Position, ripe.Yaw, player, Environment.TickCount64);
+        _replantWatch[ripe.Root.Value] = watch;
+        Pay(watch);
     }
 
     private static RipeCrop? AskRipe(EntityId host)
@@ -193,57 +499,101 @@ public sealed partial class PerennialCropsMod
         return root == null ? null : new RipeCrop(crop.Crop, crop.CropTemplateName, root.Position, root.YawDegrees);
     }
 
-    /// <summary>Each step: pays and replants each watched crop whose root the game removed.</summary>
+    /// <summary>Takes the seedling from the looter's backpack (answered in a later step).</summary>
+    private void Pay(ReplantWatch watch)
+    {
+        ItemInfo? item = Items.Lookup(watch.Seedling);
+        if (item == null)
+        {
+            Drop(watch, $"seedling {watch.Seedling} unknown to Kiln's items: not replanted");
+            return;
+        }
+        try
+        {
+            watch.Payment = Items.Take(watch.Player, item.Id, 1);
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+        {
+            Drop(watch, $"the seedling could not be taken ({error.Message}): not replanted", warn: true);
+        }
+    }
+
+    /// <summary>Each step: follows each watched crop's payment and ripe stage, and replants once both are done.</summary>
     private void StepReplant()
     {
         SyncCropWatch();
+        long now = Environment.TickCount64;
+        StepSeedlingChecks(now);
         if (_replantWatch.Count == 0)
         {
             return;
         }
-        long now = Environment.TickCount64;
+        bool canDestroy = Capabilities.Is(DestroyCapability);
         foreach (ReplantWatch watch in _replantWatch.Values.ToList())
         {
+            if (watch.Payment != null)
+            {
+                if (!watch.Payment.IsCompleted)
+                {
+                    continue;
+                }
+                Paid(watch);
+                if (!_replantWatch.ContainsKey(watch.Root.Value))
+                {
+                    continue;
+                }
+            }
             if (watch.AskedId != null)
             {
-                if (now - watch.Since > ReplantLogisticsWaitMilliseconds)
+                if (now - watch.AskedAt > ReplantLogisticsWaitMilliseconds)
                 {
                     Drop(watch, "Streamlined Logistics did not answer: not replanted");
                 }
                 continue;
             }
-            if (watch.Payment != null)
+            if (watch.StageGoneAt == 0)
             {
-                if (watch.Payment.IsCompleted)
+                if (Spawn.Inspect(watch.Stage) != null)
                 {
-                    Paid(watch);
+                    if (now - watch.LootedAt > ReplantStageWaitMilliseconds)
+                    {
+                        // The ripe stage stayed (only part of it was taken, the loot was declined) or the crop regrows: nothing to replant.
+                        GiveBack(watch, "the crop was not harvested");
+                    }
+                    continue;
                 }
+                watch.StageGoneAt = now;
+            }
+            if (watch.PaidFrom == null)
+            {
                 continue;
             }
             if (Spawn.Inspect(watch.Root) != null)
             {
-                if (now - watch.Since > ReplantRootWaitMilliseconds)
+                // The ripe stage is gone: the game would remove the root when its growth program gets to it. Remove it now.
+                bool removed = false;
+                if (canDestroy)
                 {
-                    // The ripe stage stayed (only part of it was taken, the loot was declined) or the crop regrows: nothing to replant.
-                    _replantWatch.Remove(watch.Root.Value);
+                    try
+                    {
+                        removed = Spawn.Destroy(watch.Root);
+                    }
+                    catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+                    {
+                        canDestroy = false;
+                        Log.Debug($"auto replant: root {watch.Root.Value} left for the game ({error.Message})");
+                    }
                 }
-                continue;
+                if (!removed)
+                {
+                    if (now - watch.StageGoneAt > ReplantRootWaitMilliseconds)
+                    {
+                        GiveBack(watch, "its root stayed");
+                    }
+                    continue;
+                }
             }
-            ItemInfo? item = Items.Lookup(watch.Seedling);
-            if (item == null)
-            {
-                Drop(watch, $"seedling {watch.Seedling} unknown to Kiln's items: not replanted");
-                continue;
-            }
-            watch.Since = now;
-            try
-            {
-                watch.Payment = Items.Take(watch.Player, item.Id, 1);
-            }
-            catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
-            {
-                Drop(watch, $"the seedling could not be taken ({error.Message}): not replanted", warn: true);
-            }
+            Replant(watch);
         }
     }
 
@@ -253,7 +603,7 @@ public sealed partial class PerennialCropsMod
         watch.Payment = null;
         if (payment.IsCompletedSuccessfully && payment.Result.Ok)
         {
-            Replant(watch, "backpack");
+            watch.PaidFrom = "backpack";
             return;
         }
         HarvestSettings? settings = _harvest?.Value;
@@ -265,7 +615,7 @@ public sealed partial class PerennialCropsMod
             if (Mods.Send(LogisticsId, TakeItemMethod, payload))
             {
                 watch.AskedId = id;
-                watch.Since = Environment.TickCount64;
+                watch.AskedAt = Environment.TickCount64;
                 _replantAsked[id] = watch;
                 return;
             }
@@ -284,7 +634,7 @@ public sealed partial class PerennialCropsMod
         watch.AskedId = null;
         if (parts[1] == "1")
         {
-            Replant(watch, "linked chest");
+            watch.PaidFrom = "linked chest";
         }
         else
         {
@@ -292,7 +642,7 @@ public sealed partial class PerennialCropsMod
         }
     }
 
-    private void Replant(ReplantWatch watch, string paidFrom)
+    private void Replant(ReplantWatch watch)
     {
         _replantWatch.Remove(watch.Root.Value);
         string? why = null;
@@ -310,17 +660,45 @@ public sealed partial class PerennialCropsMod
         }
         if (why != null)
         {
-            // The seedling goes back to the player who paid it.
-            ItemInfo? item = Items.Lookup(watch.Seedling);
-            if (item != null)
-            {
-                _ = Items.Give(watch.Player, item.Id, 1);
-            }
+            GiveSeedling(watch);
             ReplantLine($"{watch.Template} could not be replanted ({why}); seedling given back", warn: true);
             return;
         }
         _replanted++;
-        ReplantLine($"replanted {watch.Template} at {watch.Position.X:0.##}, {watch.Position.Y:0.##}, {watch.Position.Z:0.##} with a seedling from the {paidFrom} of player {watch.Player.Value} ({_replanted} this world)");
+        long ms = Environment.TickCount64 - watch.LootedAt;
+        ReplantLine($"replanted {watch.Template} at {watch.Position.X:0.##}, {watch.Position.Y:0.##}, {watch.Position.Z:0.##} {ms} ms after the harvest, with a seedling from the {watch.PaidFrom} of player {watch.Player.Value} ({_replanted} this world)");
+    }
+
+    /// <summary>Ends a watch that will not replant; a seedling already paid goes back to the player's backpack.</summary>
+    private void GiveBack(ReplantWatch watch, string why)
+    {
+        bool paid = watch.PaidFrom != null;
+        _replantWatch.Remove(watch.Root.Value);
+        if (watch.AskedId != null)
+        {
+            _replantAsked.Remove(watch.AskedId);
+        }
+        if (paid)
+        {
+            GiveSeedling(watch);
+        }
+        ReplantLine($"{watch.Template}: {why}: not replanted" + (paid ? "; seedling given back" : ""));
+    }
+
+    private void GiveSeedling(ReplantWatch watch)
+    {
+        ItemInfo? item = Items.Lookup(watch.Seedling);
+        if (item != null)
+        {
+            try
+            {
+                _ = Items.Give(watch.Player, item.Id, 1);
+            }
+            catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+            {
+                Log.Warn($"auto replant: could not give a {watch.Seedling} back to player {watch.Player.Value}: {error.Message}");
+            }
+        }
     }
 
     private void Drop(ReplantWatch watch, string why, bool warn = false)
