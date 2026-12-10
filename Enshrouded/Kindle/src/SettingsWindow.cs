@@ -14,8 +14,8 @@ internal sealed class SettingsWindow : IDisposable
     private const string Title = "Kindle";
     // Two columns since 1.2.2: a new placement id, so a size remembered for the old one-column window doesn't squeeze the new one.
     private const string PlacementId = "settings-columns";
-    private const float DefaultWidth = 1040f;
-    private const float DefaultHeight = 620f;
+    private const float DefaultWidth = 1032f;
+    private const float DefaultHeight = 656f;
 
     // The widgets' smaller size, for a dense tool window.
     private static readonly UiWidgetOptions Compact = new() { Compact = true };

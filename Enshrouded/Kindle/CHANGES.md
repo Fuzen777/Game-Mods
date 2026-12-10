@@ -6,6 +6,10 @@ How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-34
 
 `Scripts\Build.ps1` runs the tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\kindle`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
+## 1.2.3 (not uploaded)
+
+- Default window 1040x620 -> 1032x656 UI units, the size Fuzen settled on for the two-column window (ui-placement.json, 10 Dec 2026).
+
 ## 1.2.2 (not uploaded)
 
 - **Two columns** (Fuzen 10 Dec 2026: even on a 4K screen one column didn't fit; his one-column window was 425x856). Left: Light + Automatic; right: Color + Position + Area Light, each a child region that scrolls on its own. Default 1040x620 UI units, PlacementId "settings" -> "settings-columns" so the remembered one-column size doesn't squeeze it (it opens at the new size once). The custom scroll rail (DrawScrollbar) is gone.
