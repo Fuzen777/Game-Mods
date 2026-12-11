@@ -1050,10 +1050,10 @@ public sealed partial class PerennialCropsMod : Mod
         _windowKey = KeyBindings.Register(WindowBindingId, WindowDefaultKey, () => _window?.Toggle(), "Open Perennial Crops Settings", Context.Info.Name);
     }
 
-    // Two columns since 1.4.6, each as wide as the one-column window the player had sized (483.5 x 991.5), with the gap between them; a new
+    // Two columns since 1.4.6, each as wide as the one-column window the player had sized (483.5 x 991.5), with the gap between them (1.4.6); since 1.4.8 the size Fuzen gave the two-column window (1027.5 x 1043.5); a new
     // placement id so the size remembered for the one-column window doesn't squeeze this one.
-    private const float WindowWidth = 992f;
-    private const float WindowHeight = 992f;
+    private const float WindowWidth = 1027.5f;
+    private const float WindowHeight = 1043.5f;
     private const float ColumnGap = 24f;
     private const string WindowPlacementId = "settings-columns";
     private static readonly UiWidgetOptions Compact = new() { Compact = true };
@@ -1162,7 +1162,7 @@ public sealed partial class PerennialCropsMod : Mod
         ui.SectionDivider("Planting");
         Toggle(ui, _planting, "areaPlanting", "Area Planting", planting.AreaPlanting, "Planting a seedling by hand also plants the spots around it, with seedlings from your backpack.");
         int mode = Math.Clamp((int)planting.PlantingMode, 0, PlantingModeLabels.Length - 1);
-        if (ui.Combo("Planting Mode", ref mode, PlantingModeLabels))
+        if (ui.Dropdown("Mode", ref mode, PlantingModeLabels, Compact))
         {
             Change(_planting, "plantingMode", (PlantingMode)mode);
         }

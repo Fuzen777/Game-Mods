@@ -200,3 +200,9 @@ Fuzen 10 Dec 2026, Fill Plot on a 1.4.6 test (hosted world, tomato, game snappin
 - **Ghost**: the snapped cursor came from the preview plan, made on the tick thread every 100 ms and cleared when it was late, so the ghost lagged and fell back to the game's own position between plans. Now each client step snaps the freshest crosshair onto the crops the last plan saw (`PlantingPlan.Crops`) and sets the `BuildCursor` target from that.
 - **Border**: not reproduced in the code (a stone voxel border is other soil with Same Soil Only). The planting line now lists the soils read (`soils <material> x<count>`), and a debug line per preview change gives the counts by state, so the next test shows what the border reads as (a prop on soil reads as the soil under it).
 - Tests: voxel centring, world axes at 37 degrees, too far from the planted spot, capped spots, and a 12 x 8 bed with a stone border filled whole (corners, nothing on the border) with an unlimited ground budget and with 20 rays a step.
+
+## 1.4.8 (not uploaded)
+
+- Default window size 992 x 992 -> 1027.5 x 1043.5 UI units, the size Fuzen gave the two-column window (`settings-columns` in Kiln's ui-placement.json, 11 Dec 2026); the placement id stays, so his saved place and size are kept.
+- "Planting Mode" relabelled "Mode" in the window, the setting's comment and the Nexus page (asked by Fuzen, to gain width). The key binding keeps its name, Next Planting Mode, since the Keys tab lists it among other mods' keys.
+- Mode is now Kiln's game-look `Dropdown` (Compact) instead of ImGui's `Combo`, so its label sits on the left and the drop-down on the right like the toggles and sliders (asked by Fuzen).

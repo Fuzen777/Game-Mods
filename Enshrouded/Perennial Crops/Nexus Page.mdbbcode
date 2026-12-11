@@ -62,7 +62,7 @@ Both only take plants you planted, in the same square as Area Harvest.
 
 Planting a whole field one seedling at a time gets old fast. Plant one by hand and the spots around it get planted at once, with seedlings from your backpack, then from your linked chests if you use Streamlined Logistics.
 
-- **Planting Mode** - Grid (3 × 3 by default), Row (5 by default, the way you look) or Fill Plot, which fills the whole bed of the same soil, up to 25 seedlings.
+- **Mode** - Grid (3 × 3 by default), Row (5 by default, the way you look) or Fill Plot, which fills the whole bed of the same soil, up to 25 seedlings.
 - **Crop Spacing** and **Tree Spacing** - 1 m between crops, 4 m between tree saplings so they have room to grow.
 - **Snap To Rows** - aim next to a crop you already planted and everything lines up with its rows, the seedling in your hand included.
 - **Show Preview** - while you hold a seedling, its spots show on the ground : green gets planted, yellow is more than the seedlings you have, red is blocked.

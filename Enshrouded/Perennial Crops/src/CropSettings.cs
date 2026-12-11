@@ -52,7 +52,7 @@ public sealed class PlantingSettings
     public bool AreaPlanting { get; set; } = true;
 
     [ConfigKey("plantingMode")]
-    [Comment("Planting Mode. Grid: Grid Width x Grid Length around the seedling. Row: Row Length in a line the way you look. Fill Plot: the connected spots of the same soil, up to Max Plants.")]
+    [Comment("Mode. Grid: Grid Width x Grid Length around the seedling. Row: Row Length in a line the way you look. Fill Plot: the connected spots of the same soil, up to Max Plants.")]
     public PlantingMode PlantingMode { get; set; } = PlantingMode.Grid;
 
     [ConfigKey("gridWidth")]
