@@ -7,6 +7,11 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.5.10 (not uploaded)
+
+- **New search on reopen** (Fuzen: keep the last search, but typing should start a new one; selecting the text on open was the preferred way): Kiln has no way to select a field's text (SearchField passes no AutoSelectAll, and a code focus doesn't select), so the fallback: when the screen opens with a kept term, the box doesn't take the keyboard; the first letter A-Z, or Backspace, clears the term and focuses the box (the letter starts the new term). Clicking into the box edits the kept term. An empty search still takes the keyboard on open.
+- **Esc in an empty search** closes the screen at once (SearchField's Cancelled, which Kiln answers only for an empty box); with a term, Esc still clears it first.
+
 ## 1.5.9 (not uploaded)
 
 - **Potions & General Consumables split into Potions and Utility** (the name was too long for the screen). `make_item_categories.py --build 27234833` regenerated the table with `Consumables/Potions` and `Consumables/Utility` in its place (Meals, Raw Food, Potions, Water, Utility, Ammo, Spells; every later section index moved by one, hence the big table diff). `consumable_section` decides: a name with a Potion token or a potion kind (Health, Mana, Stamina, Antidote, Flask, Lotion), or the resistance elixir, is a potion; the rest is utility.

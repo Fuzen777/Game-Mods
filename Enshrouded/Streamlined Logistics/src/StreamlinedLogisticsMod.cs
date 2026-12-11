@@ -188,6 +188,7 @@ public sealed class StreamlinedLogisticsMod : Mod
     // text, ImGui paddings and spacings in UI units (Kiln scales them), compact game-look widgets.
     private const float MenuFontSize = 16;
     private volatile bool _focusSearch;
+    private volatile bool _replaceSearch;
     private static readonly (UiKey Key, char Letter)[] LetterKeys = MakeLetterKeys();
     private bool _subscribed;
 
@@ -480,7 +481,14 @@ public sealed class StreamlinedLogisticsMod : Mod
             ClassicLook = false,
         });
         screen.Opened += RequestRead;
-        screen.Opened += () => _focusSearch = true;
+        // Empty search: it takes the keyboard at once. A search kept from last time stays shown, and the first letter or
+        // Backspace starts a new one (Kiln can't select a field's text, which would do the same).
+        screen.Opened += () =>
+        {
+            bool kept = _search.Length > 0;
+            _focusSearch = !kept;
+            _replaceSearch = kept;
+        };
         screen.Closed += OnScreenClosed;
         return screen;
     }
@@ -5544,9 +5552,15 @@ public sealed class StreamlinedLogisticsMod : Mod
     private void DrawSearch(UiDraw ui)
     {
         char typed = _focusSearch ? '\0' : TypedLetter(ui);
-        if (_focusSearch || typed != '\0')
+        bool erase = _replaceSearch && !UiWidgets.Input.TextActive && ui.KeyPressed(UiKey.Backspace);
+        if (_focusSearch || typed != '\0' || erase)
         {
             _focusSearch = false;
+            if (_replaceSearch && (typed != '\0' || erase))
+            {
+                _search = "";
+                _replaceSearch = false;
+            }
             if (typed != '\0' && _search.Length < 200)
             {
                 _search += typed; // the key that moved the focus is part of the term
@@ -5563,7 +5577,15 @@ public sealed class StreamlinedLogisticsMod : Mod
         {
             ui.SearchField("##items-search", ref _search, "Search", new UiWidgetOptions { Width = SearchWidth });
             UiWidgetState state = ui.LastWidget;
+            if (state.Cancelled && _search.Length == 0)
+            {
+                ui.CloseScreen(); // Esc in an empty search box closes the menu at once; with a term, Esc still clears it first
+            }
             _searchFocused = state.Focused || state.Active;
+            if (state.Active)
+            {
+                _replaceSearch = false; // clicked into the kept search: edit it
+            }
         }
     }
 
