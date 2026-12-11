@@ -7,6 +7,11 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.5.11 (not uploaded)
+
+- **Kept search opens selected** (Fuzen's report on 1.5.10: typing "ancient" after reopening gave "ncient", the inserted "a" being selected). Cause: ImGui's InputText selects all when activated by code (nav/tabbing) unless it recycles its state, i.e. the same id and the text its last edit left; with TryToPreserveState it then keeps the cursor. 1.5.10 changed the text before focusing, so it selected the new letter. Now the box gets a fresh id (`##items-search-N`) at each opening with a kept term and the keyboard on open: the term opens selected, as Fuzen first asked; typing replaces it natively, Backspace clears it. The 1.5.10 clear-on-first-key code is gone.
+- **Letter while unfocused**: only gives the box the keyboard back (same id, text unchanged, so ImGui keeps the cursor). The letter itself is lost; appending it made ImGui select the text (same bug). Needs a Kiln way to pass the typed character.
+
 ## 1.5.10 (not uploaded)
 
 - **New search on reopen** (Fuzen: keep the last search, but typing should start a new one; selecting the text on open was the preferred way): Kiln has no way to select a field's text (SearchField passes no AutoSelectAll, and a code focus doesn't select), so the fallback: when the screen opens with a kept term, the box doesn't take the keyboard; the first letter A-Z, or Backspace, clears the term and focuses the box (the letter starts the new term). Clicking into the box edits the kept term. An empty search still takes the keyboard on open.

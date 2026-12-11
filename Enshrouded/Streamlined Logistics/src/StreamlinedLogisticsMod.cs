@@ -188,7 +188,11 @@ public sealed class StreamlinedLogisticsMod : Mod
     // text, ImGui paddings and spacings in UI units (Kiln scales them), compact game-look widgets.
     private const float MenuFontSize = 16;
     private volatile bool _focusSearch;
-    private volatile bool _replaceSearch;
+    // The search box's ImGui id changes at each opening that keeps a term: ImGui selects a field's whole text when code
+    // gives it the keyboard with text its last edit didn't leave (a field it knows keeps its cursor instead), so a
+    // fresh id opens the menu with the kept term selected and the first letter typed replaces it.
+    private int _searchOpenings;
+    private string _searchId = "##items-search";
     private static readonly (UiKey Key, char Letter)[] LetterKeys = MakeLetterKeys();
     private bool _subscribed;
 
@@ -481,13 +485,15 @@ public sealed class StreamlinedLogisticsMod : Mod
             ClassicLook = false,
         });
         screen.Opened += RequestRead;
-        // Empty search: it takes the keyboard at once. A search kept from last time stays shown, and the first letter or
-        // Backspace starts a new one (Kiln can't select a field's text, which would do the same).
+        // The search box takes the keyboard at once, a term kept from last time selected (see _searchId).
         screen.Opened += () =>
         {
-            bool kept = _search.Length > 0;
-            _focusSearch = !kept;
-            _replaceSearch = kept;
+            if (_search.Length > 0)
+            {
+                _searchOpenings++;
+                _searchId = "##items-search-" + _searchOpenings.ToString(CultureInfo.InvariantCulture);
+            }
+            _focusSearch = true;
         };
         screen.Closed += OnScreenClosed;
         return screen;
@@ -5551,20 +5557,12 @@ public sealed class StreamlinedLogisticsMod : Mod
     // The search box has the keyboard when the menu opens; a letter typed while no text field has it goes there too.
     private void DrawSearch(UiDraw ui)
     {
-        char typed = _focusSearch ? '\0' : TypedLetter(ui);
-        bool erase = _replaceSearch && !UiWidgets.Input.TextActive && ui.KeyPressed(UiKey.Backspace);
-        if (_focusSearch || typed != '\0' || erase)
+        // A letter typed while the box has lost the keyboard (a click elsewhere) gives it back, the text and cursor as
+        // they were. That letter itself is lost: Kiln has no typed-character API, and adding it here would change the
+        // text, which makes ImGui select it all, so the next letter would replace it (1.5.10's "ncient" for "ancient").
+        if (_focusSearch || TypedLetter(ui) != '\0')
         {
             _focusSearch = false;
-            if (_replaceSearch && (typed != '\0' || erase))
-            {
-                _search = "";
-                _replaceSearch = false;
-            }
-            if (typed != '\0' && _search.Length < 200)
-            {
-                _search += typed; // the key that moved the focus is part of the term
-            }
             ui.FocusKeyboardHere();
         }
         // The search box draws its own focus outline: without this, a focus moved by code also gets ImGui's rectangle
@@ -5575,17 +5573,13 @@ public sealed class StreamlinedLogisticsMod : Mod
         using (ui.PushColor(UiColorSlot.NavCursor, Color.Black.WithAlpha(0)))
         using (ui.TokenOverride(SearchLook(_searchFocused)))
         {
-            ui.SearchField("##items-search", ref _search, "Search", new UiWidgetOptions { Width = SearchWidth });
+            ui.SearchField(_searchId, ref _search, "Search", new UiWidgetOptions { Width = SearchWidth });
             UiWidgetState state = ui.LastWidget;
             if (state.Cancelled && _search.Length == 0)
             {
                 ui.CloseScreen(); // Esc in an empty search box closes the menu at once; with a term, Esc still clears it first
             }
             _searchFocused = state.Focused || state.Active;
-            if (state.Active)
-            {
-                _replaceSearch = false; // clicked into the kept search: edit it
-            }
         }
     }
 
