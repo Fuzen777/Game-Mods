@@ -206,3 +206,12 @@ Fuzen 10 Dec 2026, Fill Plot on a 1.4.6 test (hosted world, tomato, game snappin
 - Default window size 992 x 992 -> 1027.5 x 1043.5 UI units, the size Fuzen gave the two-column window (`settings-columns` in Kiln's ui-placement.json, 11 Dec 2026); the placement id stays, so his saved place and size are kept.
 - "Planting Mode" relabelled "Mode" in the window, the setting's comment and the Nexus page (asked by Fuzen, to gain width). The key binding keeps its name, Next Planting Mode, since the Keys tab lists it among other mods' keys.
 - Mode is now Kiln's game-look `Dropdown` (Compact) instead of ImGui's `Combo`, so its label sits on the left and the drop-down on the right like the toggles and sliders (asked by Fuzen).
+
+## 1.4.9 (not uploaded)
+
+Fuzen 11 Dec 2026: with the game's snapping on (Use Snapping) the ghost now behaves; with it off, the mod still moved the ghost and the pattern onto the 0.5 m grid, so the seedling couldn't be fine-tuned.
+
+- The game's snapping is read from the player state `InVoxelGridSnappingMode` (`keen::ecs::PlayerFlags` bit 10 in `PlayerState.playerStateMask`, `PlayerStates.Check` in Kiln.Players): the server reads it for the planting player at the `BuildEvent`, the player's game for its own player for the preview and the cursor (about 20 times a second). Unknown (Kiln can't read it): treated as on, as before, logged once. The planting line says `game snapping on/off`. **Assumed** to be the Use Snapping toggle (the other flag, `InBlueprintSnappingMode`, belongs to building blueprints): to be confirmed in game.
+- Off: no `BuildCursor` target (the game's free cursor), no Snap To Rows, and the pattern runs from the exact planted spot (rows still along the world's axes, spacing kept). `PlantingContext.GridSnapping`.
+- Squares on a stone border (1.4.7): Fuzen found the game itself treats the very edge of a farmable plot as plantable; the mod samples each spot's centre, so it matches. Left as is.
+- Tests: snapping off keeps the exact spot, no row snapping, spacing from that spot.

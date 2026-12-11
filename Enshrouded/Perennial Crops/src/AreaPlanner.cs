@@ -99,6 +99,10 @@ public sealed record PlantingContext(double HeadingDegrees, uint? HandMaterial, 
 {
     /// <summary>No spot farther than this from the planted spot.</summary>
     public double MaxDistance { get; init; } = AreaPlanner.MaxDistanceFromHand;
+
+    /// <summary>The game's own snapping (its Use Snapping toggle) is on: the pattern stands on voxel centres and Snap To Rows applies. Off: the
+    /// pattern runs from the exact planted spot, so the player can place it freely.</summary>
+    public bool GridSnapping { get; init; } = true;
 }
 
 public sealed record PlannedSpot(Point3 Position, SpotState State);
@@ -251,8 +255,8 @@ public static class AreaPlanner
         }
         IReadOnlyList<Point3> crops = world.Knows ? world.CropsNear(aim, Math.Min(extent + spacing * 2, 64.0)) : Array.Empty<Point3>();
         bool snapped = false;
-        Point3 hand = pattern.SnapToRows ? Snap(aim, crops, spacing, out snapped) : aim;
-        if (!snapped)
+        Point3 hand = pattern.SnapToRows && context.GridSnapping ? Snap(aim, crops, spacing, out snapped) : aim;
+        if (!snapped && context.GridSnapping)
         {
             hand = VoxelCentre(hand);
         }

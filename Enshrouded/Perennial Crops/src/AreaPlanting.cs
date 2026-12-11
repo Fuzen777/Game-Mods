@@ -86,6 +86,7 @@ public sealed partial class PerennialCropsMod
     private bool _plantMissingLogged;
     private bool _groundReasonLogged;
     private bool _soilListIgnoredLogged;
+    private bool _snappingUnknownLogged;
 
     // Player's half (the game's main thread; the host's preview plans on the tick thread and hands its plan over).
     private KeyBinding? _plantingToggleKey;
@@ -103,6 +104,7 @@ public sealed partial class PerennialCropsMod
     private int _sentQuarter = -1;
     private PlantingPrefsMessage? _sentPrefs;
     private string? _previewSummary;
+    private volatile bool _localSnapping = true;
     private readonly Dictionary<uint, string?> _itemNames = new Dictionary<uint, string?>();
     // Linked chests' count of the held seedling for the host's preview (tick thread).
     private string? _chestCountId;
@@ -133,6 +135,7 @@ public sealed partial class PerennialCropsMod
         public Point3 At { get; }
         public PlantingPrefsMessage Prefs { get; }
         public double Heading { get; }
+        public bool GridSnapping { get; init; } = true;
         public int Steps { get; set; }
     }
 
@@ -323,6 +326,27 @@ public sealed partial class PerennialCropsMod
         return Spawn.Inspect(player)?.YawDegrees ?? 0.0;
     }
 
+    /// <summary>Whether the player has the game's own snapping on (its Use Snapping toggle, the player state InVoxelGridSnappingMode). On when
+    /// Kiln can't tell, as before 1.4.9. Any player on the server; on a joined game only its own player.</summary>
+    private bool GameSnapping(EntityId player)
+    {
+        bool? on = null;
+        try
+        {
+            on = PlayerStates.Available ? PlayerStates.Check(player, PlayerStateId.InVoxelGridSnappingMode) : null;
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+        {
+            on = null;
+        }
+        if (on == null && !_snappingUnknownLogged)
+        {
+            _snappingUnknownLogged = true;
+            Log.Info("area planting: Kiln can't read whether the game's snapping is on here; spots stay on the voxel grid");
+        }
+        return on ?? true;
+    }
+
     private bool PlantingReady()
     {
         var missing = new List<string>();
@@ -382,7 +406,7 @@ public sealed partial class PerennialCropsMod
     }
 
     /// <summary>Plans the pattern around a seedling planted or aimed at in the world here (tick thread).</summary>
-    private PlantingPlan PlanHere(ItemInfo item, Point3 at, PlantingPrefsMessage prefs, double heading, int? available)
+    private PlantingPlan PlanHere(ItemInfo item, Point3 at, PlantingPrefsMessage prefs, double heading, int? available, bool gridSnapping)
     {
         SeedlingFacts facts = FactsOf(item);
         var world = new ServerPlantingWorld(this, item.Name);
@@ -402,7 +426,7 @@ public sealed partial class PerennialCropsMod
                 soil = null;
             }
         }
-        var context = new PlantingContext(heading, null, soil, available);
+        var context = new PlantingContext(heading, null, soil, available) { GridSnapping = gridSnapping };
         return AreaPlanner.Plan(at, prefs.PatternFor(item.Name), context, world);
     }
 
@@ -430,7 +454,10 @@ public sealed partial class PerennialCropsMod
             // Still planting the last one: a seedling planted meanwhile stays alone.
             return;
         }
-        var request = new PlantRequest(e.Player, item, root, new Point3(e.Position.X, e.Position.Y, e.Position.Z), prefs, HeadingOf(e.Player));
+        var request = new PlantRequest(e.Player, item, root, new Point3(e.Position.X, e.Position.Y, e.Position.Z), prefs, HeadingOf(e.Player))
+        {
+            GridSnapping = GameSnapping(e.Player),
+        };
         if (!TryPlan(request))
         {
             _plantsToPlan.Add(request);
@@ -444,7 +471,7 @@ public sealed partial class PerennialCropsMod
         PlantingPlan plan;
         try
         {
-            plan = PlanHere(request.Item, request.At, request.Prefs, request.Heading, null);
+            plan = PlanHere(request.Item, request.At, request.Prefs, request.Heading, null, request.GridSnapping);
         }
         catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
         {
@@ -465,7 +492,7 @@ public sealed partial class PerennialCropsMod
         ItemInfo item = request.Item;
         List<PlannedSpot> spots = plan.ToPlant.ToList();
         PlantLine($"player {player.Value} planted {item.Name} at {request.At.X:0.##}, {request.At.Y:0.##}, {request.At.Z:0.##}: {(PlantingMode)request.Prefs.Mode}, " +
-                  $"{spots.Count} spots to plant after {request.Steps + 1} step(s) ({Summary(plan)}; soils {Soils(plan)})");
+                  $"{spots.Count} spots to plant after {request.Steps + 1} step(s), game snapping {(request.GridSnapping ? "on" : "off")} ({Summary(plan)}; soils {Soils(plan)})");
         if (spots.Count == 0)
         {
             return;
@@ -862,6 +889,8 @@ public sealed partial class PerennialCropsMod
         if (now >= _nextPreviewAt)
         {
             _nextPreviewAt = now + PreviewIntervalMilliseconds;
+            // The game's own snapping toggle: off, the player places freely, so the mod neither snaps the cursor nor the pattern.
+            _localSnapping = GameSnapping(Client.LocalPlayer);
             RequestPreview(settings, held!.Value, seedling!, camera);
         }
         PreviewPlan? preview = _previewPlan;
@@ -881,7 +910,7 @@ public sealed partial class PerennialCropsMod
         }
         // The cursor follows the freshest crosshair every step, snapped onto the rows of the crops the last plan saw: the plan itself comes
         // a step or two late from the tick thread, which made the ghost lag and glide between spots in 1.4.5.
-        if (settings.SnapToRows && Crosshair.TryGet(out CrosshairHit hit) && hit.IsHit && hit.Position is WorldPosition aimed)
+        if (settings.SnapToRows && _localSnapping && Crosshair.TryGet(out CrosshairHit hit) && hit.IsHit && hit.Position is WorldPosition aimed)
         {
             Point3 snapped = AreaPlanner.Snap(new Point3(aimed.X, aimed.Y, aimed.Z), preview.Plan.Crops, preview.Plan.Spacing, out bool onRows);
             if (onRows)
@@ -918,6 +947,7 @@ public sealed partial class PerennialCropsMod
             }
             _previewPending = true;
             EntityId player = Client.LocalPlayer;
+            bool gridSnapping = _localSnapping;
             Context.Scheduler.Post(() =>
             {
                 _previewPending = false;
@@ -933,7 +963,7 @@ public sealed partial class PerennialCropsMod
                         available = bag + ChestCountFor(player, held);
                     }
                     // The seedling in hand is the one planted by hand: the pattern gets the rest.
-                    PlantingPlan plan = PlanHere(item, aim, prefs, heading, available is int n ? Math.Max(0, n - 1) : null);
+                    PlantingPlan plan = PlanHere(item, aim, prefs, heading, available is int n ? Math.Max(0, n - 1) : null, gridSnapping);
                     _previewPlan = new PreviewPlan(plan, Environment.TickCount64, held.Value);
                     string summary = $"{(PlantingMode)prefs.Mode}: {Summary(plan)}{(plan.Pending ? ", pending" : "")}; soils {Soils(plan)}";
                     if (summary != _previewSummary)
@@ -950,7 +980,7 @@ public sealed partial class PerennialCropsMod
             return;
         }
         // A joined game: the pattern as asked, judged by nothing but reach (the server judges the rest when planting).
-        var context = new PlantingContext(heading, null, null, null);
+        var context = new PlantingContext(heading, null, null, null) { GridSnapping = _localSnapping };
         _previewPlan = new PreviewPlan(AreaPlanner.Plan(aim, prefs.PatternFor(seedling), context, UnknownWorld.Instance), Environment.TickCount64, held.Value);
     }
 

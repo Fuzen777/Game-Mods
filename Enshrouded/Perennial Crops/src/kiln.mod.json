@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.4.8",
+  "version": "1.4.9",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included, and planting a seedling plants the spots around it. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -25,6 +25,13 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.4.9",
+      "date": "2026-12-11",
+      "notes": [
+        "Area Planting - follows the game's own snapping. With snapping off, you place the seedling freely and the pattern runs from exactly where you planted it, without Snap To Rows. With it on, everything lines up as before."
+      ]
+    },
     {
       "version": "1.4.8",
       "date": "2026-12-11",

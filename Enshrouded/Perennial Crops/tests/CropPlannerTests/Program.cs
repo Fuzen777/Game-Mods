@@ -287,6 +287,9 @@ PlantingPlan snapped = AreaPlanner.Plan(new Point3(99.8, 50, 200.3), pattern, op
 Check(snapped.Snapped && Math.Abs(snapped.Hand.X - 100) < 1e-9 && Math.Abs(snapped.Hand.Z - 200) < 1e-9, $"snap to rows: the aimed spot moves onto the crop's rows (got {snapped.Hand})");
 Check(snapped.Spots.Count(s => s.State == SpotState.Occupied) == 1, "a spot with a crop is occupied");
 Check(!AreaPlanner.Plan(new Point3(99.8, 50, 200.3), pattern with { SnapToRows = false }, open, crowded).Snapped, "no snapping when off");
+PlantingPlan free = AreaPlanner.Plan(new Point3(99.8, 50, 200.3), pattern, open with { GridSnapping = false }, crowded);
+Check(!free.Snapped && free.Hand is { X: 99.8, Z: 200.3 }, "the game's snapping off: no row snapping and no voxel centring, the pattern runs from the exact spot");
+Check(free.Spots.All(s => Math.Abs((s.Position.X - 99.8) % 1.0) < 1e-9 || Math.Abs(Math.Abs((s.Position.X - 99.8) % 1.0) - 1.0) < 1e-9), "the game's snapping off: spacing kept from the exact spot");
 Check(AreaPlanner.Plan(hand, pattern, open with { MaxDistance = 1.2 }, flat).Spots.Count(s => s.State == SpotState.OutOfReach) == 4, "too far from the planted spot");
 Check(AreaPlanner.Plan(hand, pattern, open with { Available = 5 }, flat).Spots.Count(s => s.State == SpotState.Short) == 3, "beyond the seedlings in hand: short");
 
