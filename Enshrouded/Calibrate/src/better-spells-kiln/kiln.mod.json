@@ -1,8 +1,8 @@
 {
   "id": "better-spells",
   "name": "Calibrate",
-  "version": "1.7.6",
-  "description": "Build your own balance: tweak the numbers of every spell, weapon gem and skill, and see the result in the Spell Stats window. Formerly Better Spells.",
+  "version": "1.7.7",
+  "description": "Build your own balance: tweak the numbers of every spell, arrow, weapon special, weapon gem and skill, and see the result in the Spell Stats window. Formerly Better Spells.",
   "authors": [
     "Fuzen777"
   ],
@@ -18,6 +18,14 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.7.7",
+      "notes": [
+        "Specials tab - a new tab right after Arrows, with a card for each weapon's special ability: 1H Weapons, Greatsword, Hammer & Greataxe, Daggers, Bow, Wand, Felling Axe and Pickaxe. Each has Special Damage, and all but the Pickaxe change its area.",
+        "1H Weapons - Blade Speed and Blade Lifetime for the blade the whirlwind throws. Wand - Vortex Duration, Vortex Tick Rate and Vortex Radius.",
+        "Felling Axe - Special Area replaces Focus Gain's Felling Axe Special Range. The first time Calibrate runs, it takes over the value you had in Focus Gain."
+      ]
+    },
     {
       "version": "1.7.6",
       "notes": [

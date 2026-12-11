@@ -192,13 +192,19 @@ public sealed partial class BetterSpellsMod : Mod
     private List<GameDataEntry> _bowItems = new List<GameDataEntry>();
     private volatile uint[] _arrowIconItems = new uint[SpellCatalog.ArrowWindowSpells.Count];
     private volatile int _selectedArrow;
-    // The window's tab: 0 Spells, 1 Gems, 2 Skills, 3 Settings, 4 Arrows (shown right after Spells). Ids, not the order shown.
+    // The Specials tab (1.7.7): the weapons and tools whose icons its cards show, each card's icon and the chosen card.
+    private List<GameDataEntry> _specialIconItems = new List<GameDataEntry>();
+    private volatile uint[] _specialCardIcons = new uint[SpellCatalog.SpecialWindowSpells.Count];
+    private volatile int _selectedSpecial;
+    // The window's tab: 0 Spells, 1 Gems, 2 Skills, 3 Settings, 4 Arrows (shown right after Spells), 5 Specials (after Arrows). Ids, not
+    // the order shown.
     private volatile int _tab;
     private const int SpellsTab = 0;
     private const int GemsTab = 1;
     private const int SkillsTab = 2;
     private const int SettingsTab = 3;
     private const int ArrowsTab = 4;
+    private const int SpecialsTab = 5;
     // The Skills tab's chosen skill, and each skill stat's game value and scaleFactor (NaN for none) by setting key, found by Apply.
     private volatile int _selectedSkill;
     private volatile Dictionary<string, (double Value, double Scale)> _skillOriginals = new Dictionary<string, (double Value, double Scale)>();
@@ -286,6 +292,7 @@ public sealed partial class BetterSpellsMod : Mod
                 Log.Info($"Poison DoT Damage is not available here (needs Kiln 0.2.0-dev.32.9 or newer): {error.Message}");
             }
         });
+        Context.Scheduler.Post(ImportFocusGainRange);
         // Runs at every world load, after Kiln has put the game's data in place.
         Content.OnReady(_ =>
         {
@@ -579,7 +586,7 @@ public sealed partial class BetterSpellsMod : Mod
         float labelWidth = 0f;
         int longestCard = 0;
         // Both tabs are measured, so the window keeps its size from one tab to the other.
-        foreach (WindowSection section in SpellCatalog.WindowSections.Concat(SpellCatalog.GemSections).Concat(SpellCatalog.SkillSections).Concat(SpellCatalog.ArrowSections))
+        foreach (WindowSection section in SpellCatalog.WindowSections.Concat(SpellCatalog.GemSections).Concat(SpellCatalog.SkillSections).Concat(SpellCatalog.ArrowSections).Concat(SpellCatalog.SpecialSections))
         {
             sectionWidth = Math.Max(sectionWidth, ui.MeasureText(section.Name).Width);
             foreach (WindowSpell spell in section.Spells)
@@ -597,11 +604,14 @@ public sealed partial class BetterSpellsMod : Mod
         bool gemsTab = tab == GemsTab;
         bool skillsTab = tab == SkillsTab;
         bool arrowsTab = tab == ArrowsTab;
-        IReadOnlyList<WindowSection> sections = gemsTab ? SpellCatalog.GemSections : skillsTab ? SpellCatalog.SkillSections : arrowsTab ? SpellCatalog.ArrowSections : SpellCatalog.WindowSections;
-        IReadOnlyList<WindowSpell> spells = gemsTab ? SpellCatalog.GemWindowSpells : skillsTab ? SpellCatalog.SkillWindowSpells : arrowsTab ? SpellCatalog.ArrowWindowSpells : SpellCatalog.WindowSpells;
-        uint[] rowIconItems = gemsTab ? _gemIconItems : skillsTab ? Array.Empty<uint>() : arrowsTab ? _arrowIconItems : _rowIconItems;
+        bool specialsTab = tab == SpecialsTab;
+        IReadOnlyList<WindowSection> sections = gemsTab ? SpellCatalog.GemSections : skillsTab ? SpellCatalog.SkillSections : arrowsTab ? SpellCatalog.ArrowSections
+            : specialsTab ? SpellCatalog.SpecialSections : SpellCatalog.WindowSections;
+        IReadOnlyList<WindowSpell> spells = gemsTab ? SpellCatalog.GemWindowSpells : skillsTab ? SpellCatalog.SkillWindowSpells : arrowsTab ? SpellCatalog.ArrowWindowSpells
+            : specialsTab ? SpellCatalog.SpecialWindowSpells : SpellCatalog.WindowSpells;
+        uint[] rowIconItems = gemsTab ? _gemIconItems : skillsTab ? Array.Empty<uint>() : arrowsTab ? _arrowIconItems : specialsTab ? _specialCardIcons : _rowIconItems;
         bool[] hiddenRows = gemsTab ? _hiddenGems : Array.Empty<bool>();
-        int selected = Math.Clamp(gemsTab ? _selectedGem : skillsTab ? _selectedSkill : arrowsTab ? _selectedArrow : _selectedSpell, 0, spells.Count - 1);
+        int selected = Math.Clamp(gemsTab ? _selectedGem : skillsTab ? _selectedSkill : arrowsTab ? _selectedArrow : specialsTab ? _selectedSpecial : _selectedSpell, 0, spells.Count - 1);
         if (selected < hiddenRows.Length && hiddenRows[selected])
         {
             selected = 0;
@@ -611,7 +621,7 @@ public sealed partial class BetterSpellsMod : Mod
         FollowSettingsWindow(tab == SpellsTab && spells[selected].IconItem != null, selected);
 
         // The tabs: spells, arrows and bows, weapon gems with their own General card, skill-tree skills, and the mod's settings.
-        float tabWidth = (float)Math.Ceiling(new[] { "Spells", "Arrows", "Gems", "Skills", "Settings" }.Max(name => ui.MeasureText(name).Width) + 1.2f * _textHeight);
+        float tabWidth = (float)Math.Ceiling(new[] { "Spells", "Arrows", "Specials", "Gems", "Skills", "Settings" }.Max(name => ui.MeasureText(name).Width) + 1.2f * _textHeight);
         if (ModeButton(ui, "Spells##tab", tab == SpellsTab, tabWidth))
         {
             _tab = SpellsTab;
@@ -624,6 +634,13 @@ public sealed partial class BetterSpellsMod : Mod
             _tab = ArrowsTab;
         }
         ui.Tooltip("Arrows and bows: damage, speed, lifetime and the arrows' effects. Applies to arrows shot afterwards.");
+        _contentRight = Math.Max(_contentRight, ui.LastItem.MaxX);
+        ui.SameLine(0f, _controlGap);
+        if (ModeButton(ui, "Specials##tab", specialsTab, tabWidth))
+        {
+            _tab = SpecialsTab;
+        }
+        ui.Tooltip("The special abilities of weapons and tools: damage, area and more. Applies to the next special.");
         _contentRight = Math.Max(_contentRight, ui.LastItem.MaxX);
         ui.SameLine(0f, _controlGap);
         if (ModeButton(ui, "Gems##tab", gemsTab, tabWidth))
@@ -655,6 +672,8 @@ public sealed partial class BetterSpellsMod : Mod
         }
         ui.TextWrapped(skillsTab
             ? "Pick a skill or a group, scroll over a value to change it, right-click it to reset it; hold Shift for 10 steps, Ctrl for 100. Return to the main menu and load the world again to apply a change."
+            : specialsTab
+            ? "Click a weapon to see its special's settings, scroll over a value to change it, right-click it to reset it; hold Shift for 10 steps, Ctrl for 100. Applies to the next special."
             : arrowsTab
             ? "Click a kind of arrow to see its settings, scroll over a value to change it, right-click it to reset it; hold Shift for 10 steps, Ctrl for 100. Applies to arrows shot afterwards."
             : gemsTab
@@ -1148,6 +1167,10 @@ public sealed partial class BetterSpellsMod : Mod
             {
                 _selectedArrow = spellIndex;
             }
+            else if (_tab == SpecialsTab)
+            {
+                _selectedSpecial = spellIndex;
+            }
             else
             {
                 _selectedSpell = spellIndex;
@@ -1484,6 +1507,7 @@ public sealed partial class BetterSpellsMod : Mod
         ApplyGemStats();
         ApplySkillStats();
         ApplyArrows();
+        ApplySpecials();
         _readouts = _readoutsFound;
         Log.Info($"{_valuesInPlace} values in place ({_valuesWritten} written), {_valuesRefused} refused, in {watch.ElapsedMilliseconds} ms");
     }
@@ -1495,8 +1519,13 @@ public sealed partial class BetterSpellsMod : Mod
         _gemItems = new List<GameDataEntry>();
         _arrowItems = new List<GameDataEntry>();
         _bowItems = new List<GameDataEntry>();
+        _specialIconItems = new List<GameDataEntry>();
         foreach (GameDataEntry item in Content.ItemData)
         {
+            if (SpellCatalog.SpecialWeapons.Any(weapon => weapon.IconItem.IsMatch(item.Name)))
+            {
+                _specialIconItems.Add(item);
+            }
             if (SpellCatalog.AnyArrowItem.IsMatch(item.Name))
             {
                 _arrowItems.Add(item);
@@ -1516,6 +1545,7 @@ public sealed partial class BetterSpellsMod : Mod
         }
         FindGemItems();
         var templatePatterns = new List<Regex> { SpellCatalog.BallTemplate, SpellCatalog.ArrowExplosionTemplate, SpellCatalog.ArrowShroudZoneTemplate };
+        templatePatterns.AddRange(SpellCatalog.SpecialWeapons.Where(weapon => weapon.Templates != null).Select(weapon => weapon.Templates!));
         templatePatterns.AddRange(SpellCatalog.TickRateSpells.Select(spell => spell.TemplateName));
         foreach (RadiusSpell spell in SpellCatalog.RadiusSpells)
         {
@@ -1553,6 +1583,7 @@ public sealed partial class BetterSpellsMod : Mod
         _gemIconItems = GemIconItems();
         _hiddenGems = HiddenGems();
         _arrowIconItems = IconItems(SpellCatalog.ArrowWindowSpells, _arrowItems);
+        _specialCardIcons = IconItems(SpellCatalog.SpecialWindowSpells, _specialIconItems);
     }
 
     // The gem items by their catalog names. Gem of Necromancy (T5_Gem_GemOfNecromancy) was missing from the item list in game
@@ -1960,6 +1991,287 @@ public sealed partial class BetterSpellsMod : Mod
             Found(SpellCatalog.FlareArrowDurationKey, ReadoutUnit.Seconds, GameValue(light, LifetimePath));
         }
         End();
+    }
+
+    // The Specials tab (1.7.7): each weapon class's special. Damage multiplies the AttackMod (0x854ea8fa) of the special's hits and of the
+    // templates it spawns (the 1H blade, the strong shot's arrow, the wand's implosions); the player's weapon damage, crits and bonuses
+    // still apply. Area scales its hit boxes' width and length and its spheres' radius, with a new physics shape key for each box or
+    // sphere of a cast (as Chain Lightning Radius does); a template's spheres are scaled as the arrows' explosions are. Every sub-sequence
+    // of a special's name is changed: the Daggers' spin and the Greataxe's smash have two.
+    private void ApplySpecials()
+    {
+        var wanted = new HashSet<string>(SpellCatalog.SpecialWeapons.SelectMany(weapon => weapon.Sequences), StringComparer.Ordinal);
+        var casts = new Dictionary<string, List<GameDataEntry>>(StringComparer.Ordinal);
+        foreach (GameDataEntry sequence in Content.Sequences)
+        {
+            if (wanted.Contains(sequence.Name))
+            {
+                if (!casts.TryGetValue(sequence.Name, out List<GameDataEntry>? found))
+                {
+                    found = new List<GameDataEntry>();
+                    casts[sequence.Name] = found;
+                }
+                found.Add(sequence);
+            }
+        }
+        foreach (SpecialWeapon weapon in SpellCatalog.SpecialWeapons)
+        {
+            bool isWand = weapon.DamageKey == SpellCatalog.WandSpecialDamageKey;
+            string? areaKey = isWand ? null : weapon.AreaKey;
+            double damage = Value(weapon.DamageKey);
+            double area = areaKey == null ? 1 : Value(areaKey);
+            List<GameDataEntry> weaponCasts = weapon.Sequences.SelectMany(name => casts.TryGetValue(name, out List<GameDataEntry>? found) ? found : new List<GameDataEntry>()).ToList();
+            List<GameDataEntry> templates = weapon.Templates == null ? new List<GameDataEntry>() : Templates(weapon.Templates);
+            Begin($"{weapon.Name} Special Damage {Shown(weapon.DamageKey)}{(areaKey == null ? "" : ", Area " + Shown(areaKey))}: {weaponCasts.Count} casts, {templates.Count} templates");
+            if (weaponCasts.Count == 0)
+            {
+                Note($"{weapon.Name}'s special ({string.Join(", ", weapon.Sequences)}) is not in this world's data");
+            }
+            int hits = 0;
+            double reach = 0;
+            foreach (GameDataEntry cast in weaponCasts)
+            {
+                for (int hit = 0; hit < MaxSpawnEventsTried && Has(cast, $"events[SpawnImpact#{hit}].time"); hit++)
+                {
+                    hits++;
+                    string attackPath = string.Create(CultureInfo.InvariantCulture, $"events[SpawnImpact#{hit}].impactValues.0x854ea8fa");
+                    if (Has(cast, attackPath))
+                    {
+                        PutNumber(cast, attackPath, game => SpellRules.Multiplied(game, damage));
+                    }
+                    if (areaKey != null)
+                    {
+                        reach = Math.Max(reach, ScaleImpactShapes(cast, hit, area));
+                    }
+                }
+            }
+            foreach (GameDataEntry template in templates)
+            {
+                if (Has(template, SpecialAttackModPath))
+                {
+                    PutNumber(template, SpecialAttackModPath, game => SpellRules.Multiplied(game, damage));
+                }
+                if (areaKey != null)
+                {
+                    List<string> radiusPaths = ColliderRadiusPaths(template);
+                    foreach (string radiusPath in radiusPaths)
+                    {
+                        PutNumber(template, radiusPath, game => SpellRules.Multiplied(game, area));
+                        reach = Math.Max(reach, GameValue(template, radiusPath));
+                    }
+                }
+            }
+            if (areaKey != null)
+            {
+                Found(areaKey, ReadoutUnit.Meters, reach);
+            }
+            End($"{hits} hits");
+        }
+        ApplyOneHandedBlade(casts.TryGetValue(SpellCatalog.OneHandedWhirlwindSequence, out List<GameDataEntry>? whirlwinds) ? whirlwinds : new List<GameDataEntry>());
+        ApplyWandVortex();
+    }
+
+    private const string SpecialAttackModPath = "ImpactConfiguration.configValues.0x854ea8fa";
+
+    // The boxes and spheres of one SpawnImpact of a cast at a multiple of their size: a box's width and length (halfSize x and y; its
+    // thickness z stays), a sphere's radius; then every shape key of that hit. Gives the largest reach the game had (NaN-free, 0 for none).
+    private double ScaleImpactShapes(GameDataEntry cast, int hit, double multiplier)
+    {
+        string collider = ImpactColliderPath(hit);
+        double reach = 0;
+        for (int shape = 0; shape < MaxShapesTried; shape++)
+        {
+            string shapePath = string.Create(CultureInfo.InvariantCulture, $"{collider}.dataArray[{shape}].shape");
+            if (Has(cast, shapePath + ".halfSize.x"))
+            {
+                foreach (string axis in new[] { ".halfSize.x", ".halfSize.y" })
+                {
+                    PutNumber(cast, shapePath + axis, game => SpellRules.Multiplied(game, multiplier));
+                }
+                reach = Math.Max(reach, GameValue(cast, shapePath + ".halfSize.x"));
+            }
+            else if (Has(cast, shapePath + ".radius"))
+            {
+                PutNumber(cast, shapePath + ".radius", game => SpellRules.Multiplied(game, multiplier));
+                reach = Math.Max(reach, GameValue(cast, shapePath + ".radius"));
+            }
+            else
+            {
+                break;
+            }
+        }
+        // After the sizes, so the game never builds a new key's shape at the old size.
+        for (int jolt = 0; jolt < MaxShapesTried; jolt++)
+        {
+            string joltPath = string.Create(CultureInfo.InvariantCulture, $"{collider}.joltObjects[{jolt}].hash");
+            string? keyPath = NumberPath(cast, new[] { joltPath, joltPath + ".value" });
+            if (keyPath == null)
+            {
+                break;
+            }
+            PutNumber(cast, keyPath, game => SpellRules.Same(multiplier, 1) ? game : SpellRules.ShapeKey((uint)game, multiplier), whole: true);
+        }
+        return double.IsNaN(reach) ? 0 : reach;
+    }
+
+    // 1H Weapons Blade Speed and Blade Lifetime: the speed the whirlwind's cast throws its blade at, and the blade's LifeTime.
+    private void ApplyOneHandedBlade(List<GameDataEntry> whirlwinds)
+    {
+        double speed = Value(SpellCatalog.OneHandedBladeSpeedKey);
+        double lifetime = Value(SpellCatalog.OneHandedBladeLifetimeKey);
+        SpecialWeapon weapon = SpellCatalog.SpecialWeapons[0];
+        List<GameDataEntry> blades = weapon.Templates == null ? new List<GameDataEntry>() : Templates(weapon.Templates);
+        Begin($"1H Weapons Blade Speed {Shown(SpellCatalog.OneHandedBladeSpeedKey)}, Blade Lifetime {Shown(SpellCatalog.OneHandedBladeLifetimeKey)}: {whirlwinds.Count} casts, {blades.Count} blades");
+        foreach (GameDataEntry cast in whirlwinds)
+        {
+            if (Has(cast, SpawnSpeedPath))
+            {
+                PutNumber(cast, SpawnSpeedPath, game => SpellRules.Multiplied(game, speed));
+                Found(SpellCatalog.OneHandedBladeSpeedKey, ReadoutUnit.Speed, GameValue(cast, SpawnSpeedPath));
+            }
+        }
+        foreach (GameDataEntry blade in blades)
+        {
+            if (Has(blade, LifetimePath))
+            {
+                PutTime(blade, LifetimePath, game => SpellRules.Multiplied(game, lifetime));
+                Found(SpellCatalog.OneHandedBladeLifetimeKey, ReadoutUnit.Seconds, GameValue(blade, LifetimePath));
+            }
+        }
+        End();
+    }
+
+    // Wand Vortex Duration, Tick Rate and Radius: each element's implosion (2 s, every 0.5 s, 2 m). The implosions leave the wait between
+    // hits (WaitTime, 0xe21b4b72) to their program's default, so Kiln adds the config while Tick Rate is off x1 and takes it back at x1.
+    private void ApplyWandVortex()
+    {
+        double duration = Value(SpellCatalog.WandVortexDurationKey);
+        double tickRate = Value(SpellCatalog.WandVortexTickRateKey);
+        double radius = Value(SpellCatalog.WandVortexRadiusKey);
+        List<GameDataEntry> implosions = Templates(SpellCatalog.WandImplosionTemplate);
+        Begin($"Wand Vortex Duration {Shown(SpellCatalog.WandVortexDurationKey)}, Tick Rate {Shown(SpellCatalog.WandVortexTickRateKey)}, Radius {Shown(SpellCatalog.WandVortexRadiusKey)}: {implosions.Count} implosions");
+        foreach (GameDataEntry implosion in implosions)
+        {
+            if (Has(implosion, LifetimePath))
+            {
+                PutTime(implosion, LifetimePath, game => SpellRules.Multiplied(game, duration));
+                Found(SpellCatalog.WandVortexDurationKey, ReadoutUnit.Seconds, GameValue(implosion, LifetimePath));
+            }
+            List<string> radiusPaths = ColliderRadiusPaths(implosion);
+            foreach (string radiusPath in radiusPaths)
+            {
+                PutNumber(implosion, radiusPath, game => SpellRules.Multiplied(game, radius));
+            }
+            if (radiusPaths.Count > 0)
+            {
+                Found(SpellCatalog.WandVortexRadiusKey, ReadoutUnit.Meters, GameValue(implosion, radiusPaths[0]));
+            }
+            PutProgramDefault(implosion, HitWaitPath, SpellCatalog.WandImplosionDefaultInterval, SpellRules.Divided(SpellCatalog.WandImplosionDefaultInterval, tickRate));
+            Found(SpellCatalog.WandVortexTickRateKey, ReadoutUnit.Interval, SpellCatalog.WandImplosionDefaultInterval);
+        }
+        End();
+    }
+
+    // A config the entry may leave to its program's default: set while the wanted value differs from that default (Kiln adds the
+    // config), taken back when it is the default again. One the game's own data sets is changed as PutNumber does.
+    private void PutProgramDefault(GameDataEntry entry, string path, double programDefault, double wanted)
+    {
+        bool present = Has(entry, path);
+        bool ownValue = present && !double.IsNaN(GameValue(entry, path)) && GameValueIsOwn(entry, path);
+        if (ownValue)
+        {
+            PutNumber(entry, path, game => SpellRules.Multiplied(game, wanted / programDefault));
+            return;
+        }
+        try
+        {
+            if (SpellRules.Same(wanted, programDefault))
+            {
+                if (present)
+                {
+                    _valuesWritten++;
+                    entry.Reset(path);
+                }
+            }
+            else if (!present || !SpellRules.Same(entry.Get(path).AsDouble, wanted))
+            {
+                _valuesWritten++;
+                entry.Set(path, wanted);
+            }
+            _tally.InPlace++;
+            _valuesInPlace++;
+            _tally.Example ??= string.Create(CultureInfo.InvariantCulture, $"{entry.Name} {path} {programDefault} (program default) -> {wanted:0.###}");
+        }
+        catch (Exception error) when (IsRefusal(error))
+        {
+            Refuse(entry, path, error.Message);
+        }
+    }
+
+    // Whether the game's own data has a value at the path (a config Kiln added has none of the game's).
+    private static bool GameValueIsOwn(GameDataEntry entry, string path)
+    {
+        try
+        {
+            System.Text.Json.Nodes.JsonNode? node = entry.GetJson(path);
+            return !(node is System.Text.Json.Nodes.JsonObject found && (found.ContainsKey("absent") || found["original"] == null));
+        }
+        catch (Exception error) when (IsRefusal(error))
+        {
+            return false;
+        }
+    }
+
+    // Focus Gain's Felling Axe Special Range (up to 2.2.0) moved here as the Felling Axe card's Special Area (1.7.7): taken over once,
+    // the first time 1.7.7 runs, when Calibrate's own value is still the default. Focus Gain 2.2.1 no longer knows the key, but Kiln keeps
+    // keys a mod does not know, so it is read from Focus Gain's settings file. A marker in the mod's data folder says it was done.
+    private void ImportFocusGainRange()
+    {
+        try
+        {
+            string marker = System.IO.Path.Combine(Context.DataDirectory, "focus-gain-range-imported.txt");
+            if (System.IO.File.Exists(marker))
+            {
+                return;
+            }
+            SettingInfo setting = SpellCatalog.Setting(SpellCatalog.FellingAxeSpecialAreaKey);
+            string file = System.IO.Path.Combine(Config.Directory, "focus-gain.json");
+            double? range = null;
+            if (System.IO.File.Exists(file))
+            {
+                var options = new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true };
+                using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(file), options);
+                if (document.RootElement.TryGetProperty(SpellCatalog.FocusGainRangeKey, out System.Text.Json.JsonElement value) && value.TryGetDouble(out double read))
+                {
+                    range = read;
+                }
+            }
+            string outcome;
+            if (range == null)
+            {
+                outcome = $"no Felling Axe Special Range in {file}, nothing to take over";
+            }
+            else if (!SpellRules.Same(StoredValue(setting), setting.Default))
+            {
+                outcome = string.Create(CultureInfo.InvariantCulture, $"already set to {setting.Format(StoredValue(setting))}, Focus Gain's x{range.Value:0.##} left alone");
+            }
+            else
+            {
+                double imported = SpellRules.Snap(setting, range.Value);
+                if (!Store(setting, imported))
+                {
+                    return;
+                }
+                outcome = string.Create(CultureInfo.InvariantCulture, $"took over Focus Gain's Felling Axe Special Range x{range.Value:0.##} as {setting.Format(imported)}");
+            }
+            Log.Info("Felling Axe Special Area: " + outcome);
+            System.IO.Directory.CreateDirectory(Context.DataDirectory);
+            System.IO.File.WriteAllText(marker, outcome + Environment.NewLine);
+        }
+        catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            Log.Warn($"Felling Axe Special Area: Focus Gain's range not taken over: {error.Message}");
+        }
     }
 
     private string Shown(string key)

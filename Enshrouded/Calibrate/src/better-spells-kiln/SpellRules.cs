@@ -158,6 +158,15 @@ public static class SpellRules
     public const double MinArrowSpeed = 0.25;
     public const double MaxArrowSpeed = 5.0;
 
+    // Specials (1.7.7): every multiplier steps by 0.05. Area stops at x4 (Focus Gain's Felling Axe Special Range went to 4).
+    public const double MinSpecialDamage = 0.1;
+    public const double MaxSpecialDamage = 10.0;
+    public const double MinSpecialArea = 0.25;
+    public const double MaxSpecialArea = 4.0;
+    public const double MinSpecialOther = 0.1;
+    public const double MaxSpecialOther = 5.0;
+    public const double SpecialStep = 0.05;
+
     // Two values this close, as a share of their size, are the same value as the game holds it (a float32).
     private const double SameValueTolerance = 0.000001;
 

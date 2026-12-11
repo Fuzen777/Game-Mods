@@ -324,6 +324,11 @@ public sealed record ArrowFamily(string Name, Regex Items, bool HasDamage = true
     public string DamageKey => SpellCatalog.CamelCase(Name.Replace(" Arrows", "", StringComparison.Ordinal).Replace(" Arrow", "", StringComparison.Ordinal)) + "ArrowDamageMultiplier";
 }
 
+/// <summary>A weapon class on the Specials tab (1.7.7): its card, the items whose icon stands for it, the sub-sequences of its special (every
+/// sub-sequence of that name: the Daggers' and the Greataxe's have two), the templates the special spawns whose hits it carries (null for
+/// none), and its settings' keys (null where the card has no such line).</summary>
+public sealed record SpecialWeapon(string Name, Regex IconItem, string[] Sequences, Regex? Templates, string DamageKey, string? AreaKey);
+
 public static class SpellCatalog
 {
     public const string GroupSummons = "Summons";
@@ -341,6 +346,90 @@ public static class SpellCatalog
     public const string GroupGemStats = "Gem Stats";
     public const string GroupSkills = "Skills";
     public const string GroupArrows = "Arrows";
+    public const string GroupSpecials = "Specials";
+
+    // The Specials tab (1.7.7): the weapons' and tools' special abilities, one card per weapon class. Damage multiplies the special's
+    // AttackMod (0x854ea8fa) on its hits and on what it spawns; Area its hit boxes' width and length (their thickness stays, as Focus
+    // Gain's Felling Axe Special Range did) and its spheres' radius, each with a new physics shape key. From dump 27234833.
+    public const string OneHandedSpecialDamageKey = "oneHandedSpecialDamageMultiplier";
+    public const string OneHandedSpecialAreaKey = "oneHandedSpecialAreaMultiplier";
+    public const string OneHandedBladeSpeedKey = "oneHandedBladeSpeedMultiplier";
+    public const string OneHandedBladeLifetimeKey = "oneHandedBladeLifetimeMultiplier";
+    public const string GreatswordSpecialDamageKey = "greatswordSpecialDamageMultiplier";
+    public const string GreatswordSpecialAreaKey = "greatswordSpecialAreaMultiplier";
+    public const string HammerSpecialDamageKey = "hammerSpecialDamageMultiplier";
+    public const string HammerSpecialAreaKey = "hammerSpecialAreaMultiplier";
+    public const string DaggersSpecialDamageKey = "daggersSpecialDamageMultiplier";
+    public const string DaggersSpecialAreaKey = "daggersSpecialAreaMultiplier";
+    public const string BowSpecialDamageKey = "bowSpecialDamageMultiplier";
+    public const string BowSpecialAreaKey = "bowSpecialAreaMultiplier";
+    public const string WandSpecialDamageKey = "wandSpecialDamageMultiplier";
+    public const string WandVortexDurationKey = "wandVortexDurationMultiplier";
+    public const string WandVortexTickRateKey = "wandVortexTickRateMultiplier";
+    public const string WandVortexRadiusKey = "wandVortexRadiusMultiplier";
+    public const string FellingAxeSpecialDamageKey = "fellingAxeSpecialDamageMultiplier";
+    public const string FellingAxeSpecialAreaKey = "fellingAxeSpecialAreaMultiplier";
+    public const string PickaxeSpecialDamageKey = "pickaxeSpecialDamageMultiplier";
+
+    /// <summary>The 1H whirlwind's blade: the cast throws it (SpawnEntityEvent, 15 m/s) and it lasts 1 s.</summary>
+    public const string OneHandedWhirlwindSequence = "Attack_Player_Melee_SpecialAbility_Projectile_Sword_Whirlwind";
+    /// <summary>The wand's implosion, one per element (2 s, hits every 0.5 s: the program's default WaitTime, which the templates leave unset).</summary>
+    public static readonly Regex WandImplosionTemplate = new Regex(@"^Explosion_Player_SpecialAbility_Wand_Implosion_", RegexOptions.CultureInvariant);
+    public const double WandImplosionDefaultInterval = 0.5;
+    /// <summary>Focus Gain's Felling Axe Special Range (up to 2.2.0), imported once as the Felling Axe card's Special Area.</summary>
+    public const string FocusGainRangeKey = "fellingAxeSpecialRange";
+
+    public static readonly IReadOnlyList<SpecialWeapon> SpecialWeapons = new[]
+    {
+        new SpecialWeapon("1H Weapons", Weapon(@"1H_Sword"), new[] { OneHandedWhirlwindSequence },
+            new Regex(@"^Projectile_Player_SpecialAbility_Sword_Projectile$", RegexOptions.CultureInvariant), OneHandedSpecialDamageKey, OneHandedSpecialAreaKey),
+        new SpecialWeapon("Greatsword", Weapon(@"2H_GreatSword"), new[] { "Attack_Player_Melee_SpecialAbilityl_Greatsword_SpinToWin" }, null, GreatswordSpecialDamageKey, GreatswordSpecialAreaKey),
+        new SpecialWeapon("Hammer & Greataxe", Weapon(@"2H_Hammer"), new[] { "Attack_Player_Melee_SpecialAbility_Greataxe_Smash" }, null, HammerSpecialDamageKey, HammerSpecialAreaKey),
+        new SpecialWeapon("Daggers", Weapon(@"2H_Daggers"), new[] { "Attack_Player_Melee_SpecialAbility_Daggers_Spin" }, null, DaggersSpecialDamageKey, DaggersSpecialAreaKey),
+        new SpecialWeapon("Bow", Weapon(@"2H_Bow"), new[] { "Attack_Player_SpecialAbility_Strong_Shot_Bow" },
+            new Regex(@"^Projectile_Player_Arrow_SpecialAbility_Strong_Shot$", RegexOptions.CultureInvariant), BowSpecialDamageKey, BowSpecialAreaKey),
+        new SpecialWeapon("Wand", Weapon(@"1H_Wand"), new[] { "Attack_Player_Wand_SpecialAbility_Magnetic_Projectile" }, WandImplosionTemplate, WandSpecialDamageKey, WandVortexRadiusKey),
+        new SpecialWeapon("Felling Axe", new Regex(@"^Tool_T\d+_Axe_", RegexOptions.CultureInvariant), new[] { "Attack_Player_Melee_SpecialAbility_WoodAxe_Chop_WhirlAttack" }, null,
+            FellingAxeSpecialDamageKey, FellingAxeSpecialAreaKey),
+        // Area mining was tried in Focus Gain 1.0.3 and 1.0.4 and gave no dirt past x1.5: the pickaxe keeps its own area.
+        new SpecialWeapon("Pickaxe", new Regex(@"^Tool_T\d+_Pickaxe_", RegexOptions.CultureInvariant), new[] { "Attack_Player_Melee_SpecialAbility_Pickaxe_Mine_Smash" }, null, PickaxeSpecialDamageKey, null),
+    };
+
+    private static Regex Weapon(string kind)
+    {
+        return new Regex(@"^Weapon_T\d+_" + kind + "_", RegexOptions.CultureInvariant);
+    }
+
+    /// <summary>The Specials tab: the weapons, then the tools.</summary>
+    public static readonly IReadOnlyList<WindowSection> SpecialSections = MakeSpecialSections();
+
+    /// <summary>Every card of the Specials tab, section after section.</summary>
+    public static readonly IReadOnlyList<WindowSpell> SpecialWindowSpells = Flatten(SpecialSections);
+
+    private static WindowSection[] MakeSpecialSections()
+    {
+        WindowSpell Card(string name, params CardLine[] extra)
+        {
+            SpecialWeapon weapon = SpecialWeapons.Single(candidate => candidate.Name == name);
+            var lines = new List<CardLine> { Line("Special Damage", weapon.DamageKey) };
+            if (weapon.AreaKey != null && extra.Length == 0)
+            {
+                lines.Add(Line("Special Area", weapon.AreaKey));
+            }
+            lines.AddRange(extra);
+            return new WindowSpell(name, weapon.IconItem, lines.ToArray());
+        }
+        return new[]
+        {
+            new WindowSection("Weapons", new[]
+            {
+                Card("1H Weapons", Line("Special Area", OneHandedSpecialAreaKey), Line("Blade Speed", OneHandedBladeSpeedKey), Line("Blade Lifetime", OneHandedBladeLifetimeKey)),
+                Card("Greatsword"), Card("Hammer & Greataxe"), Card("Daggers"), Card("Bow"),
+                Card("Wand", Line("Vortex Duration", WandVortexDurationKey), Line("Vortex Tick Rate", WandVortexTickRateKey), Line("Vortex Radius", WandVortexRadiusKey)),
+            }),
+            new WindowSection("Tools", new[] { Card("Felling Axe"), Card("Pickaxe") }),
+        };
+    }
 
     // The Arrows tab (1.6.1): All Arrows' card for every arrow and bow, then a card per kind of arrow.
     public const string ArrowGeneralSpell = "All Arrows";
@@ -1058,7 +1147,7 @@ public static class SpellCatalog
     });
 
     /// <summary>The groups of the settings page, in its order.</summary>
-    public static readonly IReadOnlyList<string> Groups = new[] { GroupSummons, GroupDuration, GroupDamage, GroupRadius, GroupCasting, GroupHealth, GroupPerception, GroupCost, GroupCastTime, GroupGeneral, GroupGemDamage, GroupGemGeneral, GroupGemStats, GroupSkills, GroupArrows };
+    public static readonly IReadOnlyList<string> Groups = new[] { GroupSummons, GroupDuration, GroupDamage, GroupRadius, GroupCasting, GroupHealth, GroupPerception, GroupCost, GroupCastTime, GroupGeneral, GroupGemDamage, GroupGemGeneral, GroupGemStats, GroupSkills, GroupArrows, GroupSpecials };
 
     // Root's and Blizzard's zones hold enemies and slow them for the spell's main duration (their DebuffDuration config), so it follows the setting.
     public static readonly IReadOnlyList<DurationSpell> DurationSpells = new[]
@@ -1458,6 +1547,19 @@ public static class SpellCatalog
         settings.Add(Arrow(ShroudArrowZoneAreaKey, "Shroud Arrows Zone Area"));
         settings.Add(Arrow(FlareArrowDurationKey, "Flare Arrow Light Duration"));
         settings.Add(new SettingInfo(EternalArrowCostKey, "Eternal Arrows Mana Cost", GroupArrows, SettingKind.Multiplier, SpellRules.MinCost, SpellRules.MaxCost, SpellRules.CostStep, 1));
+        foreach (SpecialWeapon weapon in SpecialWeapons)
+        {
+            settings.Add(Special(weapon.DamageKey, weapon.Name + " Special Damage", SpellRules.MinSpecialDamage, SpellRules.MaxSpecialDamage));
+            if (weapon.AreaKey != null && weapon.AreaKey != WandVortexRadiusKey)
+            {
+                settings.Add(Special(weapon.AreaKey, weapon.Name + " Special Area", SpellRules.MinSpecialArea, SpellRules.MaxSpecialArea));
+            }
+        }
+        settings.Add(Special(OneHandedBladeSpeedKey, "1H Weapons Blade Speed", SpellRules.MinSpecialOther, SpellRules.MaxSpecialOther));
+        settings.Add(Special(OneHandedBladeLifetimeKey, "1H Weapons Blade Lifetime", SpellRules.MinSpecialOther, SpellRules.MaxSpecialOther));
+        settings.Add(Special(WandVortexDurationKey, "Wand Vortex Duration", SpellRules.MinSpecialOther, SpellRules.MaxSpecialOther));
+        settings.Add(Special(WandVortexTickRateKey, "Wand Vortex Tick Rate", SpellRules.MinTickRate, SpellRules.MaxTickRate));
+        settings.Add(Special(WandVortexRadiusKey, "Wand Vortex Radius", SpellRules.MinSpecialArea, SpellRules.MaxSpecialArea));
         return settings;
     }
 
@@ -1501,6 +1603,11 @@ public static class SpellCatalog
     private static SettingInfo Arrow(string key, string label)
     {
         return new SettingInfo(key, label, GroupArrows, SettingKind.Multiplier, SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep, 1);
+    }
+
+    private static SettingInfo Special(string key, string label, double minimum, double maximum)
+    {
+        return new SettingInfo(key, label, GroupSpecials, SettingKind.Multiplier, minimum, maximum, SpellRules.SpecialStep, 1);
     }
 
     private static SettingInfo Count(string key, string label)

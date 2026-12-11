@@ -99,7 +99,7 @@ foreach (double rate in new[] { 0.1, 0.5, 2, 5 })
 Check(SpellRules.Same(2.6, 2.5999999046325684) && !SpellRules.Same(2.6, 2.61), "a float32 and its double are the same value, 2.6 and 2.61 are not");
 
 // The settings: 220, each once, in a known group, and the settings file's entries agree with the list.
-Check(SpellCatalog.Settings.Count == 372, $"there are 372 settings (found {SpellCatalog.Settings.Count})");
+Check(SpellCatalog.Settings.Count == 391, $"there are 391 settings (found {SpellCatalog.Settings.Count})");
 Check(SpellCatalog.Settings.Select(setting => setting.Key).Distinct().Count() == SpellCatalog.Settings.Count, "no setting key is listed twice");
 Check(SpellCatalog.Settings.All(setting => SpellCatalog.Groups.Contains(setting.Group)), "every setting is in a group of the settings page");
 var fileDefaults = new SpellSettings();
@@ -138,8 +138,22 @@ foreach (string key in SpellCatalog.DurationSpells.Select(spell => spell.Setting
 }
 
 // The settings window shows every setting on exactly one card, in the sections the user chose, and each card's labels are its own.
-List<string> windowKeys = SpellCatalog.WindowSpells.Concat(SpellCatalog.GemWindowSpells).Concat(SpellCatalog.SkillWindowSpells).Concat(SpellCatalog.ArrowWindowSpells).SelectMany(spell => spell.Lines.Select(line => line.Key)).ToList();
-Check(windowKeys.Count == SpellCatalog.Settings.Count && windowKeys.Distinct().Count() == windowKeys.Count, $"the window's four tabs have each of the {SpellCatalog.Settings.Count} settings once ({windowKeys.Count} lines, {windowKeys.Distinct().Count()} different)");
+List<string> windowKeys = SpellCatalog.WindowSpells.Concat(SpellCatalog.GemWindowSpells).Concat(SpellCatalog.SkillWindowSpells).Concat(SpellCatalog.ArrowWindowSpells).Concat(SpellCatalog.SpecialWindowSpells).SelectMany(spell => spell.Lines.Select(line => line.Key)).ToList();
+Check(windowKeys.Count == SpellCatalog.Settings.Count && windowKeys.Distinct().Count() == windowKeys.Count, $"the window's five setting tabs have each of the {SpellCatalog.Settings.Count} settings once ({windowKeys.Count} lines, {windowKeys.Distinct().Count()} different)");
+
+// The Specials tab (1.7.7): a card per weapon class, Special Damage first on each, Special Area on all but the Pickaxe (the Wand's area is
+// its Vortex Radius), and none of them under a General card.
+Check(string.Join(", ", SpellCatalog.SpecialSections.Select(section => section.Name)) == "Weapons, Tools", "the Specials tab's rows are Weapons and Tools");
+Check(SpellCatalog.SpecialWindowSpells.Count == 8 && SpellCatalog.SpecialWindowSpells.All(card => card.Lines[0].Label == "Special Damage" && card.IconItem != null), "the Specials tab: 8 cards, each with an icon, Special Damage first");
+Check(SpellCatalog.SpecialWindowSpells.Count(card => card.Lines.Any(line => line.Label == "Special Area")) == 6, "Special Area on every card but the Wand's and the Pickaxe's");
+Check(SpellCatalog.Settings.Where(setting => setting.Group == SpellCatalog.GroupSpecials).All(setting => SpellCatalog.GeneralKeyFor(setting) == null && setting.Default == 1), "the specials start at x1 and no General card touches them");
+SettingInfo fellingAxeArea = SpellCatalog.Setting(SpellCatalog.FellingAxeSpecialAreaKey);
+Check(fellingAxeArea.Maximum >= 4 && SpellRules.Snap(fellingAxeArea, 4) == 4 && SpellRules.Snap(fellingAxeArea, 2.5) == 2.5, "Focus Gain's Felling Axe Special Range (1 to 4, steps of 0.5) fits the Felling Axe's Special Area as it is");
+foreach ((string item, string card) in new[] { ("Weapon_T1_1H_Sword_01", "1H Weapons"), ("Weapon_T3_2H_GreatSword_02", "Greatsword"), ("Weapon_T2_2H_Hammer_01", "Hammer & Greataxe"),
+    ("Weapon_T4_2H_Daggers_01", "Daggers"), ("Weapon_T1_2H_Bow_01", "Bow"), ("Weapon_T2_1H_Wand_01", "Wand"), ("Tool_T0_Axe_Stone_Grassland", "Felling Axe"), ("Tool_T3_Pickaxe_Iron", "Pickaxe") })
+{
+    Check(SpellCatalog.SpecialWindowSpells.Single(spell => spell.Spell == card).IconItem!.IsMatch(item), $"{card}'s icon can be {item}");
+}
 
 // The Arrows tab (1.6.1): All Arrows, the plain arrows and the arrows with an effect; a Damage line on every kind but the Flare Arrow.
 Check(string.Join(", ", SpellCatalog.ArrowSections.Select(section => section.Name)) == "General, Arrows, Effects", "the Arrows tab's rows are General, Arrows and Effects");
@@ -364,6 +378,20 @@ if (args.Length > 0)
             Check(found, $"{gem.ItemName} has the config of {stat.DisplayName}, 0x{stat.Config:x8}");
         }
     }
+    // The dump writes a sequence with two sub-sequences as <name>+1.
+    foreach (SpecialWeapon weapon in SpellCatalog.SpecialWeapons)
+    {
+        foreach (string sequence in weapon.Sequences)
+        {
+            Check(casts.Any(name => name == sequence || name == sequence + "+1"), $"{weapon.Name}'s special {sequence} is in the game's data");
+        }
+        if (weapon.Templates != null)
+        {
+            Check(templates.Any(name => weapon.Templates.IsMatch(name)), $"{weapon.Name}'s special finds its templates");
+        }
+        Check(Names("ItemInfo").Any(name => weapon.IconItem.IsMatch(name)), $"{weapon.Name} finds an item for its icon");
+    }
+    Check(templates.Count(name => SpellCatalog.WandImplosionTemplate.IsMatch(name)) == 5, "the wand's special has 5 implosions");
     Console.WriteLine($"Checked against the game's data: {items.Length} spell items, {templates.Length} templates, {casts.Length} casts.");
 }
 

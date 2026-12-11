@@ -1856,4 +1856,100 @@ public sealed class SpellSettings
     [Comment("Flare Arrow Light Duration. How long the flare's light lasts, this many times the game's 120 s. Step 0.05.")]
     [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
     public double FlareArrowDurationMultiplier { get; set; } = 1;
+
+    // Specials (1.7.7)
+    [ConfigKey("oneHandedSpecialDamageMultiplier")]
+    [Comment("1H Weapons Special Damage. The damage of the sword, axe and mace special (the whirlwind's swing and the blade it throws), this many times the game's. Your weapon's damage, crits and bonuses still apply. Step 0.05.")]
+    [Range(SpellRules.MinSpecialDamage, SpellRules.MaxSpecialDamage, SpellRules.SpecialStep)]
+    public double OneHandedSpecialDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("oneHandedSpecialAreaMultiplier")]
+    [Comment("1H Weapons Special Area. The size of the whirlwind's swing and of the blade it throws (the game's 2 m). Its look keeps its size. Step 0.05.")]
+    [Range(SpellRules.MinSpecialArea, SpellRules.MaxSpecialArea, SpellRules.SpecialStep)]
+    public double OneHandedSpecialAreaMultiplier { get; set; } = 1;
+
+    [ConfigKey("oneHandedBladeSpeedMultiplier")]
+    [Comment("1H Weapons Blade Speed. How fast the whirlwind's blade flies (the game's 15 m/s). Step 0.05.")]
+    [Range(SpellRules.MinSpecialOther, SpellRules.MaxSpecialOther, SpellRules.SpecialStep)]
+    public double OneHandedBladeSpeedMultiplier { get; set; } = 1;
+
+    [ConfigKey("oneHandedBladeLifetimeMultiplier")]
+    [Comment("1H Weapons Blade Lifetime. How long the whirlwind's blade flies (the game's 1 s): its reach together with its speed. Step 0.05.")]
+    [Range(SpellRules.MinSpecialOther, SpellRules.MaxSpecialOther, SpellRules.SpecialStep)]
+    public double OneHandedBladeLifetimeMultiplier { get; set; } = 1;
+
+    [ConfigKey("greatswordSpecialDamageMultiplier")]
+    [Comment("Greatsword Special Damage. The damage of the greatsword's spin, this many times the game's. Step 0.05.")]
+    [Range(SpellRules.MinSpecialDamage, SpellRules.MaxSpecialDamage, SpellRules.SpecialStep)]
+    public double GreatswordSpecialDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("greatswordSpecialAreaMultiplier")]
+    [Comment("Greatsword Special Area. How far around you the spin hits (the game's 3 m). Step 0.05.")]
+    [Range(SpellRules.MinSpecialArea, SpellRules.MaxSpecialArea, SpellRules.SpecialStep)]
+    public double GreatswordSpecialAreaMultiplier { get; set; } = 1;
+
+    [ConfigKey("hammerSpecialDamageMultiplier")]
+    [Comment("Hammer & Greataxe Special Damage. The damage of the two-handed hammer's and greataxe's smash, this many times the game's. Step 0.05.")]
+    [Range(SpellRules.MinSpecialDamage, SpellRules.MaxSpecialDamage, SpellRules.SpecialStep)]
+    public double HammerSpecialDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("hammerSpecialAreaMultiplier")]
+    [Comment("Hammer & Greataxe Special Area. The radius of the smash (the game's 3 m). Its look keeps its size. Step 0.05.")]
+    [Range(SpellRules.MinSpecialArea, SpellRules.MaxSpecialArea, SpellRules.SpecialStep)]
+    public double HammerSpecialAreaMultiplier { get; set; } = 1;
+
+    [ConfigKey("daggersSpecialDamageMultiplier")]
+    [Comment("Daggers Special Damage. The damage of the daggers' spin and slam, this many times the game's. Step 0.05.")]
+    [Range(SpellRules.MinSpecialDamage, SpellRules.MaxSpecialDamage, SpellRules.SpecialStep)]
+    public double DaggersSpecialDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("daggersSpecialAreaMultiplier")]
+    [Comment("Daggers Special Area. The size of the spin's and the slam's hits (the game's 1 to 1.2 m). Step 0.05.")]
+    [Range(SpellRules.MinSpecialArea, SpellRules.MaxSpecialArea, SpellRules.SpecialStep)]
+    public double DaggersSpecialAreaMultiplier { get; set; } = 1;
+
+    [ConfigKey("bowSpecialDamageMultiplier")]
+    [Comment("Bow Special Damage. The damage of the bow's strong shot, this many times the game's. Step 0.05.")]
+    [Range(SpellRules.MinSpecialDamage, SpellRules.MaxSpecialDamage, SpellRules.SpecialStep)]
+    public double BowSpecialDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("bowSpecialAreaMultiplier")]
+    [Comment("Bow Special Area. The size of the strong shot's arrow, how near it must pass to hit (the game's 1 m). Step 0.05.")]
+    [Range(SpellRules.MinSpecialArea, SpellRules.MaxSpecialArea, SpellRules.SpecialStep)]
+    public double BowSpecialAreaMultiplier { get; set; } = 1;
+
+    [ConfigKey("wandSpecialDamageMultiplier")]
+    [Comment("Wand Special Damage. The damage of each hit of the wand's vortex, this many times the game's. Step 0.05.")]
+    [Range(SpellRules.MinSpecialDamage, SpellRules.MaxSpecialDamage, SpellRules.SpecialStep)]
+    public double WandSpecialDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("wandVortexDurationMultiplier")]
+    [Comment("Wand Vortex Duration. How long the vortex lasts, this many times the game's 2 s. Step 0.05.")]
+    [Range(SpellRules.MinSpecialOther, SpellRules.MaxSpecialOther, SpellRules.SpecialStep)]
+    public double WandVortexDurationMultiplier { get; set; } = 1;
+
+    [ConfigKey("wandVortexTickRateMultiplier")]
+    [Comment("Wand Vortex Tick Rate. How often the vortex hits (the game's every 0.5 s). Each hit keeps its damage. Step 0.05.")]
+    [Range(SpellRules.MinTickRate, SpellRules.MaxTickRate, SpellRules.SpecialStep)]
+    public double WandVortexTickRateMultiplier { get; set; } = 1;
+
+    [ConfigKey("wandVortexRadiusMultiplier")]
+    [Comment("Wand Vortex Radius. The area the vortex pulls and hits (the game's 2 m). Its look keeps its size. Step 0.05.")]
+    [Range(SpellRules.MinSpecialArea, SpellRules.MaxSpecialArea, SpellRules.SpecialStep)]
+    public double WandVortexRadiusMultiplier { get; set; } = 1;
+
+    [ConfigKey("fellingAxeSpecialDamageMultiplier")]
+    [Comment("Felling Axe Special Damage. The damage of the felling axe's whirl to enemies, this many times the game's. Step 0.05.")]
+    [Range(SpellRules.MinSpecialDamage, SpellRules.MaxSpecialDamage, SpellRules.SpecialStep)]
+    public double FellingAxeSpecialDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("fellingAxeSpecialAreaMultiplier")]
+    [Comment("Felling Axe Special Area. How far around you the whirl reaches (the game's 3 m). Was Focus Gain's Felling Axe Special Range. Step 0.05.")]
+    [Range(SpellRules.MinSpecialArea, SpellRules.MaxSpecialArea, SpellRules.SpecialStep)]
+    public double FellingAxeSpecialAreaMultiplier { get; set; } = 1;
+
+    [ConfigKey("pickaxeSpecialDamageMultiplier")]
+    [Comment("Pickaxe Special Damage. The damage of the pickaxe's smash to enemies, this many times the game's. How much it digs stays the game's. Step 0.05.")]
+    [Range(SpellRules.MinSpecialDamage, SpellRules.MaxSpecialDamage, SpellRules.SpecialStep)]
+    public double PickaxeSpecialDamageMultiplier { get; set; } = 1;
 }
