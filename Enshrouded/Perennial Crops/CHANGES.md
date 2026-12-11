@@ -215,3 +215,14 @@ Fuzen 11 Dec 2026: with the game's snapping on (Use Snapping) the ghost now beha
 - Off: no `BuildCursor` target (the game's free cursor), no Snap To Rows, and the pattern runs from the exact planted spot (rows still along the world's axes, spacing kept). `PlantingContext.GridSnapping`.
 - Squares on a stone border (1.4.7): Fuzen found the game itself treats the very edge of a farmable plot as plantable; the mod samples each spot's centre, so it matches. Left as is.
 - Tests: snapping off keeps the exact spot, no row snapping, spacing from that spot.
+
+## 1.4.10 (not uploaded)
+
+Fuzen 11 Dec 2026: take seedlings from the base's storage when the linked chests have none or Streamlined Logistics isn't installed.
+
+- `BaseStorage.cs`: `BaseStockAt(player, position, item)` lists the containers of the crafting stock of the base at that position (`Bases.At`, `Bases.Storage`: the chests the game crafts from, Kiln.Blocks' stations) holding the item, with their counts (`Items.Read`); `TakeFromBase` takes chest by chest (`Items.Take` on the container). Only for the host's own player, or a player `Bases.MayBuild` allows (the user group's base right, plus the base's members where a mod keeps them); not readable or not allowed: nothing. Order everywhere: backpack, SL linked chests (when on and installed), base storage.
+- Area Planting (client setting `plantFromBaseStorage`, on, sent last in `PlantingPrefsMessage` so the channel stays v1; an older game's message reads as on): once the backpack and the SL answers are in, the rest of the spots are paid from the storage of the base the seedling was planted in, then planted. The planting line says how many came from each. The preview's count (yellow) adds the base's count where you aim, refreshed every 2 s.
+- Auto Replant (server setting `replantFromBaseStorage`, on): after the backpack and SL (SL said none, or isn't loaded), one seedling from the crop's base storage (`ReplantWatch.PayingFrom`). A seedling given back (the harvest didn't happen) goes to the player's backpack, wherever it came from.
+- Seedling Warning counts the crop's base storage with the backpack before asking SL.
+- Settings window: Replant From Base Storage under Replanting, Plant From Base Storage under Planting. Nexus page: Area Planting's source list; also commits Fuzen's own Streamlined Logistics note under the header.
+- No new planner tests: the base reads are Kiln's (not in the offline test). Not yet seen in game.

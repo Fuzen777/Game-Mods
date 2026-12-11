@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.4.9",
+  "version": "1.4.10",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included, and planting a seedling plants the spots around it. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -25,6 +25,13 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.4.10",
+      "date": "2026-12-11",
+      "notes": [
+        "Base Storage - Area Planting and Auto Replant now also take seedlings from the storage of the base you plant in, when your backpack and linked chests run out or Streamlined Logistics isn't installed. Seedling Warning counts it too. Two new settings, on by default: Plant From Base Storage and Replant From Base Storage. In a base where you may build."
+      ]
+    },
     {
       "version": "1.4.9",
       "date": "2026-12-11",

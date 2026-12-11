@@ -17,6 +17,8 @@ bbcodeFormat: nexus
 
 > *<span style="font-family: Comic Sans MS">The source code for all my Enshrouded mods is available on [**GitHub**](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)</span>*
 
+> *<span style="color: #d9534f"><span style="font-family: Comic Sans MS">Some features from this mod are best experienced with Streamlined Logistics.</span></span>*
+
 </div>
 
 Perennial Crops is my **Kiln** replacement for [Eternal Harvest](https://www.nexusmods.com/enshrouded/mods/287). Eternal Harvest worked decently well, but it didn’t play nice with other mods (since it makes a copy of crops, with their own IDs), so I kept having to patch it (or them) to get along, and being closed-source didn’t make that any easier. This one does the same job through Kiln, and its source is open.
@@ -60,7 +62,7 @@ Both only take plants you planted, in the same square as Area Harvest.
 
 *<span style="color: #7a8291">Brand new, and I haven’t tested it in game yet : please report if anything misbehaves.</span>*
 
-Planting a whole field one seedling at a time gets old fast. Plant one by hand and the spots around it get planted at once, with seedlings from your backpack, then from your linked chests if you use Streamlined Logistics.
+Planting a whole field one seedling at a time gets old fast. Plant one by hand and the spots around it get planted at once, with seedlings from your backpack, then from your linked chests if you use Streamlined Logistics, then from the storage of the base you plant in.
 
 - **Mode** - Grid (3 × 3 by default), Row (5 by default, the way you look) or Fill Plot, which fills the whole bed of the same soil, up to 25 seedlings.
 - **Crop Spacing** and **Tree Spacing** - 1 m between crops, 4 m between tree saplings so they have room to grow.
@@ -68,6 +70,7 @@ Planting a whole field one seedling at a time gets old fast. Plant one by hand a
 - **Show Preview** - while you hold a seedling, its spots show on the ground : green gets planted, yellow is more than the seedlings you have, red is blocked.
 
 Uneven beds work too : each seedling sits on the ground at its own spot, and spots that are already planted, more than a metre up or down, or on other soil get skipped. **Toggle Area Planting** and **Next Planting Mode** have no key by default ; you can bind them in the Keys tab of Kiln’s menu.
+
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Settings</span></span>**
 
 **<span style="color: #3e9974">Shift + F6</span>** opens the settings window. The key can be changed in the Keys tab of Kiln’s menu.

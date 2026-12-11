@@ -1141,6 +1141,7 @@ public sealed partial class PerennialCropsMod : Mod
         ui.SectionDivider("Replanting");
         Toggle(ui, _harvest, "autoReplant", "Auto Replant", harvest.AutoReplant, "With Crops Regrow off: a harvested crop is replanted in its spot with one of its seedlings, from your backpack first. No seedling: the spot stays empty.");
         Toggle(ui, _harvest, "replantFromLinkedChests", "Replant From Linked Chests", harvest.ReplantFromLinkedChests, "With Streamlined Logistics: Auto Replant takes the seedling from your linked chests when your backpack has none.");
+        Toggle(ui, _harvest, "replantFromBaseStorage", "Replant From Base Storage", harvest.ReplantFromBaseStorage, "Auto Replant takes the seedling from the storage of the crop's base when your backpack and linked chests have none.");
         Toggle(ui, _harvest, "seedlingWarning", "Seedling Warning", harvest.SeedlingWarning, "Harvesting a crop by hand when you lack the seedlings to replant all it would take (area harvest included) is refused once with a warning. Harvest it again to go ahead.");
         Slider(ui, _harvest, "confirmSeconds", "Confirm Window", harvest.ConfirmSeconds, HarvestSettings.MinConfirmSeconds, HarvestSettings.MaxConfirmSeconds, 1f, "%.0f s",
             v => (int)Math.Round(v), "How long after a Seedling Warning harvesting the same crop again goes ahead.");
@@ -1196,6 +1197,7 @@ public sealed partial class PerennialCropsMod : Mod
         Toggle(ui, _planting, "snapToRows", "Snap To Rows", planting.SnapToRows, "Aiming next to a planted crop lines the pattern, and the seedling you plant, up with its rows.");
         Toggle(ui, _planting, "showPreview", "Show Preview", planting.ShowPreview, "Marks the spots on the ground while you hold a seedling: green planted, yellow beyond your seedlings, red blocked.");
         Toggle(ui, _planting, "plantFromLinkedChests", "Plant From Linked Chests", planting.PlantFromLinkedChests, "With Streamlined Logistics: Area Planting takes seedlings from your linked chests when your backpack runs out.");
+        Toggle(ui, _planting, "plantFromBaseStorage", "Plant From Base Storage", planting.PlantFromBaseStorage, "Area Planting takes seedlings from the storage of the base you plant in when your backpack and linked chests run out.");
     }
 
     private void Toggle(UiDraw ui, ConfigFile? file, string key, string label, bool current, string tip)

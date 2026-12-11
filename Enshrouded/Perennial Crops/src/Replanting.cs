@@ -91,8 +91,10 @@ public sealed partial class PerennialCropsMod
         public Task<ItemsResult>? Payment { get; set; }
         public string? AskedId { get; set; }
         public long AskedAt { get; set; }
-        // Where the seedling came from once it is paid ("backpack", "linked chest").
+        // Where the seedling came from once it is paid ("backpack", "linked chest", "base storage").
         public string? PaidFrom { get; set; }
+        // Where the payment in flight takes it from (null: the backpack).
+        public string? PayingFrom { get; set; }
     }
 
     private sealed class SeedlingCheck
@@ -322,7 +324,9 @@ public sealed partial class PerennialCropsMod
             ItemInfo? item = Items.Lookup(entry.Key);
             if (item != null)
             {
-                needs.Add(new SeedlingNeed(item, entry.Value, bag?.Count(item.Id) ?? 0));
+                // Replant From Base Storage: what the crop's base holds counts too.
+                int inBase = settings.ReplantFromBaseStorage ? Total(BaseStockAt(e.Guest, ripe.Position, item.Id)) : 0;
+                needs.Add(new SeedlingNeed(item, entry.Value, (bag?.Count(item.Id) ?? 0) + inBase));
             }
         }
         if (needs.All(need => need.Have >= need.Needed))
@@ -608,11 +612,17 @@ public sealed partial class PerennialCropsMod
         watch.Payment = null;
         if (payment.IsCompletedSuccessfully && payment.Result.Ok)
         {
-            watch.PaidFrom = "backpack";
+            watch.PaidFrom = watch.PayingFrom ?? "backpack";
             return;
         }
         HarvestSettings? settings = _harvest?.Value;
         ItemInfo? item = Items.Lookup(watch.Seedling);
+        if (watch.PayingFrom != null)
+        {
+            // The base storage take failed (another player took it meanwhile).
+            Drop(watch, "the seedling could not be taken from base storage: not replanted");
+            return;
+        }
         if (settings?.ReplantFromLinkedChests == true && item != null)
         {
             string id = Guid.NewGuid().ToString("N");
@@ -625,7 +635,29 @@ public sealed partial class PerennialCropsMod
                 return;
             }
         }
-        Drop(watch, "no seedling in the backpack" + (settings?.ReplantFromLinkedChests == true ? " and Streamlined Logistics is not loaded" : "") + ": not replanted");
+        if (PayFromBase(watch))
+        {
+            return;
+        }
+        Drop(watch, "no seedling in the backpack" + (settings?.ReplantFromLinkedChests == true ? ", Streamlined Logistics is not loaded" : "")
+            + (settings?.ReplantFromBaseStorage == true ? " and none in base storage" : "") + ": not replanted");
+    }
+
+    /// <summary>Replant From Base Storage: takes the seedling from the storage of the crop's base (true when the take is on its way).</summary>
+    private bool PayFromBase(ReplantWatch watch)
+    {
+        if (_harvest?.Value.ReplantFromBaseStorage != true || Items.Lookup(watch.Seedling) is not ItemInfo item)
+        {
+            return false;
+        }
+        List<(Task<ItemsResult> Take, int Count)> takes = TakeFromBase(BaseStockAt(watch.Player, watch.Position, item.Id), item.Id, 1);
+        if (takes.Count == 0)
+        {
+            return false;
+        }
+        watch.PayingFrom = "base storage";
+        watch.Payment = takes[0].Take;
+        return true;
     }
 
     /// <summary>Streamlined Logistics' answer: "id;taken" (1 when it took the seedling from a linked chest).</summary>
@@ -645,9 +677,9 @@ public sealed partial class PerennialCropsMod
         {
             watch.PaidFrom = "linked chest";
         }
-        else
+        else if (!PayFromBase(watch))
         {
-            Drop(watch, "no seedling in the backpack or the linked chests: not replanted");
+            Drop(watch, "no seedling in the backpack, the linked chests" + (_harvest?.Value.ReplantFromBaseStorage == true ? " or base storage" : "") + ": not replanted");
         }
     }
 

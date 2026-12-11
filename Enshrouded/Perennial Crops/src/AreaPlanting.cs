@@ -11,23 +11,25 @@ namespace PerennialCrops;
 
 /// <summary>Player to server: the player's Area Planting settings (sent when they change and when the game joins a server).</summary>
 internal sealed record PlantingPrefsMessage(bool Enabled, byte Mode, byte GridWidth, byte GridLength, byte RowLength, byte MaxPlants, float CropSpacing,
-    float TreeSpacing, bool SameSoilOnly, bool SnapToRows, bool FromLinkedChests) : INetMessage<PlantingPrefsMessage>
+    float TreeSpacing, bool SameSoilOnly, bool SnapToRows, bool FromLinkedChests, bool FromBaseStorage = true) : INetMessage<PlantingPrefsMessage>
 {
     public static readonly PlantingPrefsMessage Defaults = From(new PlantingSettings());
 
     public static PlantingPrefsMessage From(PlantingSettings s) => new(s.AreaPlanting, (byte)s.PlantingMode,
         (byte)Math.Clamp(s.GridWidth, AreaPlanner.MinSide, AreaPlanner.MaxSide), (byte)Math.Clamp(s.GridLength, AreaPlanner.MinSide, AreaPlanner.MaxSide),
         (byte)Math.Clamp(s.RowLength, AreaPlanner.MinRow, AreaPlanner.MaxRow), (byte)Math.Clamp(s.MaxPlants, AreaPlanner.MinPlants, AreaPlanner.MaxPlantsLimit),
-        (float)AreaPlanner.ClampSpacing(s.CropSpacing), (float)AreaPlanner.ClampSpacing(s.TreeSpacing), s.SameSoilOnly, s.SnapToRows, s.PlantFromLinkedChests);
+        (float)AreaPlanner.ClampSpacing(s.CropSpacing), (float)AreaPlanner.ClampSpacing(s.TreeSpacing), s.SameSoilOnly, s.SnapToRows, s.PlantFromLinkedChests,
+        s.PlantFromBaseStorage);
 
     public PlantingPattern PatternFor(string seedling) => new(Enum.IsDefined((PlantingMode)Mode) ? (PlantingMode)Mode : PlantingMode.Grid, GridWidth,
         GridLength, RowLength, MaxPlants, AreaPlanner.ClampSpacing(AreaPlanner.IsTree(seedling) ? TreeSpacing : CropSpacing), SameSoilOnly, SnapToRows);
 
     public void Encode(NetWriter w) => w.Bool(Enabled).Byte(Mode).Byte(GridWidth).Byte(GridLength).Byte(RowLength).Byte(MaxPlants).Single(CropSpacing)
-        .Single(TreeSpacing).Bool(SameSoilOnly).Bool(SnapToRows).Bool(FromLinkedChests);
+        .Single(TreeSpacing).Bool(SameSoilOnly).Bool(SnapToRows).Bool(FromLinkedChests).Bool(FromBaseStorage);
 
+    // 1.4.10 added FromBaseStorage last, so the channel stays v1: a 1.4.9 game's message ends before it (on by default).
     public static PlantingPrefsMessage Decode(ref NetReader r) => new(r.Bool(), r.Byte(), r.Byte(), r.Byte(), r.Byte(), r.Byte(), r.Single(), r.Single(),
-        r.Bool(), r.Bool(), r.Bool());
+        r.Bool(), r.Bool(), r.Bool(), r.End || r.Bool());
 }
 
 /// <summary>Player to server: the compass quarter the player looks at while holding a seedling (0 north, 1 east, 2 south, 3 west).</summary>
@@ -111,6 +113,9 @@ public sealed partial class PerennialCropsMod
     private uint _chestCountItem;
     private long _chestCountAt;
     private int _chestCount;
+    private uint _baseCountItem;
+    private long _baseCountAt;
+    private int _baseCount;
 
     private sealed record PreviewPlan(PlantingPlan Plan, long At, uint Item);
 
@@ -163,6 +168,12 @@ public sealed partial class PerennialCropsMod
         public int Failed { get; set; }
         public int FromChests { get; set; }
         public bool PaymentDone { get; set; }
+        // Base storage: where the seedling was planted, whether to look there, and the takes from its containers.
+        public WorldPosition At { get; init; }
+        public bool UseBase { get; init; }
+        public bool BaseTried { get; set; }
+        public List<(Task<ItemsResult> Take, int Count)> BaseTakes { get; } = new List<(Task<ItemsResult>, int)>();
+        public int FromBase { get; set; }
         public bool Finished { get; set; }
     }
 
@@ -497,7 +508,11 @@ public sealed partial class PerennialCropsMod
         {
             return;
         }
-        var job = new PlantJob(player, item, request.Root, spots, Environment.TickCount64);
+        var job = new PlantJob(player, item, request.Root, spots, Environment.TickCount64)
+        {
+            At = new WorldPosition(request.At.X, request.At.Y, request.At.Z),
+            UseBase = request.Prefs.FromBaseStorage,
+        };
         int have = Items.Read(player)?.Count(item.Id) ?? 0;
         int fromBag = Math.Min(spots.Count, have);
         if (fromBag > 0)
@@ -608,9 +623,27 @@ public sealed partial class PerennialCropsMod
                               (take.IsCompletedSuccessfully ? take.Result.Reason : take.Exception?.GetBaseException().Message), warn: true);
                 }
             }
+            foreach ((Task<ItemsResult> Take, int Count) baseTake in job.BaseTakes.Where(t => t.Take.IsCompleted).ToList())
+            {
+                job.BaseTakes.Remove(baseTake);
+                if (baseTake.Take.IsCompletedSuccessfully && baseTake.Take.Result.Ok)
+                {
+                    job.Paid += baseTake.Count;
+                    job.FromBase += baseTake.Count;
+                }
+            }
             if (!job.PaymentDone && job.BagTake == null && (job.ChestAsked == 0 || now - job.StartedAt > PlantPayWaitMilliseconds))
             {
-                job.PaymentDone = true;
+                // Backpack and linked chests done: the rest from the storage of the base the seedling was planted in (Plant From Base Storage).
+                if (job.UseBase && !job.BaseTried && job.Paid < job.Spots.Count)
+                {
+                    job.BaseTried = true;
+                    job.BaseTakes.AddRange(TakeFromBase(BaseStockAt(job.Player, job.At, job.Item.Id), job.Item.Id, job.Spots.Count - job.Paid));
+                }
+                if (job.BaseTakes.Count == 0)
+                {
+                    job.PaymentDone = true;
+                }
             }
             while (job.Spawned < Math.Min(job.Paid, job.Spots.Count) && spawned < SpawnsPerStep)
             {
@@ -648,7 +681,7 @@ public sealed partial class PerennialCropsMod
             GiveSeedlings(job.Player, job.Item, job.Paid - job.Spots.Count);
         }
         int planted = job.Spawned - job.Failed;
-        PlantLine($"player {job.Player.Value}: planted {planted} of {job.Spots.Count} {job.Root} ({job.Paid - job.FromChests} from the backpack, {job.FromChests} from linked chests)");
+        PlantLine($"player {job.Player.Value}: planted {planted} of {job.Spots.Count} {job.Root} ({job.Paid - job.FromChests - job.FromBase} from the backpack, {job.FromChests} from linked chests, {job.FromBase} from base storage)");
         if (job.Paid < job.Spots.Count)
         {
             string text = $"Out Of Seedlings: {planted} Of {job.Spots.Count} Planted";
@@ -962,6 +995,10 @@ public sealed partial class PerennialCropsMod
                     {
                         available = bag + ChestCountFor(player, held);
                     }
+                    if (available is int sofar && prefs.FromBaseStorage)
+                    {
+                        available = sofar + BaseCountFor(player, new WorldPosition(aim.X, aim.Y, aim.Z), held);
+                    }
                     // The seedling in hand is the one planted by hand: the pattern gets the rest.
                     PlantingPlan plan = PlanHere(item, aim, prefs, heading, available is int n ? Math.Max(0, n - 1) : null, gridSnapping);
                     _previewPlan = new PreviewPlan(plan, Environment.TickCount64, held.Value);
@@ -982,6 +1019,19 @@ public sealed partial class PerennialCropsMod
         // A joined game: the pattern as asked, judged by nothing but reach (the server judges the rest when planting).
         var context = new PlantingContext(heading, null, null, null) { GridSnapping = _localSnapping };
         _previewPlan = new PreviewPlan(AreaPlanner.Plan(aim, prefs.PatternFor(seedling), context, UnknownWorld.Instance), Environment.TickCount64, held.Value);
+    }
+
+    /// <summary>The base storage count of an item where the player aims, refreshed every two seconds (it reads every container of the base).</summary>
+    private int BaseCountFor(EntityId player, WorldPosition at, ItemId item)
+    {
+        long now = Environment.TickCount64;
+        if (item.Value != _baseCountItem || now - _baseCountAt > ChestCountIntervalMilliseconds)
+        {
+            _baseCountItem = item.Value;
+            _baseCountAt = now;
+            _baseCount = Total(BaseStockAt(player, at, item));
+        }
+        return _baseCount;
     }
 
     /// <summary>The linked chests' count of an item, refreshed every two seconds through Streamlined Logistics (0 until it answers).</summary>

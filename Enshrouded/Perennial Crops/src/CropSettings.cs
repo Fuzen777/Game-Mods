@@ -100,6 +100,10 @@ public sealed class PlantingSettings
     [ConfigKey("plantFromLinkedChests")]
     [Comment("Plant From Linked Chests. With Streamlined Logistics, Area Planting takes seedlings from your linked chests when your backpack runs out.")]
     public bool PlantFromLinkedChests { get; set; } = true;
+
+    [ConfigKey("plantFromBaseStorage")]
+    [Comment("Plant From Base Storage. Area Planting takes seedlings from the storage of the base you plant in when your backpack and linked chests run out.")]
+    public bool PlantFromBaseStorage { get; set; } = true;
 }
 
 /// <summary>The area harvest settings: kiln config perennial-crops-server.json, used by the world's host while playing.</summary>
@@ -128,6 +132,10 @@ public sealed class HarvestSettings
     [ConfigKey("replantFromLinkedChests")]
     [Comment("Replant From Linked Chests. With Streamlined Logistics, Auto Replant takes the seedling from the linked chests when the backpack has none.")]
     public bool ReplantFromLinkedChests { get; set; } = true;
+
+    [ConfigKey("replantFromBaseStorage")]
+    [Comment("Replant From Base Storage. Auto Replant takes the seedling from the storage of the crop's base when the backpack and the linked chests have none.")]
+    public bool ReplantFromBaseStorage { get; set; } = true;
 
     public const int MinConfirmSeconds = 1;
     public const int MaxConfirmSeconds = 30;
