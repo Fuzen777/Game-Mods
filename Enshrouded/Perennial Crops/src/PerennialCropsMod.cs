@@ -1214,6 +1214,9 @@ public sealed partial class PerennialCropsMod : Mod
         {
             ui.TextDisabled(crops.CropsRegrow ? "Applies With Crops Regrow Off" : "Starts After A Restart");
         }
+
+        ui.SectionDivider("Debug");
+        Toggle(ui, _harvest, "debugMode", "Debug Mode", harvest.DebugMode, "Writes the seedling counts behind each Seedling Toast and Area Planting payment to kiln.log.");
     }
 
     private static readonly string[] PlantingModeLabels = { "Grid", "Row", "Fill Plot" };

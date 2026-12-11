@@ -630,7 +630,8 @@ public sealed partial class PerennialCropsMod
             HandPlanted = request.HandPlanted,
         };
         int have = Items.Read(player)?.Count(item.Id) ?? 0;
-        int baseBefore = request.Prefs.FromBaseStorage ? Total(BaseStockAt(player, job.At, item.Id)) : 0;
+        int baseBefore = request.Prefs.FromBaseStorage && _harvest?.Value.DebugMode == true ? Total(BaseStockAt(player, job.At, item.Id)) : 0;
+        if (_harvest?.Value.DebugMode == true)
         PlantLine($"player {player.Value}: {spots.Count} {item.Name} to pay; found before: {have} in the backpack (the planted one already taken), " +
                   $"{baseBefore} in base storage{(request.Prefs.FromBaseStorage ? "" : " (off)")}, linked chests asked when the backpack runs out");
         int fromBag = Math.Min(spots.Count, have);

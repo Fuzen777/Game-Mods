@@ -156,6 +156,10 @@ public sealed class HarvestSettings
     [Comment("Replant From Base Storage. Auto Replant takes the seedling from the storage of the crop's base when the backpack and the linked chests have none.")]
     public bool ReplantFromBaseStorage { get; set; } = true;
 
+    [ConfigKey("debugMode")]
+    [Comment("Debug Mode. Writes the seedling counts behind each Seedling Toast and Area Planting payment to kiln.log (found before, used and left, by source).")]
+    public bool DebugMode { get; set; } = false;
+
     public const int MinConfirmSeconds = 1;
     public const int MaxConfirmSeconds = 30;
     public const int DefaultConfirmSeconds = 5;

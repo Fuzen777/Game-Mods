@@ -13,8 +13,10 @@ namespace PerennialCrops;
 /// </summary>
 public sealed partial class PerennialCropsMod
 {
-    private const long ToastGatherMilliseconds = 1_000;
-    private const long ToastCountWaitMilliseconds = 1_000;
+    // Uses this close together make one toast (an area harvest's replants come within a few steps), and Streamlined Logistics' count is waited
+    // for at most this long (it answers within a step): the toast shows about a quarter second after the last use.
+    private const long ToastGatherMilliseconds = 250;
+    private const long ToastCountWaitMilliseconds = 500;
 
     private sealed class SeedlingUse
     {
@@ -155,9 +157,9 @@ public sealed partial class PerennialCropsMod
     {
         _seedlingToasts.Remove(toast.Player);
         string text = string.Join("\n", toast.Uses.Values.Select(u => $"{u.Item.DisplayName ?? u.Item.Name}: {u.Used} Used, {u.Left} Left"));
-        foreach (SeedlingUse use in toast.Uses.Values)
+        foreach (SeedlingUse use in toast.Uses.Values.Where(_ => _harvest?.Value.DebugMode == true))
         {
-            // Found before = left after + used (a seedling given back after a failed spawn is back in the backpack and not counted as used).
+            // Debug Mode: found before = left after + used (a seedling given back after a failed spawn is back in the backpack and not counted as used).
             Log.Info($"seedling toast for player {toast.Player.Value}: \"{use.Item.DisplayName ?? use.Item.Name}: {use.Used} Used, {use.Left} Left\"; " +
                      $"used {use.FromBag} backpack + {use.FromChests} linked chests + {use.FromBase} base storage + {use.Hand} planted by hand; " +
                      $"left after {use.LeftBag} backpack + {use.LeftChests} linked chests + {use.LeftBase} base storage; " +
