@@ -6,7 +6,6 @@ Search - the search box has the keyboard when the menu opens, so you can type at
 Grid View - item counts of 1,000 and more are shortened to fit their cell: 1.2K, 12K, 1.2M. The tooltip still shows the full count.
 Categories - rebuilt for the game's latest update: its new items, such as the fishing gear and the winter decorations, now have their category.
 Potions and Utility - Potions & General Consumables is split into Potions and Utility: potions, flasks and elixirs in one, bandages, scrolls and repair kits in the other. Chests with the old name keep taking both until renamed.
-Perennial Crops - its seedling counts no longer count a chest twice when it is both linked and part of your base's storage (with Perennial Crops 1.5.0).
 Water - the refillable Water Pouch has its own category. A chest named Water takes it first, else the Potions chest.
 Unknown Items - an item the category table doesn't know goes by its equipment slot, so a new ring lands in Rings and a new shield in Shields, not Armor.
 Auto-Name - new column in the Categories tab to keep Auto-Name Chests from naming chests for a category. Water starts off.

@@ -8,6 +8,8 @@ Kiln mod (since 2.0.0) that makes felling axes, pickaxes and weapons give more f
 
 - **Nexus package of 2.2.1** (asked 11 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 2.2.1, everything since the last upload, as the end result only: patches that changed or fixed another unreleased patch are folded into the change they fixed (asked 11 Dec 2026). Not uploaded or released yet: still to be tested.
 
+- **Defaults** set to the user's own values (asked 11 Dec 2026): Felling Axe and Pickaxe Focus Multiplier 3 -> 2, Bow and Magic 2 -> 1, Weapon and Tool Special Cost Multiplier 1 -> 0.25, Focus On Kill 0 -> 40 (Melee and Unarmed stay 2, Ready Sound and Ready Glow on, Debug Mode off). Saved settings are kept.
+
 ## 2.2.1 (not uploaded)
 
 - **Felling Axe Special Range moved to Calibrate** (the user's ask, 11 Dec 2026): Calibrate 1.7.7's Specials tab owns the felling axe whirl's area now (the Felling Axe card's Special Area), with every other special's numbers. The setting and the spin code are gone from Focus Gain. Kiln keeps the old `fellingAxeSpecialRange` in `focus-gain.json`, and Calibrate takes it over the first time it runs.

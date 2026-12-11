@@ -20,7 +20,7 @@ bbcodeFormat: nexus
 
 Focus gain is so low in vanilla that it led me into that "might be useful later" mentality. You know, the same one that makes you keep your potions in an RPG because you never know when you might *Really*™ need them.
 
-So Focus Gain fills the bar faster : three times as fast with felling axes and pickaxes, twice as fast with weapons. Specials become something you actually use while you chop, mine and fight.
+So Focus Gain fills the bar twice as fast with felling axes, pickaxes and melee weapons, and a special only costs a quarter of what it used to. Specials become something you actually use while you chop, mine and fight.
 
 ---
 
@@ -28,10 +28,11 @@ So Focus Gain fills the bar faster : three times as fast with felling axes and
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Focus</span></span>**
 
-- **Felling axes and pickaxes** - 9 focus per hit instead of 3.
-- **Weapons** - 6 to 10 focus per hit instead of 3 to 5, depending on the weapon. Unarmed hits count too.
-- **Cheaper specials** - **Weapon Special Cost Multiplier** and **Tool Special Cost Multiplier** lower what a special costs. Vanilla by default.
-- **Focus On Kill** - off by default. The killing blow on an enemy or an animal gives you that much focus. Only in single-player or a world you host.
+- **Felling axes and pickaxes** - 6 focus per hit instead of 3.
+- **Melee weapons** - 6 to 10 focus per hit instead of 3 to 5, depending on the weapon. Unarmed hits count too. Bows and magic stay vanilla by default.
+- **Cheaper specials** - **Weapon Special Cost Multiplier** and **Tool Special Cost Multiplier** lower what a special costs. A quarter of the normal cost by default.
+- **Focus On Kill** - 40 by default (0 turns it off). The killing blow on an enemy or an animal gives you that much focus. Only in single-player or a world you host.
+- **Ready Sound** and **Ready Glow** - the game only plays its focus-full sound and shows its charged glow at a full bar, which isn’t much help once specials are cheaper. With these on (the default), you get both as soon as your focus covers the special in your hand.
 
 Each kind of gear has its own focus multiplier, up to ×20 (×1 is vanilla) : felling axes, pickaxes, melee weapons, bows, magic (staffs and wands) and unarmed. Everything is in Kiln’s menu (**Mods**, **Focus Gain**) and applies while you play.
 

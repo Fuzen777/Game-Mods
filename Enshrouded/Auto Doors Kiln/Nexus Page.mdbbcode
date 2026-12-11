@@ -37,7 +37,7 @@ Look at a door and press **<span style="color: #3e9974">Shift + MMB</span>** (**
 - **Players &amp; Survivors** - everyone but animals.
 - **Manual** - the mod leaves that door alone.
 
-Modes are saved per world. A door set to anything but Everyone shows its mode under the crosshair when you look at it.
+Modes are saved per world. A door set to anything but Everyone shows its mode under the crosshair when you look at it (**Door Mode Label**, on by default).
 
 *<span style="color: #7a8291">The key should only take MMB away while you’re looking at a door, and leave it alone the rest of the time. Tell me if it misbehaves.</span>*
 
