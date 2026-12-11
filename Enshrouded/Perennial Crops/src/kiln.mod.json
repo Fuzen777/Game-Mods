@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.4.15",
+  "version": "1.5.0",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included, and planting a seedling plants the spots around it. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -26,121 +26,20 @@
   },
   "changelog": [
     {
-      "version": "1.4.15",
-      "date": "2026-12-11",
+      "version": "1.5.0",
       "notes": [
-        "Dedicated servers - a player who joined another's world (a dedicated server or a co-op host) now gets the Area Planting preview, Snap To Rows and planting around a crop again.",
-        "Settings window - on a server, the Harvest and Crop settings are the server's, shown greyed out with Set By The Server. Server Uses Other Crop Settings warns when yours differ from the server's: set the same and restart the game."
-      ]
-    },
-    {
-      "version": "1.4.14",
-      "date": "2026-12-11",
-      "notes": [
-        "Seedling Toasts - Area Planting's count now includes the seedling you planted by hand, so Used and Left add up to what you had. kiln.log details each toast: where the seedlings came from and what is left in each place."
-      ]
-    },
-    {
-      "version": "1.4.13",
-      "date": "2026-12-11",
-      "notes": [
-        "Seedling Toasts - each one is also written to kiln.log."
-      ]
-    },
-    {
-      "version": "1.4.12",
-      "date": "2026-12-11",
-      "notes": [
-        "Show Preview - the squares and the snapped ghost no longer show while you aim at ground the seedling can't be planted on, such as stone or a building. The game's own ghost still shows there.",
-        "Seedling Toasts - new setting, on by default. When Auto Replant or Area Planting uses your seedlings, a notification says which, how many, and how many you have left, such as \"Tomato Seedling: 6 Used, 34 Left\"."
-      ]
-    },
-    {
-      "version": "1.4.11",
-      "date": "2026-12-11",
-      "notes": [
-        "Area Planting - aiming at a crop you already planted now plants the spots around it. The game still refuses a seedling on the crop itself, so its square shows red in the preview, and you keep that seedling."
-      ]
-    },
-    {
-      "version": "1.4.10",
-      "date": "2026-12-11",
-      "notes": [
-        "Base Storage - Area Planting and Auto Replant now also take seedlings from the storage of the base you plant in, when your backpack and linked chests run out or Streamlined Logistics isn't installed. Seedling Warning counts it too. Two new settings, on by default: Plant From Base Storage and Replant From Base Storage. In a base where you may build."
-      ]
-    },
-    {
-      "version": "1.4.9",
-      "date": "2026-12-11",
-      "notes": [
-        "Area Planting - follows the game's own snapping. With snapping off, you place the seedling freely and the pattern runs from exactly where you planted it, without Snap To Rows. With it on, everything lines up as before."
-      ]
-    },
-    {
-      "version": "1.4.8",
-      "date": "2026-12-11",
-      "notes": [
-        "Settings window - opens a little larger by default, and Planting Mode is now just Mode, with its label on the left like the other settings."
-      ]
-    },
-    {
-      "version": "1.4.7",
-      "date": "2026-12-11",
-      "notes": [
-        "Fill Plot - fills the whole bed, corners included. A big plot used to run out of ground checks partway, which left its far end empty; now it keeps checking over the next moments before planting.",
-        "Area Planting - spots line up with the game's voxel grid and no longer stop 8 m from you. Spots beyond Max Plants show in blue in the preview.",
-        "Snap To Rows - the ghost of the seedling you hold now follows your aim right away and jumps from row to row instead of gliding."
-      ]
-    },
-    {
-      "version": "1.4.6",
-      "date": "2026-12-11",
-      "notes": [
-        "Settings window - now two columns: crops, harvest and replanting on the left, Planting on the right. It opens at its new size once; resize it as you like and Kiln remembers."
-      ]
-    },
-    {
-      "version": "1.4.5",
-      "date": "2026-12-11",
-      "notes": [
-        "Area Planting - new, on by default. Plant a seedling by hand and the spots around it get planted at once, with seedlings from your backpack, then from your linked chests with Streamlined Logistics (Plant From Linked Chests). Each seedling sits on the ground at its own spot, skipping spots already planted, more than a metre up or down, or on other soil (Same Soil Only).",
-        "Planting Mode - Grid (3 x 3 by default), Row (5 by default, the way you look) or Fill Plot (the connected spots of the same soil, up to 25). Next Planting Mode and Toggle Area Planting are keys you can bind in Kiln's Keys tab.",
+        "Area Planting - new, on by default. Plant a seedling by hand and the spots around it get planted at once, following the game's own snapping. Aiming at a crop you already planted plants the spots around it. Each seedling sits on the ground at its own spot, skipping spots already planted, more than a metre up or down, or on other soil (Same Soil Only).",
+        "Mode - Grid (3 x 3 by default), Row (5 by default, the way you look) or Fill Plot (the whole bed of the same soil, corners included, up to Max Plants, 25 by default). Next Planting Mode and Toggle Area Planting are keys you can bind in Kiln's Keys tab.",
         "Crop Spacing and Tree Spacing - 1 m between crops and 4 m between tree saplings by default.",
-        "Snap To Rows - on by default. Aim next to a planted crop and the pattern, the seedling you plant included, lines up with its rows.",
-        "Show Preview - on by default. While you hold a seedling, the spots show on the ground: green planted, yellow beyond your seedlings, red blocked.",
-        "Seedling Warning - now shows as a Kiln notification."
-      ]
-    },
-    {
-      "version": "1.4.4",
-      "date": "2026-12-10",
-      "notes": [
-        "Auto Replant - crops are replanted right after the harvest instead of a few seconds later. The seedling is taken as you harvest, and given back if the harvest didn't happen.",
-        "Seedling Warning - new setting, on by default. With Auto Replant on, harvesting a crop when you lack the seedlings to replant all it would take, area harvest included, is refused once with a warning on screen. Harvest it again within Confirm Window (5 s by default) to go ahead. Counts your linked chests with Streamlined Logistics 1.5.3 or newer.",
-        "Protect Growing Crops - new setting, on by default. Other mods, such as Kiln Auto Loot, can no longer pick your planted crops before they are ripe, which destroyed crops like chanterelles and algae without a replant."
-      ]
-    },
-    {
-      "version": "1.4.3",
-      "date": "2026-12-10",
-      "notes": [
-        "Settings window - opens tall enough to show every setting without resizing."
-      ]
-    },
-    {
-      "version": "1.4.2",
-      "date": "2026-12-10",
-      "notes": [
-        "Settings window - every setting of Kiln's settings page now shows, Auto Replant and Replant From Linked Chests included. A setting that doesn't apply with your current choices says so under it.",
-        "Settings window - refitted for Kiln's new game look: Kiln's own switches and sliders (click a value to type it), wide enough for every label, and Kiln remembers where you left the window and how big. Growth and Regrowth Time now reach 24 hours on the slider. Escape closes it."
-      ]
-    },
-    {
-      "version": "1.4.1",
-      "date": "2026-12-08",
-      "notes": [
-        "Auto Replant - new setting, off by default, for Crops Regrow off. A harvested crop is replanted in its spot with one of its seedlings, from the backpack of whoever harvested it, also after area harvest and Kiln Auto Loot. No seedling: the spot stays empty. In a world you host.",
-        "Replant From Linked Chests - new setting, on by default. With Streamlined Logistics 1.5.1 or newer, Auto Replant takes the seedling from your linked chests when your backpack has none."
+        "Snap To Rows - on by default, with the game's snapping on. Aim next to a planted crop and the pattern, the seedling you plant included, lines up with its rows; the seedling's ghost jumps from row to row as you aim.",
+        "Show Preview - on by default. While you hold a seedling over ground it can be planted on, the spots show on the ground: green planted, yellow beyond your seedlings, blue beyond Max Plants, red blocked.",
+        "Auto Replant - new setting, off by default, for Crops Regrow off. A harvested crop is replanted in its spot right away with one of its seedlings, also after area harvest and Kiln Auto Loot. No seedling: the spot stays empty.",
+        "Seedlings - Area Planting and Auto Replant take them from your backpack, then from your linked chests with Streamlined Logistics 1.6.0 or newer, then from the storage of the base you plant in, in a base where you may build. Plant From Linked Chests, Plant From Base Storage, Replant From Linked Chests and Replant From Base Storage are new settings, on by default.",
+        "Seedling Warning - new setting, on by default. With Auto Replant on, harvesting a crop when you lack the seedlings to replant all it would take, area harvest included, is refused once with a warning. Harvest it again within Confirm Window (5 s by default) to go ahead.",
+        "Seedling Toasts - new setting, on by default. When Auto Replant or Area Planting uses your seedlings, a notification says which, how many, and how many you have left, such as \"Tomato Seedling: 6 Used, 34 Left\".",
+        "Protect Growing Crops - new setting, on by default. Other mods, such as Kiln Auto Loot, can no longer pick your planted crops before they are ripe, which destroyed crops like chanterelles and algae.",
+        "Settings Window - refitted for Kiln's new game look: two columns that show every setting, Kiln's own switches, sliders and drop-downs (click a value to type it), and Kiln remembers where you left the window and how big. A setting that doesn't apply with your current choices says so under it. Growth and Regrowth Time now reach 24 hours on the slider. Escape closes it.",
+        "Multiplayer - a player who joined another's world (a dedicated server or a co-op host) gets Area Planting with its preview and Snap To Rows. On a server, the Harvest and Crop settings are the server's, shown greyed out with Set By The Server. Server Uses Other Crop Settings warns when yours differ from the server's: set the same and restart the game."
       ]
     },
     {

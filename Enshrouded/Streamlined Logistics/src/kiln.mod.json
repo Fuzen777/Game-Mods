@@ -1,7 +1,7 @@
 {
   "id": "streamlined-logistics",
   "name": "Streamlined Logistics",
-  "version": "1.5.11",
+  "version": "1.6.0",
   "description": "All your storage in one place: link chests and see, search, take and store their items from anywhere, favorites first; favorites stay in your backpack; quick deposit sends items to chests named for their category; stations can deposit their output there too. Formerly Remote Chests. Works in a world you host.",
   "authors": [
     "Fuzen777"
@@ -21,90 +21,22 @@
   },
   "changelog": [
     {
-      "version": "1.5.11",
-      "date": "2026-12-11",
+      "version": "1.6.0",
       "notes": [
-        "Search - the menu reopens with your last search selected, so typing replaces it and Backspace clears it. Fixes 1.5.10 losing the first letter of the new search."
-      ]
-    },
-    {
-      "version": "1.5.10",
-      "date": "2026-12-11",
-      "notes": [
-        "Search - the menu reopens with your last search, and the first letter you type (or Backspace) starts a new one. Click into the box to edit the old one instead.",
-        "Search - Esc in an empty search box closes the menu at once."
-      ]
-    },
-    {
-      "version": "1.5.9",
-      "date": "2026-12-11",
-      "notes": [
-        "Categories - Potions & General Consumables is split into Potions and Utility: potions, flasks and elixirs in one, bandages, scrolls and repair kits in the other. Chests with the old name keep taking both until renamed.",
-        "Search - while it has the focus, the search box's own edge turns gold, with no second outline around it."
-      ]
-    },
-    {
-      "version": "1.5.8",
-      "date": "2026-12-11",
-      "notes": [
-        "Search - the search box is as tall as the menu's other controls, with text at the menu's size, and its focus outline sits on its edge instead of overlapping the rows above and below."
-      ]
-    },
-    {
-      "version": "1.5.7",
-      "date": "2026-12-10",
-      "notes": [
-        "Grid View - item counts of 1,000 and more are shortened to fit their cell: 1.2K, 12K, 1.2M. The tooltip still shows the full count."
-      ]
-    },
-    {
-      "version": "1.5.6",
-      "date": "2026-12-10",
-      "notes": [
-        "Menu - denser layout: smaller text, buttons and spacing, and smaller item cells, so more fits on screen. Icon Size still scales the icons."
-      ]
-    },
-    {
-      "version": "1.5.5",
-      "date": "2026-12-10",
-      "notes": [
-        "Search - the search box shows one focus outline when the menu opens, not two."
-      ]
-    },
-    {
-      "version": "1.5.4",
-      "date": "2026-12-10",
-      "notes": [
-        "Menu - the window is now a large menu in the game's look, centred over a blurred world (Kiln's Blur Behind Menus setting).",
-        "Search - the search box has the keyboard when the menu opens, so you can type at once. Typing a letter while it doesn't also goes there."
-      ]
-    },
-    {
-      "version": "1.5.3",
-      "date": "2026-12-10",
-      "notes": [
-        "Perennial Crops - its Seedling Warning counts the seedlings in your linked chests."
-      ]
-    },
-    {
-      "version": "1.5.2",
-      "date": "2026-12-09",
-      "notes": [
+        "Menu - the window is now a large menu in the game's look, centred over a blurred world (Kiln's Blur Behind Menus setting), with a denser layout: smaller text, buttons and spacing, and smaller item cells, so more fits on screen. Icon Size still scales the icons.",
+        "Search - the search box has the keyboard when the menu opens, so you can type at once, and typing a letter while it doesn't also goes there. The menu reopens with your last search selected, so typing replaces it and Backspace clears it. Esc in an empty search box closes the menu at once.",
+        "Grid View - item counts of 1,000 and more are shortened to fit their cell: 1.2K, 12K, 1.2M. The tooltip still shows the full count.",
         "Categories - rebuilt for the game's latest update: its new items, such as the fishing gear and the winter decorations, now have their category.",
+        "Potions and Utility - Potions & General Consumables is split into Potions and Utility: potions, flasks and elixirs in one, bandages, scrolls and repair kits in the other. Chests with the old name keep taking both until renamed.",
+        "Water - the refillable Water Pouch has its own category. A chest named Water takes it first, else the Potions chest.",
         "Unknown Items - an item the category table doesn't know goes by its equipment slot, so a new ring lands in Rings and a new shield in Shields, not Armor.",
-        "Water - the refillable Water Pouch has its own category. A chest named Water takes it first, else the Potions & General Consumables chest as before.",
-        "Auto-Name - new column in the Categories tab to keep Auto-Name Chests from naming chests for a category. Water starts off."
-      ]
-    },
-    {
-      "version": "1.5.1",
-      "date": "2026-12-08",
-      "notes": [
-        "Perennial Crops - its Auto Replant can take seedlings from your linked chests."
+        "Auto-Name - new column in the Categories tab to keep Auto-Name Chests from naming chests for a category. Water starts off.",
+        "Perennial Crops - with Perennial Crops 1.5.0, its Area Planting, Auto Replant and Seedling Warning can take and count seedlings in your linked chests."
       ]
     },
     {
       "version": "1.5.0",
+      "date": "2026-12-08",
       "notes": [
         "Pause In Combat - new setting, on by default. Always Tidy, Auto Quick Deposit and Auto Salvage wait while you're in a fight and for 3 s after, then run what they queued. Quick Deposit by hand and the stations' deposits are not held.",
         "Outline Through Walls - now on by default, and switched on once for everyone: Kiln 0.2.0-dev.32.28 fixed the frame rate cost that kept it off. Turn it off again in the Settings tab if you prefer the box and name.",

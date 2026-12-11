@@ -1,6 +1,12 @@
 ---
 lintDisable: [ MD041 ]
 ---
+## 1.3.0
+
+```
+Settings Window - two columns (Light and Automatic on the left, Color, Position and Area Light on the right), so every setting shows at once with Kiln's new larger look. The automatic settings (Dusk To Dawn, Off In Shroud, Off In Bases) have their own section near the top instead of sitting out of sight at the bottom. The window opens at its new size once, then Kiln remembers yours again.
+```
+
 ## 1.2.0
 
 ```

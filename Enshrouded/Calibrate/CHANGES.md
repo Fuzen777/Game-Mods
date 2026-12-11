@@ -5,6 +5,10 @@ A **Kiln mod** (`src\better-spells-kiln`, id `better-spells`, C#) that changes t
 > [!note] History
 > Up to 2.0.9 Better Spells was a Shroudforge Lua mod (called Lasting Spells until 1.0.6) that applied its settings at game start, with a companion, **Better Spells Live** (id `better-spells-live`, its own versions headed Live below, tags `better-spells-live/vX.Y.Z`), that applied some of them while playing. 3.0.0 moved every setting of both into the Kiln mod, and the two Shroudforge mods were retired. Their sources, tests, probes and build script were removed on 21 Nov 2026 and are in the repository's history under the tags `better-spells/v2.0.9` and `better-spells-live/v1.0.5`, so paths in the older entries below, such as `src\better-spells`, `tests\test_live.py` or `Scripts\Build.ps1`, name files of that history. The Kiln Proof entry below is the small mod that tested the move. The spellbook became its own mod, Grimoire, on 24 Nov 2026.
 
+## 1.8.0
+
+- **Nexus package of 1.7.7** (asked 11 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 1.7.1 to 1.7.7, everything since the last upload, as the end result only: patches that changed or fixed another unreleased patch are folded into the change they fixed (asked 11 Dec 2026). Not uploaded or released yet: still to be tested.
+
 ## 1.7.7 (not uploaded)
 
 - **Specials tab** (the user's ask, 11 Dec 2026: "all of this belongs to Calibrate, including the Felling Axe Special Range"): a sixth tab, shown after Arrows (id 5), with a card per weapon class. Every setting is x1 (the game's) by default; none is under a General card. From dump 27234833:

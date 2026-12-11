@@ -1,6 +1,13 @@
 ---
 lintDisable: [ MD041 ]
 ---
+## 2.3.0
+
+```
+Felling Axe Special Range - moved to Calibrate 1.8.0, as the Felling Axe card's Special Area on its new Specials tab. Calibrate takes your old value over the first time it runs.
+Debug Mode - new setting, off by default. Each special you use writes your focus, its maximum and the cost to kiln.log, to check whether a cheaper special fires with part of a bar.
+```
+
 ## 2.2.0
 
 ```

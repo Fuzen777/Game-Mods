@@ -263,3 +263,7 @@ Fuzen 11 Dec 2026: does it work on a dedicated server? Two client-side gaps, fix
 - **Crop mismatch**: crop entries are `[RequiresRestart]`, so the server's values only wait as pending and Kiln exposes no public read of them. `ConfigChangedEvent` (Source Server) on the crop config with `PendingRestart` non-empty means the server's differ from what this game runs; `ConfigSyncedEvent` clears it on leave and after an apply that raised nothing. The window then shows "Server Uses Other Crop Settings" (tooltip: leave, set the same values, restart) instead of "Restart The Game To Apply". Which values differ can't be shown.
 - Area Harvest's tooltip no longer says "in a world you host". Nexus page: a dedicated-server line under Compatibility.
 - Not seen in game; no dedicated server tested.
+
+## 1.5.0
+
+- **Nexus package of 1.4.15** (asked 11 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 1.4.1 to 1.4.15, everything since the last upload, as the end result only: patches that changed or fixed another unreleased patch are folded into the change they fixed (asked 11 Dec 2026). Not uploaded or released yet: still to be tested.

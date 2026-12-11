@@ -1,7 +1,7 @@
 {
   "id": "auto-doors-kiln",
   "name": "Auto Doors",
-  "version": "1.5.3",
+  "version": "1.6.0",
   "description": "Doors open when you, a survivor or the build camera come near and close again once everyone has left. Distances, who opens doors and a mode for each door are settings. Rebuilt on Kiln from Auto Doors' described behaviour. Works in a world you host.",
   "authors": [
     "Fuzen777"
@@ -25,29 +25,16 @@
   },
   "changelog": [
     {
-      "version": "1.5.3",
-      "date": "2026-12-10",
+      "version": "1.6.0",
       "notes": [
-        "Hide Door Hints - new setting, off by default. Doors that open by themselves for players show no Open or Close prompt, like secret doors. Doors in Manual mode, locked doors and secret pieces keep theirs."
-      ]
-    },
-    {
-      "version": "1.5.2",
-      "date": "2026-12-10",
-      "notes": [
-        "Settings window - opens tall enough to show every setting without resizing."
-      ]
-    },
-    {
-      "version": "1.5.1",
-      "date": "2026-12-10",
-      "notes": [
-        "Settings window - refitted for Kiln's new game look: two columns that fit without scrolling, Kiln's own switches and sliders (click a value to type it), and Kiln remembers where you left the window and how big. Escape closes it.",
+        "Hide Door Hints - new setting, off by default. Doors that open by themselves for players show no Open or Close prompt, like secret doors. Doors in Manual mode, locked doors and secret pieces keep theirs.",
+        "Settings Window - refitted for Kiln's new game look: two columns that show every setting without scrolling or resizing, Kiln's own switches and sliders (click a value to type it), and Kiln remembers where you left the window and how big. Escape closes it.",
         "Requirements - now needs Kiln 0.2.0-dev.32.28 or newer."
       ]
     },
     {
       "version": "1.5.0",
+      "date": "2026-12-08",
       "notes": [
         "What's New - Kiln 0.2.0-dev.32.28 or newer now shows what changed in the mod after you update it, in one window at the main menu and on the mod's page in the Kiln menu."
       ]

@@ -4,7 +4,11 @@ Kiln mod (C#, id `grimoire`) that keeps spells and arrows out of the backpack in
 
 It was the spellbook of Better Spells (3.3.0-dev.1 to dev.11, 23 and 24 Nov 2026); that history, with what was found in game, is in `..\Better Spells\CHANGES.md`.
 
-## 1.4.2
+## 1.5.0
+
+- **Nexus package of 1.4.2** (asked 11 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 1.4.2, everything since the last upload, as the end result only: patches that changed or fixed another unreleased patch are folded into the change they fixed (asked 11 Dec 2026). Not uploaded or released yet: still to be tested.
+
+## 1.4.2 (not uploaded)
 
 - **Storage notice** (Nexus report, 9 Dec 2026: after that day's game update a player thought all their spells and arrows were gone; Kiln idles on a game build it hasn't verified, and keeps the contents in `kiln\data`). The F3 window now says in the warning colour, at the top of each book, when Kiln holds the book back, with a tooltip that says the contents are kept (not in the game save, so no old-save restore) and what to do:
   - `Player Storage Not Available`: **Kiln Storage Off: Update Kiln**.

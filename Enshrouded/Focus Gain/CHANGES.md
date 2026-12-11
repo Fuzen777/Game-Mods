@@ -2,6 +2,10 @@
 
 Kiln mod (since 2.0.0) that makes felling axes, pickaxes and weapons give more focus per hit, so their special abilities are ready sooner, can make specials cheaper and gives focus for kills. Source in `src\focus-gain-kiln` (id `focus-gain`), built by `Scripts\Build-Kiln.ps1` (`-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher). Up to 1.0.5 it was a Shroudforge Lua mod (id `tool-focus`, called Tool Focus until 1.0.1); that source stays in `src\tool-focus`, with its test in `tests` and its Vortex zips in `dist`. Nexus page text in `Nexus Page.mdbbcode`.
 
+## 2.3.0
+
+- **Nexus package of 2.2.1** (asked 11 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 2.2.1, everything since the last upload, as the end result only: patches that changed or fixed another unreleased patch are folded into the change they fixed (asked 11 Dec 2026). Not uploaded or released yet: still to be tested.
+
 ## 2.2.1 (not uploaded)
 
 - **Felling Axe Special Range moved to Calibrate** (the user's ask, 11 Dec 2026): Calibrate 1.7.7's Specials tab owns the felling axe whirl's area now (the Felling Axe card's Special Area), with every other special's numbers. The setting and the spin code are gone from Focus Gain. Kiln keeps the old `fellingAxeSpecialRange` in `focus-gain.json`, and Calibrate takes it over the first time it runs.
