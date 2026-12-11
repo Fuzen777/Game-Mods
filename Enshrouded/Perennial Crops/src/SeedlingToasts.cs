@@ -135,6 +135,7 @@ public sealed partial class PerennialCropsMod
     {
         _seedlingToasts.Remove(toast.Player);
         string text = string.Join("\n", toast.Uses.Values.Select(u => $"{u.Item.DisplayName ?? u.Item.Name}: {u.Used} Used, {u.Left} Left"));
+        Log.Info($"seedling toast for player {toast.Player.Value}: {text.Replace("\n", "; ")}");
         try
         {
             NoticeResult shown = Notices.Show(toast.Player, text, ToastKind.Info, 4);
