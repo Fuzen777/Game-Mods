@@ -56,11 +56,11 @@ If the lists only ever show the one you have equipped, Kiln’s HUD lists are of
 
 > ## <span style="font-family: Comic Sans MS">Caveats</span>
 
-### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">The Equipped One Stays in Your Backpack</span></span>**
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">The Equipped One Takes a Backpack Slot, Unless You Turn On Zero Backpack Slots</span></span>**
 
-*<span style="color: #d9534f">**This was a Kiln limitation**. Kiln 0.2.0-dev.32.30 or newer allows a zero-slot solution : try the experimental **Zero Backpack Slots** setting (host or solo).</span>*
+*<span style="color: #d9534f">With Kiln 0.2.0-dev.32.30 or newer, the host (or a solo player) can turn on **Zero Backpack Slots (Experimental)** in the grimoire's settings : the equipped spell and arrows then stay in the grimoire, and casting, firing and running out work as usual. It's still marked experimental until it has seen more play.</span>*
 
-The game only casts a spell or fires an arrow from your backpack or hotbar, so the equipped spell and the equipped arrows each keep one slot there. Switching swaps the new pick into that same slot. You can put the spell in your hotbar as a visual reminder of what you have equipped ; the spells you switch to will take its place.
+Without it, the game only casts a spell or fires an arrow from your backpack or hotbar, so the equipped spell and the equipped arrows each keep one slot there. Switching swaps the new pick into that same slot. You can put the spell in your hotbar as a visual reminder of what you have equipped ; the spells you switch to will take its place.
 
 With nothing equipped and a full backpack, the grimoire can’t equip anything : free one slot.
 
