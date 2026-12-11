@@ -303,11 +303,11 @@ public sealed class GrimoireMod : Mod
 
     // Zero Backpack Slots (experimental, 1.2.6): only for the host's own player, whose setting it is. Joined players keep the backpack
     // slot (their games don't send this setting).
-    // Off whatever the setting says since 1.2.7: Kiln can't select a stack in place in a storage cell yet (kiln#186, Kiln docs
-    // services/player-storage.md). Items.Equip from a storage cell moves the stack into the first free backpack cell, so every zero-slot
-    // pick unequipped the spell or arrows from the player's action bar and equipped the next one in the backpack (kiln.log, 7 Dec 2026,
-    // Kiln 0.2.0-dev.32.26: "landed outside the storage" on every pick). Set true once Kiln can select in place.
-    private static readonly bool KilnSelectsInStorage = false;
+    // 1.2.7 to 1.4.x: off whatever the setting said, since Kiln couldn't select a stack in place in a storage cell (plain Items.Equip from
+    // a storage cell moves the stack into the first free backpack cell: "landed outside the storage" on every pick, kiln.log, 7 Dec 2026,
+    // Kiln 0.2.0-dev.32.26). Kiln 0.2.0-dev.32.30 added EquipOptions.InPlace (kiln#186, our report r37): the setting shows and works again
+    // whenever the running Kiln says it can (Items.InPlaceEquipsAvailable); on an older Kiln it stays hidden and ignored.
+    private static bool KilnSelectsInStorage => InPlaceEquips.Available;
 
     private bool ZeroSlotFor(EntityId player) => KilnSelectsInStorage && (_settings?.Value.ZeroSlot ?? false) && GrimoireNet.IsLocal(player);
 
@@ -436,7 +436,7 @@ public sealed class GrimoireMod : Mod
             {
                 Change(GrimoireSettings.ZeroSlotKey, zeroSlot);
             }
-            ui.Tooltip("The equipped spell or arrows stay in the grimoire instead of a backpack slot. Being tested: whether the game casts, uses up and keeps it after a reload. Host or solo only.");
+            ui.Tooltip("The equipped spell or arrows stay in the grimoire instead of a backpack slot. Being tested: whether the game casts, uses up and keeps it after a reload. Host or solo only. Needs Kiln 0.2.0-dev.32.30 or newer.");
         }
         BookKind kind = books[Math.Clamp(_shownTab, 0, books.Length - 1)].Kind;
         int slots = Setting(kind.SlotsKey, GrimoireRules.DefaultSlots);

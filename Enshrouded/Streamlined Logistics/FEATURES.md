@@ -2,11 +2,15 @@
 
 ## Gem Forge
 
-Show Linked Gems in Gem Forge is on by default and works independently of Craft From Linked Chests. Loose gems from linked chests appear in the forge’s Gems list for insertion, upgrading, or recycling. Your backpack pays the cost and receives recycled essence.
+Show Linked Gems in Gem Forge is on by default and works independently of Craft From Linked Chests. Loose gems from linked chests appear in the forge’s Gems list for insertion, upgrading, or recycling. Recycled essence goes to your backpack.
+
+With Craft From Linked Chests enabled and Kiln 0.2.0-dev.32.30 or newer, Archaic Essence in linked chests pays for inserting and upgrading, for your own gems and linked ones, at any Gem Forge (also one outside any base). Kiln uses the backpack and the current base’s Magic Chests first.
 
 ## Skill Resets
 
 With Craft From Linked Chests enabled, a Flame Altar skill reset or an individual skill refund can spend runes from linked chests. Kiln uses the backpack and the current base’s Magic Chests first, then takes the shortfall from linked chests. This requires Kiln 0.2.0-dev.31.18 or newer.
+
+On Kiln 0.2.0-dev.32.30 or newer, the Flame Altar’s own upgrade (Shroud Cores and other items) also takes the shortfall from linked chests.
 
 ## Station Auto Deposit
 

@@ -90,7 +90,8 @@ The same goes for :
 - **Building** - the Construction Hammer and the build menu.
 - **Lockpicks** - a lock opens with a pick held in a linked chest.
 - **Skill resets** - Flame Altar resets and refunds take their runes from linked chests.
-- **Gems** - loose gems show up in the Gem Forge, to insert, upgrade or recycle.
+- **Flame Altar upgrades** - the altar's own upgrade takes its Shroud Cores and other items from linked chests (Kiln 0.2.0-dev.32.30 or newer).
+- **Gems** - loose gems show up in the Gem Forge, to insert, upgrade or recycle, and the essence in linked chests pays for inserting and upgrading, at any forge, even one in the wilds (Kiln 0.2.0-dev.32.30 or newer).
 
 Your backpack and the current base’s chests are always used first, and each of these can be turned off.
 

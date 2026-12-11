@@ -6,11 +6,11 @@ namespace StreamlinedLogistics;
 public sealed class ChestSettings
 {
     [ConfigKey("showLinkedGemsInGemForge")]
-    [Comment("Show Linked Gems in Gem Forge. Use loose gems from linked chests at the Gem Forge. Your backpack pays the cost and receives recycled essence.")]
+    [Comment("Show Linked Gems in Gem Forge. Use loose gems from linked chests at the Gem Forge. Recycled essence goes to your backpack. With Craft From Linked Chests on Kiln 0.2.0-dev.32.30 or newer, linked essence also pays for inserting and upgrading.")]
     public bool ShowLinkedGemsInGemForge { get; set; } = true;
 
     [ConfigKey("craftFromLinkedChests")]
-    [Comment("Craft From Linked Chests. On: crafting at a station, an NPC or from your inventory uses what your linked chests hold, in any base, after your backpack and the base's own chests; the tinting screen offers their dyes. Needs Kiln 0.2.0-dev.30.6. On dev.31.18 or newer, linked runes also pay for Flame Altar skill resets and unlearning a skill.")]
+    [Comment("Craft From Linked Chests. On: crafting at a station, an NPC or from your inventory uses what your linked chests hold, in any base, after your backpack and the base's own chests; the tinting screen offers their dyes. Needs Kiln 0.2.0-dev.30.6. On dev.31.18 or newer, linked runes also pay for Flame Altar skill resets and unlearning a skill. On dev.32.30 or newer, linked chests also pay the Gem Forge's essence and the Flame Altar's own upgrade.")]
     public bool CraftFromLinkedChests { get; set; } = true;
 
     [ConfigKey("fillStationsFromLinkedChests")]

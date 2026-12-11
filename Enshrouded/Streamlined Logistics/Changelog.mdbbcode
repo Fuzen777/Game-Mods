@@ -10,6 +10,7 @@ Water - the refillable Water Pouch has its own category. A chest named Water tak
 Unknown Items - an item the category table doesn't know goes by its equipment slot, so a new ring lands in Rings and a new shield in Shields, not Armor.
 Auto-Name - new column in the Categories tab to keep Auto-Name Chests from naming chests for a category. Water starts off.
 Perennial Crops - with Perennial Crops 1.5.0, its Area Planting, Auto Replant and Seedling Warning can take and count seedlings in your linked chests.
+Gem Forge and Flame Altar - with Craft From Linked Chests and Kiln 0.2.0-dev.32.30 or newer, Archaic Essence in your linked chests pays for inserting and upgrading gems at any Gem Forge, also one in the wilds, and the Flame Altar's own upgrade takes its Shroud Cores and other items from your linked chests. Your backpack and the base's chests still pay first.
 ```
 
 ## 1.5.0

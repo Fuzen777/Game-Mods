@@ -50,6 +50,7 @@ If the lists only ever show the one you have equipped, Kiln’s HUD lists are of
 
 - **Spell Slots** and **Arrow Slots** - how many kinds the grimoire holds. 12 each by default, up to 32.
 - **Mod Enabled** - turn it off to get the game’s own lists back. The grimoire keeps what it holds.
+- **Zero Backpack Slots (Experimental)** - off by default, needs Kiln 0.2.0-dev.32.30 or newer. The equipped spell or arrows stay in the grimoire instead of a backpack slot. For the player hosting the world or playing alone.
 
 ---
 
@@ -57,7 +58,7 @@ If the lists only ever show the one you have equipped, Kiln’s HUD lists are of
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">The Equipped One Stays in Your Backpack</span></span>**
 
-*<span style="color: #d9534f">**This is a Kiln limitation**. Nothing I can do about that until the API allows a zero-slot solution.</span>*
+*<span style="color: #d9534f">**This was a Kiln limitation**. Kiln 0.2.0-dev.32.30 or newer allows a zero-slot solution : try the experimental **Zero Backpack Slots** setting (host or solo).</span>*
 
 The game only casts a spell or fires an arrow from your backpack or hotbar, so the equipped spell and the equipped arrows each keep one slot there. Switching swaps the new pick into that same slot. You can put the spell in your hotbar as a visual reminder of what you have equipped ; the spells you switch to will take its place.
 

@@ -792,9 +792,10 @@ internal sealed class Book : IDisposable
         Order(player).Items.Contains(item) || Stored(player, storage).Any(s => s.Stack.Item.Value == item);
 
     // Zero Backpack Slots (experimental, 1.2.6, off by default) ---------------------------------------------------------------
-    // Kiln's dev (GitHub issue 139): with nothing equipped, Items.Equip from a storage cell selects the stack where it lies, in the
-    // storage, and the game's debit reads the selected cell directly (Kiln docs/re/player-storage.md R4). Not yet seen in a real game:
-    // casting from it, using it up, cycling, and the choice after a reload. Every step is a plain move or equip, as in the classic way.
+    // Since 1.5.0 the storage equips use EquipOptions.InPlace (Kiln 0.2.0-dev.32.30, kiln#186): Kiln selects the stack where it lies in
+    // the storage (the game's SelectEquipment, no stack moved, zero backpack cells), and Items.Unequip clears such a selection in place.
+    // Only offered when Items.InPlaceEquipsAvailable (GrimoireMod.KilnSelectsInStorage). Not yet seen in a real game: casting or firing
+    // from it, using it up, cycling, the client HUD's highlight, and the choice after a reload.
 
     private bool ZeroSlot(EntityId player) => _zeroSlot(player);
 
@@ -820,7 +821,7 @@ internal sealed class Book : IDisposable
                 Log.Info($"{Tag} ({why}) zero-slot: {name} is no longer in the grimoire");
                 return;
             }
-            EquipResult swapped = await Items.Equip(player, stored.Stack.Slot, _kind.Slot, EquipOptions.None, stored.Stack.ItemEntity);
+            EquipResult swapped = await Items.Equip(player, stored.Stack.Slot, _kind.Slot, EquipOptions.InPlace, stored.Stack.ItemEntity);
             EquippedStack? now = Equipped(player, storage);
             Log.Info($"{Tag} ({why}) zero-slot: {name} x{stored.Stack.Count} in slot {stored.Index} swapped with {ItemName(equipped.Stack.Item)} in the storage -> {swapped}; now in {Where(now)}");
             AfterZeroSlotEquip(player, item, name, swapped, now);
@@ -858,7 +859,7 @@ internal sealed class Book : IDisposable
             Log.Info($"{Tag} ({why}) zero-slot: {name} is not in the grimoire");
             return;
         }
-        EquipResult on = await Items.Equip(player, stored.Stack.Slot, _kind.Slot, EquipOptions.None, stored.Stack.ItemEntity);
+        EquipResult on = await Items.Equip(player, stored.Stack.Slot, _kind.Slot, EquipOptions.InPlace, stored.Stack.ItemEntity);
         EquippedStack? now = Equipped(player, storage);
         Log.Info($"{Tag} ({why}) zero-slot: {name} x{stored.Stack.Count} in slot {stored.Index} ({stored.Stack.Slot}) equipped from the storage -> {on}; now in {Where(now)}");
         AfterZeroSlotEquip(player, item, name, on, now);
