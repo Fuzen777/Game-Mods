@@ -45,6 +45,9 @@ public sealed partial class PerennialCropsMod : Mod
     private ModConfig<CropSettings>? _crops;
     private ModConfig<HarvestSettings>? _harvest;
     private CropSettings? _bootCrops;
+    // Joined to a Kiln server: the server's crop settings differ from the ones this game started with (they wait for a restart here).
+    private volatile bool _serverCropsDiffer;
+    private bool _serverCropsSeen;
     private HashSet<string> _perennialStages = new HashSet<string>(StringComparer.Ordinal);
     private bool? _harvestReady;
     private bool _missingLogged;
@@ -310,6 +313,33 @@ public sealed partial class PerennialCropsMod : Mod
         _harvestReady = _perennialStages.Count > 0;
         Log.Info($"area harvest ready: {_perennialStages.Count} perennial crop kinds");
         return _harvestReady.Value;
+    }
+
+    /// <summary>The server's crop settings reached this game: the ones that differ from this game's wait for a restart (they are [RequiresRestart]).</summary>
+    [Subscribe]
+    private void OnConfigChanged(ConfigChangedEvent e)
+    {
+        if (e.Source == ConfigChangeSource.Server && ReferenceEquals(e.Config, _crops) && e.Config.ServerValues.Count > 0)
+        {
+            _serverCropsSeen = true;
+            _serverCropsDiffer = e.PendingRestart.Count > 0;
+        }
+    }
+
+    /// <summary>Follows every apply of the server's values: one that changed nothing here raised no ConfigChangedEvent, so the crops match; leaving
+    /// the server brings this game's own back.</summary>
+    [Subscribe]
+    private void OnConfigSynced(ConfigSyncedEvent e)
+    {
+        if (!ReferenceEquals(e.Config, _crops))
+        {
+            return;
+        }
+        if (e.Restored || !_serverCropsSeen)
+        {
+            _serverCropsDiffer = false;
+        }
+        _serverCropsSeen = false;
     }
 
     [Subscribe]
@@ -1057,6 +1087,16 @@ public sealed partial class PerennialCropsMod : Mod
     private const float ColumnGap = 24f;
     private const string WindowPlacementId = "settings-columns";
     private static readonly UiWidgetOptions Compact = new() { Compact = true };
+    private static readonly UiWidgetOptions CompactDisabled = new() { Compact = true, Disabled = true };
+
+    // An entry that holds the server's value can't be changed while connected: drawn disabled.
+    private static UiWidgetOptions OptionsFor(ConfigFile? file, string key) => file?.IsFromServer(key) == true ? CompactDisabled : Compact;
+
+    private static void ServerNote(UiDraw ui)
+    {
+        ui.TextDisabled("Set By The Server");
+        ui.Tooltip("You joined a server: its settings apply and can't be changed here. They come back to yours when you leave.");
+    }
     private static readonly UiSliderScale TimeScale = UiSliderScale.Log(CropSettings.MinSeconds, CropSettings.MaxSeconds);
 
     // Slider values shown while dragged or on their way to the config (render thread only).
@@ -1107,7 +1147,14 @@ public sealed partial class PerennialCropsMod : Mod
 
     private void DrawCropsAndHarvest(UiDraw ui, CropSettings crops, HarvestSettings harvest)
     {
+        // Joined to a Kiln server: its crop and harvest settings run here and can't be changed (they are [Synced]).
+        bool serverCrops = _crops?.ServerValues.Count > 0;
+        bool serverHarvest = _harvest?.ServerValues.Count > 0;
         ui.SectionDivider("Crops");
+        if (serverCrops)
+        {
+            ServerNote(ui);
+        }
         Toggle(ui, _crops, "enabled", "Mod Enabled", crops.Enabled, "Off: every crop is the game's own again and area harvest is off.");
         bool regrow = crops.CropsRegrow;
         Toggle(ui, _crops, "cropsRegrow", "Crops Regrow", regrow, "Planted crops keep producing after harvest. Off: crops are used up when harvested and need replanting, as in the game. Area harvest still works.");
@@ -1124,13 +1171,23 @@ public sealed partial class PerennialCropsMod : Mod
         {
             ui.TextDisabled("Applies With Crops Regrow On");
         }
-        if (_bootCrops != null && !SameCrops(_bootCrops, crops))
+        bool differs = _bootCrops != null && !SameCrops(_bootCrops, crops);
+        if (serverCrops && (_serverCropsDiffer || differs))
+        {
+            ui.Text(new Color(255, 190, 80, 255), "Server Uses Other Crop Settings");
+            ui.Tooltip("The server started with other crop settings than this game, which shows the ones it started with. Crops can look or regrow wrongly here. Leave the server, set the same crop settings as the server's, then restart the game.");
+        }
+        else if (differs)
         {
             ui.Text(new Color(255, 190, 80, 255), "Restart The Game To Apply");
         }
 
         ui.SectionDivider("Harvest");
-        Toggle(ui, _harvest, "areaHarvest", "Area Harvest", harvest.AreaHarvest, "Harvesting a planted crop by hand also harvests the ripe ones around it, in a world you host.");
+        if (serverHarvest)
+        {
+            ServerNote(ui);
+        }
+        Toggle(ui, _harvest, "areaHarvest", "Area Harvest", harvest.AreaHarvest, "Harvesting a planted crop by hand also harvests the ripe ones around it. On a server, the server's setting applies.");
         Toggle(ui, _harvest, "harvestAnyCrop", "Harvest Any Crop", harvest.HarvestAnyCrop, "Off: only crops of the kind you harvested.");
         Toggle(ui, _harvest, "hitPlants", "Hit Plants (Experimental)", harvest.HitPlants, "Harvesting a planted Aloe, cactus, yucca, bush or bamboo with a hit also hits the ripe ones around it.");
         Toggle(ui, _harvest, "fellTrees", "Fell Trees (Experimental)", harvest.FellTrees, "Felling a planted tree also fells the grown planted trees around it.");
@@ -1139,6 +1196,10 @@ public sealed partial class PerennialCropsMod : Mod
             (float)HarvestRules.MinAreaMeters, (float)HarvestRules.MaxAreaMeters, 1f, "%.0f m", v => (double)v, "Side length of the square around the crop you harvest.");
 
         ui.SectionDivider("Replanting");
+        if (serverHarvest)
+        {
+            ServerNote(ui);
+        }
         Toggle(ui, _harvest, "autoReplant", "Auto Replant", harvest.AutoReplant, "With Crops Regrow off: a harvested crop is replanted in its spot with one of its seedlings, from your backpack first. No seedling: the spot stays empty.");
         Toggle(ui, _harvest, "replantFromLinkedChests", "Replant From Linked Chests", harvest.ReplantFromLinkedChests, "With Streamlined Logistics: Auto Replant takes the seedling from your linked chests when your backpack has none.");
         Toggle(ui, _harvest, "replantFromBaseStorage", "Replant From Base Storage", harvest.ReplantFromBaseStorage, "Auto Replant takes the seedling from the storage of the crop's base when your backpack and linked chests have none.");
@@ -1204,7 +1265,7 @@ public sealed partial class PerennialCropsMod : Mod
     private void Toggle(UiDraw ui, ConfigFile? file, string key, string label, bool current, string tip)
     {
         bool on = current;
-        if (ui.Toggle(label, ref on, Compact))
+        if (ui.Toggle(label, ref on, OptionsFor(file, key)))
         {
             Change(file, key, on);
         }
@@ -1214,7 +1275,7 @@ public sealed partial class PerennialCropsMod : Mod
     private void TimeSlider(UiDraw ui, ConfigFile? file, string key, string label, int current, string tip)
     {
         float value = Shown(key, current);
-        bool changed = ui.ValueSlider(label, ref value, TimeScale, 1f, "%.0f s", Compact);
+        bool changed = ui.ValueSlider(label, ref value, TimeScale, 1f, "%.0f s", OptionsFor(file, key));
         Commit(ui, file, key, changed, value, v => (int)Math.Round(v));
         ui.Tooltip(tip);
     }
@@ -1223,7 +1284,7 @@ public sealed partial class PerennialCropsMod : Mod
         Func<float, object> convert, string tip)
     {
         float value = Shown(key, current);
-        bool changed = ui.ValueSlider(label, ref value, min, max, step, format, Compact);
+        bool changed = ui.ValueSlider(label, ref value, min, max, step, format, OptionsFor(file, key));
         Commit(ui, file, key, changed, value, convert);
         ui.Tooltip(tip);
     }
@@ -1259,7 +1320,7 @@ public sealed partial class PerennialCropsMod : Mod
 
     private void Change(ConfigFile? file, string key, object value)
     {
-        if (file == null)
+        if (file == null || file.IsFromServer(key))
         {
             return;
         }

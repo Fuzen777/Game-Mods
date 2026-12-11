@@ -3,40 +3,47 @@ using Kiln;
 namespace PerennialCrops;
 
 /// <summary>The crop settings: kiln config perennial-crops.json in the profile's config folder. They shape the game's data before it starts, so a
-/// change applies at the next start of the game. A player who joins needs the host's values.</summary>
+/// change applies at the next start of the game. A player who joins needs the server's values: they are [Synced], so a joined Kiln game sees them
+/// (read-only), and the settings window warns when they differ from the ones this game started with.</summary>
 public sealed class CropSettings
 {
     public const int MinSeconds = 1;
     public const int MaxSeconds = 86400;
     public const int DefaultSeconds = 600;
 
+    [Synced]
     [ConfigKey("enabled")]
     [Comment("Mod Enabled. Planted crops keep producing after harvest. Off: every crop is the game's own again and area harvest is off. Applies at the next start of the game.")]
     [RequiresRestart]
     public bool Enabled { get; set; } = true;
 
+    [Synced]
     [ConfigKey("cropsRegrow")]
     [Comment("Crops Regrow. Planted crops keep producing after harvest. Off: crops are used up when harvested and need replanting, as in the game, and area harvest still works. Applies at the next start of the game.")]
     [RequiresRestart]
     public bool CropsRegrow { get; set; } = true;
 
+    [Synced]
     [ConfigKey("syncGrowthTime")]
     [Comment("Sync Growth Time. Every planted crop and tree takes Growth Time to ripen. Off: each keeps the game's own growth time. Applies at the next start of the game.")]
     [RequiresRestart]
     public bool SyncGrowthTime { get; set; } = false;
 
+    [Synced]
     [ConfigKey("growthSeconds")]
     [Comment("Growth Time (s). With Sync Growth Time on, how long a planted crop or tree takes from planting to ripe, before soil and world growth speed. Applies at the next start of the game.")]
     [Range(MinSeconds, MaxSeconds)]
     [RequiresRestart]
     public int GrowthSeconds { get; set; } = DefaultSeconds;
 
+    [Synced]
     [ConfigKey("regrowthSeconds")]
     [Comment("Regrowth Time (s). How long a harvested crop takes to produce again. Applies at the next start of the game.")]
     [Range(MinSeconds, MaxSeconds)]
     [RequiresRestart]
     public int RegrowthSeconds { get; set; } = DefaultSeconds;
 
+    [Synced]
     [ConfigKey("hideWhileRegrowing")]
     [Comment("Hide While Regrowing. A harvested crop hides its ripe model until it has produce again. Applies at the next start of the game.")]
     [RequiresRestart]
@@ -110,33 +117,41 @@ public sealed class PlantingSettings
     public bool SeedlingToasts { get; set; } = true;
 }
 
-/// <summary>The area harvest settings: kiln config perennial-crops-server.json, used by the world's host while playing.</summary>
+/// <summary>The area harvest settings: kiln config perennial-crops-server.json, used by the world's server (a dedicated server, or the game that
+/// hosts) while playing. [Synced]: a joined Kiln game shows the server's values, read-only.</summary>
 public sealed class HarvestSettings
 {
+    [Synced]
     [ConfigKey("areaHarvest")]
     [Comment("Area Harvest. Harvesting a planted crop by hand also harvests the ripe ones of the same kind around it.")]
     public bool AreaHarvest { get; set; } = true;
 
+    [Synced]
     [ConfigKey("harvestAnyCrop")]
     [Comment("Harvest Any Crop. Area harvest takes every ripe planted crop around, whatever its kind.")]
     public bool HarvestAnyCrop { get; set; } = false;
 
+    [Synced]
     [ConfigKey("hitPlants")]
     [Comment("Hit Plants (Experimental). Harvesting a planted Aloe, cactus, yucca, bush or bamboo with a hit also hits the ripe ones of the same kind around it.")]
     public bool HitPlants { get; set; } = true;
 
+    [Synced]
     [ConfigKey("fellTrees")]
     [Comment("Fell Trees (Experimental). Felling a planted tree also fells the grown planted trees of the same kind around it.")]
     public bool FellTrees { get; set; } = false;
 
+    [Synced]
     [ConfigKey("autoReplant")]
     [Comment("Auto Replant. With Crops Regrow off, a harvested planted crop is replanted in its spot with one of its seedlings, taken from the backpack of the player who harvested it. No seedling: the spot stays empty.")]
     public bool AutoReplant { get; set; } = false;
 
+    [Synced]
     [ConfigKey("replantFromLinkedChests")]
     [Comment("Replant From Linked Chests. With Streamlined Logistics, Auto Replant takes the seedling from the linked chests when the backpack has none.")]
     public bool ReplantFromLinkedChests { get; set; } = true;
 
+    [Synced]
     [ConfigKey("replantFromBaseStorage")]
     [Comment("Replant From Base Storage. Auto Replant takes the seedling from the storage of the crop's base when the backpack and the linked chests have none.")]
     public bool ReplantFromBaseStorage { get; set; } = true;
@@ -145,19 +160,23 @@ public sealed class HarvestSettings
     public const int MaxConfirmSeconds = 30;
     public const int DefaultConfirmSeconds = 5;
 
+    [Synced]
     [ConfigKey("seedlingWarning")]
     [Comment("Seedling Warning. With Auto Replant on, harvesting a planted crop by hand when you lack the seedlings to replant all it would take (area harvest included) is refused once with a warning; harvest it again within Confirm Window to go ahead.")]
     public bool SeedlingWarning { get; set; } = true;
 
+    [Synced]
     [ConfigKey("confirmSeconds")]
     [Comment("Confirm Window (s). How long after a Seedling Warning harvesting the same crop again goes ahead.")]
     [Range(MinConfirmSeconds, MaxConfirmSeconds)]
     public int ConfirmSeconds { get; set; } = DefaultConfirmSeconds;
 
+    [Synced]
     [ConfigKey("protectGrowingCrops")]
     [Comment("Protect Growing Crops. Other mods (Kiln Auto Loot, area harvest mods) can't harvest a planted crop before it is ripe, which would destroy it. Your own hand harvest still can.")]
     public bool ProtectGrowingCrops { get; set; } = true;
 
+    [Synced]
     [ConfigKey("areaSizeMeters")]
     [Comment("Harvest Area Size (m). Side length of the square around the crop you harvest.")]
     [Range(HarvestRules.MinAreaMeters, HarvestRules.MaxAreaMeters, 1)]

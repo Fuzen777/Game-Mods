@@ -420,16 +420,19 @@ public sealed partial class PerennialCropsMod
     }
 
     /// <summary>The soils the seedling takes, from the game's item data (tick thread); null when unreadable.</summary>
-    private SeedlingFacts FactsOf(ItemInfo item)
+    private SeedlingFacts FactsOf(ItemInfo item) => FactsOf(item.Id.Value, item.Name);
+
+    /// <summary>The soils the seedling takes, by item id: a joined game has no world items, only the game's data (tick thread).</summary>
+    private SeedlingFacts FactsOf(uint itemId, string? name)
     {
-        if (_seedlingFacts.TryGetValue(item.Id.Value, out SeedlingFacts? known))
+        if (_seedlingFacts.TryGetValue(itemId, out SeedlingFacts? known))
         {
             return known;
         }
         List<uint>? soil = null;
         try
         {
-            if (Content.GameDataAvailable && Content.ItemData.Get(item.Id.Value) is GameDataEntry data
+            if (Content.GameDataAvailable && Content.ItemData.Get(itemId) is GameDataEntry data
                 && data.GetJson("equipment.cursorConfig.allowedVoxels") is JsonNode node && (node["value"] ?? node) is JsonArray array)
             {
                 soil = array.Select(v => v?["soilMaterialId"]?.GetValue<double>()).Where(v => v != null).Select(v => (uint)v!.Value).ToList();
@@ -438,11 +441,11 @@ public sealed partial class PerennialCropsMod
         catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException
                                        || error is KeyNotFoundException || error is FormatException)
         {
-            Log.Debug($"area planting: {item.Name}'s placement data not read ({error.Message}); any soil");
+            Log.Debug($"area planting: {name ?? itemId.ToString(CultureInfo.InvariantCulture)}'s placement data not read ({error.Message}); any soil");
         }
         var facts = new SeedlingFacts(soil is { Count: > 0 } ? soil : null);
-        _seedlingFacts[item.Id.Value] = facts;
-        Log.Info($"area planting: {item.Name}: {(facts.AllowedSoil == null ? "soil not known" : facts.AllowedSoil.Count + " soils")}");
+        _seedlingFacts[itemId] = facts;
+        Log.Info($"area planting: {name ?? itemId.ToString(CultureInfo.InvariantCulture)}: {(facts.AllowedSoil == null ? "soil not known" : facts.AllowedSoil.Count + " soils")}");
         return facts;
     }
 
@@ -995,9 +998,12 @@ public sealed partial class PerennialCropsMod
         {
             name = null;
         }
+        // A game that joined another's world (a dedicated server, a co-op host) has no world items: Items.Get answers null there, which hid
+        // the preview, Snap To Rows and the plant-around press until 1.4.15. The game's own catalog knows every item on any side.
+        name ??= GameItemCatalog.Get(id)?.DebugName;
         if (name != null)
         {
-            // Not known yet (the world's items load a few seconds in, and a joined game may never have them): asked again next time.
+            // Not known yet (the world's items load a few seconds in, the catalog once the game's data is read): asked again next time.
             _itemNames[id.Value] = name;
         }
         return name;
@@ -1116,10 +1122,9 @@ public sealed partial class PerennialCropsMod
                 {
                     try
                     {
-                        if (Items.Get(held) is ItemInfo item)
-                        {
-                            _allowedSoils[held.Value] = FactsOf(item).AllowedSoil;
-                        }
+                        // A joined game has no world items: the soils are read from the game's data by the item's id.
+                        _allowedSoils[held.Value] = Items.Available && Items.Get(held) is ItemInfo item ? FactsOf(item).AllowedSoil
+                            : FactsOf(held.Value, NameOf(held)).AllowedSoil;
                     }
                     catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException)
                     {

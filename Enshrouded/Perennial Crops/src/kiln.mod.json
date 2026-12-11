@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.4.14",
+  "version": "1.4.15",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included, and planting a seedling plants the spots around it. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -25,6 +25,14 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.4.15",
+      "date": "2026-12-11",
+      "notes": [
+        "Dedicated servers - a player who joined another's world (a dedicated server or a co-op host) now gets the Area Planting preview, Snap To Rows and planting around a crop again.",
+        "Settings window - on a server, the Harvest and Crop settings are the server's, shown greyed out with Set By The Server. Server Uses Other Crop Settings warns when yours differ from the server's: set the same and restart the game."
+      ]
+    },
     {
       "version": "1.4.14",
       "date": "2026-12-11",
