@@ -148,7 +148,7 @@ Check(SpellCatalog.SpecialWindowSpells.Count == 8 && SpellCatalog.SpecialWindowS
 Check(SpellCatalog.SpecialWindowSpells.Count(card => card.Lines.Any(line => line.Label == "Special Area")) == 6, "Special Area on every card but the Wand's and the Pickaxe's");
 Check(SpellCatalog.Settings.Where(setting => setting.Group == SpellCatalog.GroupSpecials).All(setting => SpellCatalog.GeneralKeyFor(setting) == null && setting.Default == 1), "the specials start at x1 and no General card touches them");
 SettingInfo fellingAxeArea = SpellCatalog.Setting(SpellCatalog.FellingAxeSpecialAreaKey);
-Check(fellingAxeArea.Maximum >= 4 && SpellRules.Snap(fellingAxeArea, 4) == 4 && SpellRules.Snap(fellingAxeArea, 2.5) == 2.5, "Focus Gain's Felling Axe Special Range (1 to 4, steps of 0.5) fits the Felling Axe's Special Area as it is");
+Check(fellingAxeArea.Maximum >= 4 && SpellRules.Snap(fellingAxeArea, 4) == 4 && SpellRules.Snap(fellingAxeArea, 2.5) == 2.5, "Focus Tweaks' (formerly Focus Gain) Felling Axe Special Range (1 to 4, steps of 0.5) fits the Felling Axe's Special Area as it is");
 foreach ((string item, string card) in new[] { ("Weapon_T1_1H_Sword_01", "1H Weapons"), ("Weapon_T3_2H_GreatSword_02", "Greatsword"), ("Weapon_T2_2H_Hammer_01", "Hammer & Greataxe"),
     ("Weapon_T4_2H_Daggers_01", "Daggers"), ("Weapon_T1_2H_Bow_01", "Bow"), ("Weapon_T2_1H_Wand_01", "Wand"), ("Tool_T0_Axe_Stone_Grassland", "Felling Axe"), ("Tool_T3_Pickaxe_Iron", "Pickaxe") })
 {

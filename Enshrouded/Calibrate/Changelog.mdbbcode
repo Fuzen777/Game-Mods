@@ -7,7 +7,7 @@ lintDisable: [ MD041 ]
 Specials Tab - a new tab right after Arrows, with a card for each weapon's special ability: 1H Weapons, Greatsword, Hammer & Greataxe, Daggers, Bow, Wand, Felling Axe and Pickaxe. Each has Special Damage, and all but the Pickaxe change its area.
 1H Weapons Special - Blade Speed and Blade Lifetime for the blade the whirlwind throws.
 Wand Special - Vortex Duration, Vortex Tick Rate and Vortex Radius.
-Felling Axe Special - Special Area replaces Focus Gain's Felling Axe Special Range. The first time Calibrate runs, it takes over the value you had in Focus Gain.
+Felling Axe Special - Special Area replaces the Felling Axe Special Range of Focus Tweaks (formerly Focus Gain). The first time Calibrate runs, it takes over the value you had in Focus Tweaks.
 Lightning Channel - three new settings: Hit Range (how far away the first target can be, up to x4), Jump Radius (the area around the target that each pulse also hits) and Tick Rate (how often it pulses). Each pulse pays its own mana, so a faster Tick Rate drains mana faster too; lower its Mana Cost to compensate. They apply to your next cast.
 Poison Arrows - new Poison DoT Damage setting, up to x100: the damage of each tick of the poison the arrows leave.
 Spells and Arrows Tabs - radii, ranges, durations, cast times, speeds and tick rates now show what they give after the + button, as the Gems tab does: "= 7.4 m", "= Every 0.25 s". Where a spell's tiers differ, it shows the range: "= 3.2–5 m".

@@ -1944,7 +1944,7 @@ public sealed class SpellSettings
     public double FellingAxeSpecialDamageMultiplier { get; set; } = 1;
 
     [ConfigKey("fellingAxeSpecialAreaMultiplier")]
-    [Comment("Felling Axe Special Area. How far around you the whirl reaches (the game's 3 m). Was Focus Gain's Felling Axe Special Range. Step 0.05.")]
+    [Comment("Felling Axe Special Area. How far around you the whirl reaches (the game's 3 m). Was the Felling Axe Special Range of Focus Tweaks (formerly Focus Gain). Step 0.05.")]
     [Range(SpellRules.MinSpecialArea, SpellRules.MaxSpecialArea, SpellRules.SpecialStep)]
     public double FellingAxeSpecialAreaMultiplier { get; set; } = 1;
 

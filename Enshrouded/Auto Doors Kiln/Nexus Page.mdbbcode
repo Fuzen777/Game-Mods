@@ -32,10 +32,12 @@ Inside a Flame Altar’s area, doors open when you, a survivor or your build cam
 
 Look at a door and press **<span style="color: #3e9974">Shift + MMB</span>** (**<span style="color: #3e9974">LB + Y</span>** on a controller) to change its mode. Each press moves to the next one, and a message tells you which it is now.
 
-- **Everyone** (default) - players, the build camera, survivors, and animals if you turned them on.
-- **Players** - players and the build camera.
-- **Players &amp; Survivors** - everyone but animals.
-- **Manual** - the mod leaves that door alone.
+| Label                   | Details                                                    |
+| ----------------------- | ---------------------------------------------------------- |
+| Everyone                | Players \| Build Camera \| Survivors \| Animals (optional) |
+| Players                 | Players \| Build Camera                                    |
+| Players &amp; Survivors | Same as Everyone, always excluding Animals.                |
+| Manual                  | Mod doesn’t touch that door.                               |
 
 Modes are saved per world. A door set to anything but Everyone shows its mode under the crosshair when you look at it (**Door Mode Label**, on by default).
 

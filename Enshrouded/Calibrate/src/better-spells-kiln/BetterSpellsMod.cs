@@ -2222,9 +2222,9 @@ public sealed partial class BetterSpellsMod : Mod
         }
     }
 
-    // Focus Gain's Felling Axe Special Range (up to 2.2.0) moved here as the Felling Axe card's Special Area (1.7.7): taken over once,
-    // the first time 1.7.7 runs, when Calibrate's own value is still the default. Focus Gain 2.2.1 no longer knows the key, but Kiln keeps
-    // keys a mod does not know, so it is read from Focus Gain's settings file. A marker in the mod's data folder says it was done.
+    // Focus Tweaks' Felling Axe Special Range (Focus Gain up to 2.2.0; renamed Focus Tweaks in 2.3.0) moved here as the Felling Axe card's Special Area (1.7.7): taken over once,
+    // the first time 1.7.7 runs, when Calibrate's own value is still the default. Focus Gain 2.2.1 and Focus Tweaks no longer know the key, but Kiln keeps
+    // keys a mod does not know, so it is read from its settings file (still focus-gain.json, the mod id kept). A marker in the mod's data folder says it was done.
     private void ImportFocusGainRange()
     {
         try
@@ -2253,7 +2253,7 @@ public sealed partial class BetterSpellsMod : Mod
             }
             else if (!SpellRules.Same(StoredValue(setting), setting.Default))
             {
-                outcome = string.Create(CultureInfo.InvariantCulture, $"already set to {setting.Format(StoredValue(setting))}, Focus Gain's x{range.Value:0.##} left alone");
+                outcome = string.Create(CultureInfo.InvariantCulture, $"already set to {setting.Format(StoredValue(setting))}, Focus Tweaks' x{range.Value:0.##} left alone");
             }
             else
             {
@@ -2262,7 +2262,7 @@ public sealed partial class BetterSpellsMod : Mod
                 {
                     return;
                 }
-                outcome = string.Create(CultureInfo.InvariantCulture, $"took over Focus Gain's Felling Axe Special Range x{range.Value:0.##} as {setting.Format(imported)}");
+                outcome = string.Create(CultureInfo.InvariantCulture, $"took over Focus Tweaks' Felling Axe Special Range x{range.Value:0.##} as {setting.Format(imported)}");
             }
             Log.Info("Felling Axe Special Area: " + outcome);
             System.IO.Directory.CreateDirectory(Context.DataDirectory);
@@ -2270,7 +2270,7 @@ public sealed partial class BetterSpellsMod : Mod
         }
         catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
         {
-            Log.Warn($"Felling Axe Special Area: Focus Gain's range not taken over: {error.Message}");
+            Log.Warn($"Felling Axe Special Area: Focus Tweaks' range not taken over: {error.Message}");
         }
     }
 

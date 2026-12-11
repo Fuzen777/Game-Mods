@@ -2,7 +2,7 @@ using Kiln;
 
 namespace FocusGain;
 
-/// <summary>The player's settings: kiln config focus-gain.json in the profile's config folder, changed in the Kiln menu (Mods, Focus Gain)
+/// <summary>The player's settings: kiln config focus-gain.json in the profile's config folder, changed in the Kiln menu (Mods, Focus Tweaks)
 /// or by saving the file. Every setting applies while playing: focus to the next hit, costs to the next special.
 /// Focus (the game's SpecialAbility attribute) is what fills the special ability bar.</summary>
 public sealed class FocusSettings

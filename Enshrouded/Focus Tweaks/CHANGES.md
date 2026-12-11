@@ -1,8 +1,10 @@
-# Focus Gain
+# Focus Tweaks
 
 Kiln mod (since 2.0.0) that makes felling axes, pickaxes and weapons give more focus per hit, so their special abilities are ready sooner, can make specials cheaper and gives focus for kills. Source in `src\focus-gain-kiln` (id `focus-gain`), built by `Scripts\Build-Kiln.ps1` (`-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher). Up to 1.0.5 it was a Shroudforge Lua mod (id `tool-focus`, called Tool Focus until 1.0.1); that source stays in `src\tool-focus`, with its test in `tests` and its Vortex zips in `dist`. Nexus page text in `Nexus Page.mdbbcode`.
 
 ## 2.3.0
+
+- **Renamed Focus Tweaks** (asked 11 Dec 2026): folder, manifest name, Kiln menu entry and Nexus page. The mod id `focus-gain`, its update slug (tag `enshrouded/focus-gain/v{version}`, asset `focus-gain-{version}.zip`), the settings file `focus-gain.json`, `src\focus-gain-kiln` and `FocusGain.dll` keep the old name, so players' settings and update checks carry over. Older entries below keep the name Focus Gain.
 
 - **Ready Sound and Ready Glow** (the user's test and choice, 11 Dec 2026: a cheaper special fires with part of a bar, but nothing says it is ready; of the options, the user picked the game's sound and glow, with no change to the bar). The game signals a ready special only at a full bar: the HUD's `FbUiSoundsHud.specialAbilityFull` sound (`c56b153d-…`) and the player template's `SpecialAbilityChargeFx` (notifier `ba663a7a-…`, VFX `8822f231-…` on the root), both on reaching the maximum. `ReadySignal.cs` (client) reads the local player's focus every 100 ms on the render frame (Kiln's last tick copy, `PlayerStates.Read`), picks the tool cost when `GameInput.HeldItem` is a felling axe or pickaxe and the weapon cost otherwise, plays the sound through Kiln.Audio when focus reaches the cost, and shows the VFX through Kiln.Vfx (`PlayOn`, until stopped) while focus covers it. Both stop at the maximum, where the game's own take over, and nothing runs while both Special Cost Multipliers are 1 or on a dedicated server. Two settings, **Ready Sound** and **Ready Glow**, on by default. The VFX plays without the notifier's own start parameters (16 words Kiln can't pass by name), so its colour or size may differ from the game's. Built on the PC; not seen in game yet.
 

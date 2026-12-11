@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-Builds Focus Gain, a Kiln mod, and packs it for the Kiln Launcher.
+Builds Focus Tweaks (Focus Gain until 2.3.0), a Kiln mod, and packs it for the Kiln Launcher.
 
 .DESCRIPTION
-Focus Gain (src\focus-gain-kiln, id focus-gain) changes focus per hit and special costs through Kiln's game data
+Focus Tweaks (src\focus-gain-kiln, id focus-gain, kept from its Focus Gain name) changes focus per hit and special costs through Kiln's game data
 service while playing. Its settings are in the Kiln menu and in the kiln config focus-gain.json.
 
 The script builds the mod against Kiln's assemblies in <game>\kiln\host and puts the mod folder in dist\kiln\focus-gain

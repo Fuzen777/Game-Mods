@@ -3,12 +3,14 @@ bbcodeFormat: nexus
 ---
 <div style="text-align: center">
 
-# <span style="color: #e6a050"><span style="font-family: Comic Sans MS">Focus Gain</span></span>
+# <span style="color: #e6a050"><span style="font-family: Comic Sans MS">Focus Tweaks</span></span>
 
 </div>
 <div style="text-align: center">
 
 *<span style="color: #e6a050"><span style="font-family: Comic Sans MS">For those who finish every RPG with 99 unused potions.</span></span>*
+
+*<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Formerly Focus Gain</span></span>*
 
 </div>
 
@@ -16,11 +18,13 @@ bbcodeFormat: nexus
 
 > *<span style="font-family: Comic Sans MS">The source code for all my Enshrouded mods is available on [GitHub](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)</span>*
 
+> <span style="font-family: Comic Sans MS">Felling Axe Special range moved to [Calibrate](https://www.nexusmods.com/enshrouded/mods/408).</span>
+
 </div>
 
 Focus gain is so low in vanilla that it led me into that "might be useful later" mentality. You know, the same one that makes you keep your potions in an RPG because you never know when you might *Really*™ need them.
 
-So Focus Gain fills the bar twice as fast with felling axes, pickaxes and melee weapons, and a special only costs a quarter of what it used to. Specials become something you actually use while you chop, mine and fight.
+So Focus Tweaks fills the bar twice as fast with felling axes, pickaxes and melee weapons, and a special only costs a quarter of what it used to. Specials become something you actually use while you chop, mine and fight.
 
 ---
 
@@ -30,15 +34,11 @@ So Focus Gain fills the bar twice as fast with felling axes, pickaxes and melee 
 
 - **Felling axes and pickaxes** - 6 focus per hit instead of 3.
 - **Melee weapons** - 6 to 10 focus per hit instead of 3 to 5, depending on the weapon. Unarmed hits count too. Bows and magic stay vanilla by default.
-- **Cheaper specials** - **Weapon Special Cost Multiplier** and **Tool Special Cost Multiplier** lower what a special costs. A quarter of the normal cost by default.
+- **Cheaper specials** - **Weapon Special Cost Multiplier** and **Tool Special Cost Multiplier** lower what a special costs. A quarter of the normal cost by default. This allows you to bank specials.
 - **Focus On Kill** - 40 by default (0 turns it off). The killing blow on an enemy or an animal gives you that much focus. Only in single-player or a world you host.
 - **Ready Sound** and **Ready Glow** - the game only plays its focus-full sound and shows its charged glow at a full bar, which isn’t much help once specials are cheaper. With these on (the default), you get both as soon as your focus covers the special in your hand.
 
-Each kind of gear has its own focus multiplier, up to ×20 (×1 is vanilla) : felling axes, pickaxes, melee weapons, bows, magic (staffs and wands) and unarmed. Everything is in Kiln’s menu (**Mods**, **Focus Gain**) and applies while you play.
-
-### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Axe Special</span></span>**
-
-The felling axe’s spin range moved to [Calibrate](https://www.nexusmods.com/enshrouded/mods/408) (1.8.0 or newer), as the Felling Axe’s Special Area on its Specials tab, where every other weapon special got its own settings too. If you had changed it here, Calibrate picks up your value the first time it runs.
+Each kind of gear has its own focus multiplier, up to ×20 (×1 is vanilla) : felling axes, pickaxes, melee weapons, bows, magic (staffs and wands) and unarmed. Everything is in Kiln’s menu (**Mods**, **Focus Tweaks**) and applies while you play.
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Configuration</span></span>**
 

@@ -7,7 +7,7 @@ using Kiln;
 namespace FocusGain;
 
 /// <summary>
-/// Focus Gain on Kiln (2.0.0; Shroudforge Lua mod tool-focus until 1.0.5). Every value is changed through Kiln's game data service as
+/// Focus Tweaks on Kiln (Focus Gain until 2.3.0; Kiln since 2.0.0; Shroudforge Lua mod tool-focus until 1.0.5). Every value is changed through Kiln's game data service as
 /// this mod's layer over the game's own value: a setting at its neutral value gives the layer back, and unloading the mod gives back
 /// all of them. Applies at every world load and at every settings change, on the tick thread.
 /// <list type="bullet">

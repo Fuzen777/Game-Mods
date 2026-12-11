@@ -95,7 +95,7 @@ Each weapon type’s special ability has its own card : 1H Weapons, Greatsword
 
 - **1H Weapons** - Blade Speed and Blade Lifetime for the blade the whirlwind throws.
 - **Wand** - Vortex Duration, Vortex Tick Rate and Vortex Radius.
-- **Felling Axe** - useful to cut down whole forests or break items in an outpost without making it a chore. Its Special Area used to be Focus Gain’s Felling Axe Special Range ; if you had changed it there, Calibrate picks up your value the first time it runs.
+- **Felling Axe** - useful to cut down whole forests or break items in an outpost without making it a chore. Its Special Area used to be the Felling Axe Special Range of Focus Tweaks (formerly Focus Gain) ; if you had changed it there, Calibrate picks up your value the first time it runs.
 
 ###**<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Gems</span></span>**
 

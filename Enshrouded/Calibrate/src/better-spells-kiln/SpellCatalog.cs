@@ -376,7 +376,7 @@ public static class SpellCatalog
     /// <summary>The wand's implosion, one per element (2 s, hits every 0.5 s: the program's default WaitTime, which the templates leave unset).</summary>
     public static readonly Regex WandImplosionTemplate = new Regex(@"^Explosion_Player_SpecialAbility_Wand_Implosion_", RegexOptions.CultureInvariant);
     public const double WandImplosionDefaultInterval = 0.5;
-    /// <summary>Focus Gain's Felling Axe Special Range (up to 2.2.0), imported once as the Felling Axe card's Special Area.</summary>
+    /// <summary>Focus Tweaks' Felling Axe Special Range (Focus Gain up to 2.2.0), imported once as the Felling Axe card's Special Area.</summary>
     public const string FocusGainRangeKey = "fellingAxeSpecialRange";
 
     public static readonly IReadOnlyList<SpecialWeapon> SpecialWeapons = new[]
