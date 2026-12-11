@@ -368,7 +368,7 @@ public sealed partial class PerennialCropsMod
         string[] parts = (message.PayloadAs<string>() ?? "").Split(';');
         if (parts.Length < 2 || !_seedlingChecks.Remove(parts[0], out SeedlingCheck? check))
         {
-            if (parts.Length >= 2)
+            if (parts.Length >= 2 && !ToastCountAnswered(parts[0], parts[1]))
             {
                 AreaCountAnswered(parts[0], parts[1]);
             }
@@ -694,6 +694,10 @@ public sealed partial class PerennialCropsMod
             return;
         }
         _replanted++;
+        if (Items.Lookup(watch.Seedling) is ItemInfo used)
+        {
+            RecordSeedlingUse(watch.Player, used, 1, watch.Position);
+        }
         long ms = Environment.TickCount64 - watch.LootedAt;
         ReplantLine($"replanted {watch.Template} at {watch.Position.X:0.##}, {watch.Position.Y:0.##}, {watch.Position.Z:0.##} {ms} ms after the harvest, with a seedling from the {watch.PaidFrom} of player {watch.Player.Value} ({_replanted} this world)");
     }

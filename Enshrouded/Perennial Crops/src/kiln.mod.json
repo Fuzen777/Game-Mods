@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.4.11",
+  "version": "1.4.12",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included, and planting a seedling plants the spots around it. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -25,6 +25,14 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.4.12",
+      "date": "2026-12-11",
+      "notes": [
+        "Show Preview - the squares and the snapped ghost no longer show while you aim at ground the seedling can't be planted on, such as stone or a building. The game's own ghost still shows there.",
+        "Seedling Toasts - new setting, on by default. When Auto Replant or Area Planting uses your seedlings, a notification says which, how many, and how many you have left, such as \"Tomato Seedling: 6 Used, 34 Left\"."
+      ]
+    },
     {
       "version": "1.4.11",
       "date": "2026-12-11",

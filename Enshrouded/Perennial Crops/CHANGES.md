@@ -235,3 +235,9 @@ Fuzen 11 Dec 2026 (screenshot): the cursor on a planted crop, the game refused t
 - `PlantingPlan.HandOccupied`: a crop on the planted spot. The preview draws that square red, and the seedling count no longer saves one seedling for it (`PlantingContext.Available` now includes the one in hand; the planner sets it aside only when the spot is free).
 - Channel still v1: `PlantAroundMessage` is a new type on it (a 1.4.10 server ignores it).
 - Tests: a planted crop on the aimed spot (snapped onto it): `HandOccupied`, all 6 seedlings go around it; 6 seedlings on a free spot: one for the spot, 5 around.
+
+## 1.4.12 (not uploaded)
+
+- Fuzen 11 Dec 2026: no preview while the seedling is aimed at unsuited ground. `AimSuitsSeedling` each client step: the crosshair's `VoxelMaterial` (the game's soil id, the probe saw 41 for a tomato on farm soil) against the seedling's `allowedVoxels` (read once per item on the tick thread, `FactsOf`, kept in `_allowedSoils`); no voxel material and no entity (a prop, a building piece): unsuited; an entity (a crop, for 1.4.11's planting around it) and a list not known yet: suited. Unsuited: the squares hidden and the snapped cursor target cleared.
+- The game's own placement ghost can't be hidden through Kiln: `BuildCursor` only moves the cursor's target (no hide or suppress option, client-build-cursor.md), and pointing it elsewhere would move the ghost rather than hide it. Left as the game shows it.
+- **Seedling Toasts** (Fuzen 11 Dec 2026; client setting `seedlingToasts`, on, sent last in `PlantingPrefsMessage`): `SeedlingToasts.cs`. Auto Replant's replants (`Replant`) and Area Planting's finished jobs (`Finish`) note the seedlings used per player; a second after the last use, what is left is counted (backpack, base storage where they were used, then SL's `count-item` for the linked chests, waiting 1 s at most) and one `Notices.Show` toast lists each kind: "Tomato Seedling: 6 Used, 34 Left" (the item's display name).

@@ -12,7 +12,7 @@ namespace PerennialCrops;
 
 /// <summary>Player to server: the player's Area Planting settings (sent when they change and when the game joins a server).</summary>
 internal sealed record PlantingPrefsMessage(bool Enabled, byte Mode, byte GridWidth, byte GridLength, byte RowLength, byte MaxPlants, float CropSpacing,
-    float TreeSpacing, bool SameSoilOnly, bool SnapToRows, bool FromLinkedChests, bool FromBaseStorage = true) : INetMessage<PlantingPrefsMessage>
+    float TreeSpacing, bool SameSoilOnly, bool SnapToRows, bool FromLinkedChests, bool FromBaseStorage = true, bool SeedlingToasts = true) : INetMessage<PlantingPrefsMessage>
 {
     public static readonly PlantingPrefsMessage Defaults = From(new PlantingSettings());
 
@@ -20,17 +20,17 @@ internal sealed record PlantingPrefsMessage(bool Enabled, byte Mode, byte GridWi
         (byte)Math.Clamp(s.GridWidth, AreaPlanner.MinSide, AreaPlanner.MaxSide), (byte)Math.Clamp(s.GridLength, AreaPlanner.MinSide, AreaPlanner.MaxSide),
         (byte)Math.Clamp(s.RowLength, AreaPlanner.MinRow, AreaPlanner.MaxRow), (byte)Math.Clamp(s.MaxPlants, AreaPlanner.MinPlants, AreaPlanner.MaxPlantsLimit),
         (float)AreaPlanner.ClampSpacing(s.CropSpacing), (float)AreaPlanner.ClampSpacing(s.TreeSpacing), s.SameSoilOnly, s.SnapToRows, s.PlantFromLinkedChests,
-        s.PlantFromBaseStorage);
+        s.PlantFromBaseStorage, s.SeedlingToasts);
 
     public PlantingPattern PatternFor(string seedling) => new(Enum.IsDefined((PlantingMode)Mode) ? (PlantingMode)Mode : PlantingMode.Grid, GridWidth,
         GridLength, RowLength, MaxPlants, AreaPlanner.ClampSpacing(AreaPlanner.IsTree(seedling) ? TreeSpacing : CropSpacing), SameSoilOnly, SnapToRows);
 
     public void Encode(NetWriter w) => w.Bool(Enabled).Byte(Mode).Byte(GridWidth).Byte(GridLength).Byte(RowLength).Byte(MaxPlants).Single(CropSpacing)
-        .Single(TreeSpacing).Bool(SameSoilOnly).Bool(SnapToRows).Bool(FromLinkedChests).Bool(FromBaseStorage);
+        .Single(TreeSpacing).Bool(SameSoilOnly).Bool(SnapToRows).Bool(FromLinkedChests).Bool(FromBaseStorage).Bool(SeedlingToasts);
 
-    // 1.4.10 added FromBaseStorage last, so the channel stays v1: a 1.4.9 game's message ends before it (on by default).
+    // 1.4.10 added FromBaseStorage, 1.4.12 SeedlingToasts, each last, so the channel stays v1: a 1.4.9 game's message ends before it (on by default).
     public static PlantingPrefsMessage Decode(ref NetReader r) => new(r.Bool(), r.Byte(), r.Byte(), r.Byte(), r.Byte(), r.Byte(), r.Single(), r.Single(),
-        r.Bool(), r.Bool(), r.Bool(), r.End || r.Bool());
+        r.Bool(), r.Bool(), r.Bool(), r.End || r.Bool(), r.End || r.Bool());
 }
 
 /// <summary>Player to server: the player pressed place with a seedling at this spot (the building cursor's target, else the crosshair). The server
@@ -127,6 +127,9 @@ public sealed partial class PerennialCropsMod
     private string? _previewSummary;
     private volatile bool _localSnapping = true;
     private long _lastPressAt;
+    // Each seedling's allowed soils for the aim check (null: not known), read on the tick thread; asked once per item.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, IReadOnlyCollection<uint>?> _allowedSoils = new();
+    private readonly HashSet<uint> _soilsAsked = new HashSet<uint>();
     private readonly Dictionary<uint, string?> _itemNames = new Dictionary<uint, string?>();
     // Linked chests' count of the held seedling for the host's preview (tick thread).
     private string? _chestCountId;
@@ -285,6 +288,7 @@ public sealed partial class PerennialCropsMod
         _plantsToPlan.Clear();
         _plantArounds.Clear();
         _lastTrigger.Clear();
+        _seedlingToasts.Clear();
         _groundCache.Clear();
         _plantAsked.Clear();
         _plantLines = 0;
@@ -697,6 +701,7 @@ public sealed partial class PerennialCropsMod
                 _groundCache.Remove(key);
             }
         }
+        StepSeedlingToasts();
         if (_plantArounds.Count > 0)
         {
             long due = Environment.TickCount64;
@@ -792,6 +797,7 @@ public sealed partial class PerennialCropsMod
             GiveSeedlings(job.Player, job.Item, job.Paid - job.Spots.Count);
         }
         int planted = job.Spawned - job.Failed;
+        RecordSeedlingUse(job.Player, job.Item, planted, job.At);
         PlantLine($"player {job.Player.Value}: planted {planted} of {job.Spots.Count} {job.Root} ({job.Paid - job.FromChests - job.FromBase} from the backpack, {job.FromChests} from linked chests, {job.FromBase} from base storage)");
         if (job.Paid < job.Spots.Count)
         {
@@ -1035,6 +1041,13 @@ public sealed partial class PerennialCropsMod
             _lastPressAt = now;
             SendPlantPress(held!.Value);
         }
+        if (!AimSuitsSeedling(held!.Value))
+        {
+            // Aimed at ground the seedling can't take (stone, a building, a prop): no squares and no snapped ghost there.
+            HidePreview();
+            ClearSnapTarget();
+            return;
+        }
         if (now >= _nextPreviewAt)
         {
             _nextPreviewAt = now + PreviewIntervalMilliseconds;
@@ -1075,6 +1088,47 @@ public sealed partial class PerennialCropsMod
         {
             ClearSnapTarget();
         }
+    }
+
+    /// <summary>Whether the crosshair is on ground the held seedling can be planted on: a voxel whose material is in the seedling's allowedVoxels
+    /// (the crosshair's material is the game's soil id, as the probe saw: 41 for a tomato on farm soil). On an entity (a crop, to plant around it):
+    /// yes. On something without a voxel material (a prop, a building piece): no. Not known yet (the list is read on the tick thread): yes.</summary>
+    private bool AimSuitsSeedling(ItemId held)
+    {
+        if (!Crosshair.TryGet(out CrosshairHit hit) || !hit.IsHit)
+        {
+            return true;
+        }
+        if (!_allowedSoils.TryGetValue(held.Value, out IReadOnlyCollection<uint>? soils))
+        {
+            if (_soilsAsked.Add(held.Value))
+            {
+                Context.Scheduler.Post(() =>
+                {
+                    try
+                    {
+                        if (Items.Get(held) is ItemInfo item)
+                        {
+                            _allowedSoils[held.Value] = FactsOf(item).AllowedSoil;
+                        }
+                    }
+                    catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException)
+                    {
+                        _allowedSoils[held.Value] = null;
+                    }
+                });
+            }
+            return true;
+        }
+        if (hit.HasEntity)
+        {
+            return true;
+        }
+        if (hit.VoxelMaterial is not byte material)
+        {
+            return false;
+        }
+        return soils == null || soils.Contains(material);
     }
 
     /// <summary>A place press with a seedling: where the game tried to place it goes to the server, which plants around a crop there if the game

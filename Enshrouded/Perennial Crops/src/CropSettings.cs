@@ -104,6 +104,10 @@ public sealed class PlantingSettings
     [ConfigKey("plantFromBaseStorage")]
     [Comment("Plant From Base Storage. Area Planting takes seedlings from the storage of the base you plant in when your backpack and linked chests run out.")]
     public bool PlantFromBaseStorage { get; set; } = true;
+
+    [ConfigKey("seedlingToasts")]
+    [Comment("Seedling Toasts. After Auto Replant or Area Planting uses your seedlings, a notification says which, how many, and how many you have left.")]
+    public bool SeedlingToasts { get; set; } = true;
 }
 
 /// <summary>The area harvest settings: kiln config perennial-crops-server.json, used by the world's host while playing.</summary>

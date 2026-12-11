@@ -1197,6 +1197,7 @@ public sealed partial class PerennialCropsMod : Mod
         Toggle(ui, _planting, "snapToRows", "Snap To Rows", planting.SnapToRows, "Aiming next to a planted crop lines the pattern, and the seedling you plant, up with its rows.");
         Toggle(ui, _planting, "showPreview", "Show Preview", planting.ShowPreview, "Marks the spots on the ground while you hold a seedling: green planted, yellow beyond your seedlings, red blocked.");
         Toggle(ui, _planting, "plantFromLinkedChests", "Plant From Linked Chests", planting.PlantFromLinkedChests, "With Streamlined Logistics: Area Planting takes seedlings from your linked chests when your backpack runs out.");
+        Toggle(ui, _planting, "seedlingToasts", "Seedling Toasts", planting.SeedlingToasts, "After Auto Replant or Area Planting uses your seedlings, a notification says which, how many, and how many you have left.");
         Toggle(ui, _planting, "plantFromBaseStorage", "Plant From Base Storage", planting.PlantFromBaseStorage, "Area Planting takes seedlings from the storage of the base you plant in when your backpack and linked chests run out.");
     }
 
