@@ -55,6 +55,15 @@ public sealed class FocusSettings
     [Range(0, FocusRules.MaxFocusOnKill, 1)]
     public int FocusOnKill { get; set; } = 0;
 
+    // Ready signal (2.3.0)
+    [ConfigKey("readySound")]
+    [Comment("Ready Sound. While a Special Cost Multiplier is below 1, plays the game's focus-full sound when your focus reaches the cost of the special in your hand. The game only plays it at a full bar.")]
+    public bool ReadySound { get; set; } = true;
+
+    [ConfigKey("readyGlow")]
+    [Comment("Ready Glow. While a Special Cost Multiplier is below 1, shows the game's charged glow on your character while your focus covers the cost of the special in your hand. The game only shows it at a full bar.")]
+    public bool ReadyGlow { get; set; } = true;
+
     // Debugging
     [ConfigKey("debugMode")]
     [Comment("Debug Mode. Each special you use writes a line to kiln.log (tag focus-gain): the special, your focus and its maximum, the cost, and the focus you had before paying. Only in a world you host.")]

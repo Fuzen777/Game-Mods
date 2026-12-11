@@ -52,6 +52,9 @@ public sealed class FocusGainMod : Mod
     private long _weaponCost = 100;
     private long _toolCost = 100;
     private readonly Dictionary<EntityId, (uint Sequence, int Focus)> _runningSpecials = new Dictionary<EntityId, (uint, int)>();
+    // Ready Sound and Ready Glow (2.3.0): the client's watcher, and the felling axes' and pickaxes' item ids (their specials pay the tool cost).
+    private ReadySignal? _readySignal;
+    private volatile HashSet<uint> _toolItemIds = new HashSet<uint>();
 
     public override void OnLoad()
     {
@@ -75,6 +78,8 @@ public sealed class FocusGainMod : Mod
     public override void OnUnload()
     {
         WatchSpecials(false);
+        _readySignal?.Dispose();
+        _readySignal = null;
         if (_subscribed && _settings != null)
         {
             _settings.Changed -= OnSettingsChanged;
@@ -149,6 +154,7 @@ public sealed class FocusGainMod : Mod
             ApplyFocus();
             ApplyCosts();
             WatchSpecials(Settings.DebugMode);
+            UpdateReadySignal();
         }
         catch (Exception error)
         {
@@ -172,6 +178,15 @@ public sealed class FocusGainMod : Mod
             found.Add((item, FocusRules.KindOf(item.Name, slot, animationSet)));
         }
         _focusItems = found;
+        var tools = new HashSet<uint>();
+        foreach ((GameDataEntry item, GearKind kind) in found)
+        {
+            if (kind == GearKind.FellingAxe || kind == GearKind.Pickaxe)
+            {
+                tools.Add(item.Id);
+            }
+        }
+        _toolItemIds = tools;
     }
 
     private void ApplyFocus()
@@ -240,6 +255,31 @@ public sealed class FocusGainMod : Mod
         });
         Log.Info(string.Create(CultureInfo.InvariantCulture, $"{label} cost x{multiplier:0.##}: {game} -> {now} focus"));
         return now > 0 ? now : 100;
+    }
+
+    // Ready signal --------------------------------------------------------------------------------------------------------------
+
+    // The client's Ready Sound and Ready Glow run while one of them is on and a special costs less than the game's 100 (at the full
+    // cost the game's own signal is the one). Not on a dedicated server, nor where Kiln has no overlay, audio or VFX.
+    private void UpdateReadySignal()
+    {
+        FocusSettings settings = Settings;
+        bool cheaper = FocusRules.Clamp(settings.WeaponSpecialCostMultiplier, FocusRules.MinCost, FocusRules.MaxCost) < 1
+            || FocusRules.Clamp(settings.ToolSpecialCostMultiplier, FocusRules.MinCost, FocusRules.MaxCost) < 1;
+        bool needed = cheaper && (settings.ReadySound || settings.ReadyGlow);
+        try
+        {
+            if (needed && _readySignal == null)
+            {
+                _readySignal = new ReadySignal(Log, () => (Settings.ReadySound, Settings.ReadyGlow), tool => tool ? _toolCost : _weaponCost, () => _toolItemIds);
+            }
+            _readySignal?.Update(needed);
+        }
+        catch (Exception error) when (error is MissingMethodException or TypeLoadException or KilnUnavailableException or InvalidOperationException)
+        {
+            Log.Info($"ready signal is not available here: {error.Message}");
+            _readySignal = null;
+        }
     }
 
     // Debug Mode ----------------------------------------------------------------------------------------------------------------

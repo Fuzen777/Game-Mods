@@ -4,6 +4,8 @@ Kiln mod (since 2.0.0) that makes felling axes, pickaxes and weapons give more f
 
 ## 2.3.0
 
+- **Ready Sound and Ready Glow** (the user's test and choice, 11 Dec 2026: a cheaper special fires with part of a bar, but nothing says it is ready; of the options, the user picked the game's sound and glow, with no change to the bar). The game signals a ready special only at a full bar: the HUD's `FbUiSoundsHud.specialAbilityFull` sound (`c56b153d-…`) and the player template's `SpecialAbilityChargeFx` (notifier `ba663a7a-…`, VFX `8822f231-…` on the root), both on reaching the maximum. `ReadySignal.cs` (client) reads the local player's focus every 100 ms on the render frame (Kiln's last tick copy, `PlayerStates.Read`), picks the tool cost when `GameInput.HeldItem` is a felling axe or pickaxe and the weapon cost otherwise, plays the sound through Kiln.Audio when focus reaches the cost, and shows the VFX through Kiln.Vfx (`PlayOn`, until stopped) while focus covers it. Both stop at the maximum, where the game's own take over, and nothing runs while both Special Cost Multipliers are 1 or on a dedicated server. Two settings, **Ready Sound** and **Ready Glow**, on by default. The VFX plays without the notifier's own start parameters (16 words Kiln can't pass by name), so its colour or size may differ from the game's. Built on the PC; not seen in game yet.
+
 - **Nexus package of 2.2.1** (asked 11 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 2.2.1, everything since the last upload, as the end result only: patches that changed or fixed another unreleased patch are folded into the change they fixed (asked 11 Dec 2026). Not uploaded or released yet: still to be tested.
 
 ## 2.2.1 (not uploaded)
