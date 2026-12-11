@@ -16,6 +16,8 @@ bbcodeFormat: nexus
 
 > *<span style="font-family: Comic Sans MS">The source code for all my Enshrouded mods is available on [GitHub](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)</span>*
 
+> <span style="color: #d9534f"><span style="font-family: Comic Sans MS">Zero-slot is finally available, but isn’t 100% working yet, read the details below.</span></span>
+
 </div>
 
 The HUD’s spell and arrow lists have a habit of reordering themselves, and I wanted an order that stays put.
@@ -44,7 +46,7 @@ The spell and arrow lists show what’s in the grimoire, in your order. Anything
 
 When a charged spell or a stack of arrows runs out, more of the same is equipped if the grimoire has some, otherwise the next one in your order.
 
-If the lists only ever show the one you have equipped, Kiln’s HUD lists are off on your setup : the F3 window says so at the top. Update Kiln ; if it is already up to date, another mod may be hooking the same HUD code.
+If the lists only ever show the one you have equipped, Kiln’s HUD lists are off on your setup : the F3 window says so at the top, with the cause Kiln gives (outdated Kiln, hook conflict, turned off by Kiln…), and its tooltip says what to do.
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Settings</span></span>**
 

@@ -23,7 +23,8 @@
       "date": "2026-12-11",
       "notes": [
         "Storage Notice - when Kiln holds your grimoire back instead of showing it (its storage off on an outdated Kiln after a game update, still loading, or stacks kept aside after the character changed outside Kiln), each tab of the F3 window now says so at the top in orange, for example \"Held By Kiln\" or \"Kiln Storage Off: Update Kiln\". Its tooltip says your spells and arrows are kept, not lost, and what to do. Before, the book just looked empty.",
-        "Zero Backpack Slots - new experimental setting, off by default, shown with Kiln 0.2.0-dev.32.30 or newer. The equipped spell or arrows stay in the grimoire instead of taking a backpack slot. For the player hosting the world or playing alone. Known issue: with it on, spells cast and the bow fires with no charge time, until Kiln fixes it."
+        "Zero Backpack Slots - new experimental setting, off by default, shown with Kiln 0.2.0-dev.32.30 or newer. The equipped spell or arrows stay in the grimoire instead of taking a backpack slot. For the player hosting the world or playing alone. Known issue: with it on, spells cast and the bow fires with no charge time, until Kiln fixes it.",
+        "HUD Lists - the F3 notice no longer always says \"Update Kiln\" when the HUD lists can't show the grimoire: it now names the cause Kiln gives (outdated Kiln, hook conflict, turned off by Kiln, or Send kiln.log) and its tooltip says what to do."
       ]
     },
     {

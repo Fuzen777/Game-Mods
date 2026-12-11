@@ -368,20 +368,36 @@ public sealed class GrimoireMod : Mod
     // reach the HUD only through Kiln's ui.ammo.list row, which Kiln turns off on a game build it has not measured (an older Kiln after a
     // game update), or when a hook faults (another mod hooking the same list code). The game's own list then holds only the equipped
     // stack, the rest being in the grimoire, and nothing said why. Checked each frame: the row can go off during a session.
+    // 1.5.0: the label follows Kiln's reason; a player on the current Kiln 32.36 was told to update it, 11 Dec 2026.
     private void DrawHudListsOff(UiDraw ui)
     {
         if (!Client.Available || !Client.IsClient || Ui.AmmoList.Available)
         {
             return;
         }
-        string why = $"{Capabilities.Why(Ui.AmmoList.ListCapability)}";
+        Capability row = Capabilities.Get(Ui.AmmoList.ListCapability);
+        string why = Capabilities.Why(Ui.AmmoList.ListCapability);
+        (string label, string advice) = HudListsOffText(row.Reason, Capabilities.Is("kiln.ui.ammo"));
         if (Interlocked.Exchange(ref _hudListsOffLogged, 1) == 0)
         {
-            Log.Warn($"the HUD's spell and arrow lists can't show the grimoire: Kiln's ui.ammo.list is off ({why}). Update Kiln; if it is up to date, look for another mod that hooks the HUD lists");
+            Log.Warn($"the HUD's spell and arrow lists can't show the grimoire: {why} {advice} Also: {Capabilities.Why(Ui.AmmoList.PickCapability)} {Capabilities.Why("kiln.ui.ammo")}");
         }
-        ui.Text(WarningColor, "HUD Lists Off: Update Kiln");
-        ui.Tooltip($"Kiln can't show the grimoire in the HUD's spell and arrow lists right now ({why}), so scrolling there shows only the one equipped. Update Kiln; if it is up to date, another mod may be hooking the same HUD lists. Meanwhile, switch from this window.");
+        ui.Text(WarningColor, label);
+        ui.Tooltip($"Kiln can't show the grimoire in the HUD's spell and arrow lists right now, so scrolling there shows only the one equipped. Meanwhile, switch from this window.\n\n{advice}\n\nKiln says: {why}");
     }
+
+    // The notice's label and advice by Kiln's reason. "Update Kiln" only when Kiln's HUD list service itself is missing or too old.
+    private static (string Label, string Advice) HudListsOffText(CapabilityReason reason, bool serviceHere) => reason switch
+    {
+        _ when !serviceHere || reason is CapabilityReason.ServiceMissing or CapabilityReason.ServiceOlder =>
+            ("HUD Lists Off: Update Kiln", "Kiln's HUD list service is missing or too old: update Kiln."),
+        CapabilityReason.Faulted =>
+            ("HUD Lists Off: Hook Conflict", "Kiln's HUD list hook faulted or couldn't be installed, most often because another mod hooks the same HUD code. Try without your other mods, then send the kiln.log lines with \"ui.ammo\" to Grimoire's Nexus page."),
+        CapabilityReason.Policy =>
+            ("HUD Lists Off: Turned Off By Kiln", "Kiln turned it off for this game build or in its settings (kiln.json). If the game updated today, wait for a Kiln update; otherwise send the kiln.log lines with \"ui.ammo\" to Grimoire's Nexus page."),
+        _ =>
+            ("HUD Lists Off: Send kiln.log", "Kiln couldn't hook the HUD list code on this game install (another mod may have changed it first). Please send the kiln.log lines with \"ui.ammo\" and the file kiln\\state\\capabilities.json to Grimoire's Nexus page."),
+    };
 
     // The screen: a tab per book, then the settings (Mod Enabled and the shown book's slots).
     private void DrawWindow(UiDraw ui)
