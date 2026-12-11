@@ -291,7 +291,12 @@ PlantingPlan free = AreaPlanner.Plan(new Point3(99.8, 50, 200.3), pattern, open 
 Check(!free.Snapped && free.Hand is { X: 99.8, Z: 200.3 }, "the game's snapping off: no row snapping and no voxel centring, the pattern runs from the exact spot");
 Check(free.Spots.All(s => Math.Abs((s.Position.X - 99.8) % 1.0) < 1e-9 || Math.Abs(Math.Abs((s.Position.X - 99.8) % 1.0) - 1.0) < 1e-9), "the game's snapping off: spacing kept from the exact spot");
 Check(AreaPlanner.Plan(hand, pattern, open with { MaxDistance = 1.2 }, flat).Spots.Count(s => s.State == SpotState.OutOfReach) == 4, "too far from the planted spot");
-Check(AreaPlanner.Plan(hand, pattern, open with { Available = 5 }, flat).Spots.Count(s => s.State == SpotState.Short) == 3, "beyond the seedlings in hand: short");
+Check(AreaPlanner.Plan(hand, pattern, open with { Available = 6 }, flat).Spots.Count(s => s.State == SpotState.Short) == 3, "6 seedlings: one for the planted spot, 5 around it, the other 3 short");
+var planted = new FakeWorld(_ => 50, _ => 41u, new Point3(100.25, 50, 200.25));
+PlantingPlan onCrop = AreaPlanner.Plan(new Point3(100.3, 50, 200.2), pattern, open with { Available = 6 }, planted);
+Check(onCrop.HandOccupied && onCrop.ToPlant.Count() == 6 && onCrop.Spots.Count(s => s.State == SpotState.Short) == 2,
+    "aimed at a planted crop: the planted spot is taken, every seedling goes around it");
+Check(!grid.HandOccupied, "a free planted spot is not taken");
 
 var plot = new FakeWorld(_ => 50, p => p.X >= 97.9 && p.X <= 103.5 && p.Z >= 198.9 && p.Z <= 201.5 ? 41u : 3u);
 PlantingPlan fill = AreaPlanner.Plan(hand, pattern with { Mode = PlantingMode.FillPlot }, open, plot);

@@ -226,3 +226,12 @@ Fuzen 11 Dec 2026: take seedlings from the base's storage when the linked chests
 - Seedling Warning counts the crop's base storage with the backpack before asking SL.
 - Settings window: Replant From Base Storage under Replanting, Plant From Base Storage under Planting. Nexus page: Area Planting's source list; also commits Fuzen's own Streamlined Logistics note under the header.
 - No new planner tests: the base reads are Kiln's (not in the offline test). Not yet seen in game.
+
+## 1.4.11 (not uploaded)
+
+Fuzen 11 Dec 2026 (screenshot): the cursor on a planted crop, the game refused the seedling ("Not enough free space"), so no `BuildEvent` Done came and nothing was planted around it, although the preview showed green spots.
+
+- Two triggers for a refused seedling, both waiting `PlantAroundDelayMilliseconds` (400 ms) so the game's own planting is seen first: a `BuildEvent` PlaceProp with `RefusedByGame`, if the game posts one for this (not known), and the player's own press: the player's game sends `PlantAroundMessage` (item, the building cursor's target, else the crosshair) at each place press with a seedling (`GameInput.WasPressed(PrimaryAttack)`, at most every 250 ms); the host's goes straight to the tick thread. `PlantAround` then looks for a planted crop within 0.75 m (`Crops.All`) and, when there is one, plants the pattern around that crop's position, as if it had just been planted there. A press the game did plant (its trigger in `_lastTrigger` within 1.5 s and 2 m) or one refused for another reason (no crop there) does nothing.
+- `PlantingPlan.HandOccupied`: a crop on the planted spot. The preview draws that square red, and the seedling count no longer saves one seedling for it (`PlantingContext.Available` now includes the one in hand; the planner sets it aside only when the spot is free).
+- Channel still v1: `PlantAroundMessage` is a new type on it (a 1.4.10 server ignores it).
+- Tests: a planted crop on the aimed spot (snapped onto it): `HandOccupied`, all 6 seedlings go around it; 6 seedlings on a free spot: one for the spot, 5 around.

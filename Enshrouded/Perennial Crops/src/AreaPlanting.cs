@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
@@ -32,6 +33,15 @@ internal sealed record PlantingPrefsMessage(bool Enabled, byte Mode, byte GridWi
         r.Bool(), r.Bool(), r.Bool(), r.End || r.Bool());
 }
 
+/// <summary>Player to server: the player pressed place with a seedling at this spot (the building cursor's target, else the crosshair). The server
+/// plants around a planted crop there when the game refused the seedling for it (1.4.11).</summary>
+internal sealed record PlantAroundMessage(uint Item, double X, double Y, double Z) : INetMessage<PlantAroundMessage>
+{
+    public void Encode(NetWriter w) => w.UInt32(Item).Double(X).Double(Y).Double(Z);
+
+    public static PlantAroundMessage Decode(ref NetReader r) => new(r.UInt32(), r.Double(), r.Double(), r.Double());
+}
+
 /// <summary>Player to server: the compass quarter the player looks at while holding a seedling (0 north, 1 east, 2 south, 3 west).</summary>
 internal sealed record PlantingFacingMessage(byte Quarter) : INetMessage<PlantingFacingMessage>
 {
@@ -59,6 +69,13 @@ public sealed partial class PerennialCropsMod
     private const int SpawnsPerStep = 25;
     // How many steps a plan may wait for the ground query's budget before it plants what it knows.
     private const int PlanSteps = 60;
+    // A refused seedling press: how long to wait for the game's own planting of it, how close a crop counts as the reason, and what counts as the
+    // same press seen twice.
+    private const long PlantAroundDelayMilliseconds = 400;
+    private const double PlantAroundRadius = 0.75;
+    private const long RecentTriggerMilliseconds = 1_500;
+    private const double RecentTriggerMeters = 2.0;
+    private const long PressResendMilliseconds = 250;
     private const long GroundCacheMilliseconds = 5_000;
     private const long PlantPayWaitMilliseconds = 5_000;
     private const long PlantAskedForgetMilliseconds = 30_000;
@@ -80,6 +97,8 @@ public sealed partial class PerennialCropsMod
     private readonly Dictionary<EntityId, int> _plantingFacing = new Dictionary<EntityId, int>();
     private readonly List<PlantJob> _plantJobs = new List<PlantJob>();
     private readonly List<PlantRequest> _plantsToPlan = new List<PlantRequest>();
+    private readonly List<(EntityId Player, uint Item, Point3 At, long Due)> _plantArounds = new List<(EntityId, uint, Point3, long)>();
+    private readonly Dictionary<EntityId, (Point3 At, long When)> _lastTrigger = new Dictionary<EntityId, (Point3, long)>();
     // Ground answers of the last few seconds (tick thread): the ground query has a budget per step, so a big plot is read over several steps.
     private readonly Dictionary<(long, long, long), (GroundProbe Probe, long At)> _groundCache = new Dictionary<(long, long, long), (GroundProbe, long)>();
     private readonly Dictionary<string, (PlantJob Job, long At)> _plantAsked = new Dictionary<string, (PlantJob, long)>(StringComparer.Ordinal);
@@ -107,6 +126,7 @@ public sealed partial class PerennialCropsMod
     private PlantingPrefsMessage? _sentPrefs;
     private string? _previewSummary;
     private volatile bool _localSnapping = true;
+    private long _lastPressAt;
     private readonly Dictionary<uint, string?> _itemNames = new Dictionary<uint, string?>();
     // Linked chests' count of the held seedling for the host's preview (tick thread).
     private string? _chestCountId;
@@ -214,7 +234,8 @@ public sealed partial class PerennialCropsMod
             // Not required: a player without the mod joins as before and plants as in the game.
             _plantingChannel = Network.Channel(PlantingChannelName, "1", required: false)
                 .Register<PlantingPrefsMessage>(OnPlantingPrefs, NetDirection.ToServer)
-                .Register<PlantingFacingMessage>(OnPlantingFacing, NetDirection.ToServer);
+                .Register<PlantingFacingMessage>(OnPlantingFacing, NetDirection.ToServer)
+                .Register<PlantAroundMessage>(OnPlantAroundMessage, NetDirection.ToServer);
             Network.ServerReady += OnPlantingServerReady;
         }
         catch (Exception error) when (error is KilnUnavailableException or InvalidOperationException)
@@ -262,6 +283,8 @@ public sealed partial class PerennialCropsMod
     {
         _plantJobs.Clear();
         _plantsToPlan.Clear();
+        _plantArounds.Clear();
+        _lastTrigger.Clear();
         _groundCache.Clear();
         _plantAsked.Clear();
         _plantLines = 0;
@@ -441,37 +464,116 @@ public sealed partial class PerennialCropsMod
         return AreaPlanner.Plan(at, prefs.PatternFor(item.Name), context, world);
     }
 
-    /// <summary>The game placed a prop: a seedling planted by a player plants the spots around it.</summary>
+    /// <summary>The game placed a prop: a seedling planted by a player plants the spots around it. A seedling the game refused (its spot is
+    /// taken) waits a moment for the crop under it to be found (<see cref="QueuePlantAround"/>).</summary>
     [Subscribe]
     private void OnBuildForPlanting(BuildEvent e)
     {
-        if (e.Kind != BuildKind.PlaceProp || e.Outcome != BuildOutcome.Done || e.Player.IsNone || _plantedBy.Count == 0 || _planter == null
-            || !Lifecycle.IsServerRunning)
+        if (e.Kind != BuildKind.PlaceProp || e.Player.IsNone || _plantedBy.Count == 0 || _planter == null || !Lifecycle.IsServerRunning)
         {
             return;
         }
-        ItemInfo? item = Items.Available ? Items.Get(new ItemId(e.ItemId)) : null;
-        if (item?.Name == null || !_plantedBy.TryGetValue(item.Name, out string? root))
+        var at = new Point3(e.Position.X, e.Position.Y, e.Position.Z);
+        if (e.Outcome == BuildOutcome.RefusedByGame)
+        {
+            QueuePlantAround(e.Player, e.ItemId, at);
+            return;
+        }
+        if (e.Outcome != BuildOutcome.Done || !CanPlantAround(e.Player, e.ItemId, out ItemInfo? item, out string? root, out PlantingPrefsMessage? prefs))
         {
             return;
         }
-        PlantingPrefsMessage prefs = PlantingPrefsOf(e.Player);
+        StartPlantRequest(e.Player, item, root, at, prefs);
+    }
+
+    /// <summary>Whether a seedling of this item planted by this player sets off Area Planting now (its settings, the services, no job running).</summary>
+    private bool CanPlantAround(EntityId player, uint itemId, [NotNullWhen(true)] out ItemInfo? item, [NotNullWhen(true)] out string? root,
+        [NotNullWhen(true)] out PlantingPrefsMessage? prefs)
+    {
+        root = null;
+        prefs = null;
+        item = Items.Available ? Items.Get(new ItemId(itemId)) : null;
+        if (item?.Name == null || !_plantedBy.TryGetValue(item.Name, out root))
+        {
+            return false;
+        }
+        prefs = PlantingPrefsOf(player);
         if (!prefs.Enabled || !PlantingReady())
         {
-            return;
+            return false;
         }
-        if (_plantJobs.Any(job => job.Player == e.Player && !job.Finished) || _plantsToPlan.Any(p => p.Player == e.Player))
+        // Still planting the last one: a seedling planted meanwhile stays alone.
+        return !_plantJobs.Any(job => job.Player == player && !job.Finished) && !_plantsToPlan.Any(p => p.Player == player);
+    }
+
+    private void StartPlantRequest(EntityId player, ItemInfo item, string root, Point3 at, PlantingPrefsMessage prefs)
+    {
+        _lastTrigger[player] = (at, Environment.TickCount64);
+        var request = new PlantRequest(player, item, root, at, prefs, HeadingOf(player))
         {
-            // Still planting the last one: a seedling planted meanwhile stays alone.
-            return;
-        }
-        var request = new PlantRequest(e.Player, item, root, new Point3(e.Position.X, e.Position.Y, e.Position.Z), prefs, HeadingOf(e.Player))
-        {
-            GridSnapping = GameSnapping(e.Player),
+            GridSnapping = GameSnapping(player),
         };
         if (!TryPlan(request))
         {
             _plantsToPlan.Add(request);
+        }
+    }
+
+    /// <summary>A place press with a seedling on a spot the game refused, from the game's own refusal or the player's game (it sends every
+    /// seedling press, <see cref="PlantAroundMessage"/>): handled after <see cref="PlantAroundDelayMilliseconds"/>, so that a seedling the game
+    /// did plant (its BuildEvent) is seen first.</summary>
+    private void QueuePlantAround(EntityId player, uint item, Point3 at)
+    {
+        if (_plantArounds.Count < 64)
+        {
+            _plantArounds.Add((player, item, at, Environment.TickCount64 + PlantAroundDelayMilliseconds));
+        }
+    }
+
+    /// <summary>A refused press: when a planted crop stands where the player aimed, the pattern is planted around that crop (it stays as it is).</summary>
+    private void PlantAround(EntityId player, uint itemId, Point3 at)
+    {
+        long now = Environment.TickCount64;
+        if (_lastTrigger.TryGetValue(player, out (Point3 At, long When) last) && now - last.When < RecentTriggerMilliseconds
+            && last.At.HorizontalDistance(at) < RecentTriggerMeters)
+        {
+            // The game planted it (or a refusal and the press both came): already handled.
+            return;
+        }
+        if (!CanPlantAround(player, itemId, out ItemInfo? item, out string? root, out PlantingPrefsMessage? prefs))
+        {
+            return;
+        }
+        Point3? crop = null;
+        try
+        {
+            foreach (CropResult found in Crops.All(new WorldPosition(at.X, at.Y, at.Z), PlantAroundRadius))
+            {
+                if (Spawn.Inspect(found.Crop) is EntityInfo info && Math.Abs(info.Position.Y - at.Y) <= AreaPlanner.HeightLimit * 2)
+                {
+                    crop = new Point3(info.Position.X, info.Position.Y, info.Position.Z);
+                    break;
+                }
+            }
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+        {
+            Log.Debug($"area planting: crops near a refused seedling not read: {error.Message}");
+        }
+        if (crop is not Point3 centre)
+        {
+            // Refused for another reason (not soil, no room for another prop): nothing to plant around.
+            return;
+        }
+        PlantLine($"player {player.Value}: {item.Name} refused on a planted crop at {centre.X:0.##}, {centre.Y:0.##}, {centre.Z:0.##}: planting around it");
+        StartPlantRequest(player, item, root, centre, prefs);
+    }
+
+    private void OnPlantAroundMessage(PlantAroundMessage message, NetContext ctx)
+    {
+        if (!ctx.Player.IsNone && double.IsFinite(message.X) && double.IsFinite(message.Y) && double.IsFinite(message.Z))
+        {
+            QueuePlantAround(ctx.Player, message.Item, new Point3(message.X, message.Y, message.Z));
         }
     }
 
@@ -593,6 +695,15 @@ public sealed partial class PerennialCropsMod
             foreach ((long, long, long) key in _groundCache.Where(entry => entry.Value.At < old).Select(entry => entry.Key).ToList())
             {
                 _groundCache.Remove(key);
+            }
+        }
+        if (_plantArounds.Count > 0)
+        {
+            long due = Environment.TickCount64;
+            foreach ((EntityId Player, uint Item, Point3 At, long Due) press in _plantArounds.Where(p => p.Due <= due).ToList())
+            {
+                _plantArounds.Remove(press);
+                PlantAround(press.Player, press.Item, press.At);
             }
         }
         foreach (PlantRequest request in _plantsToPlan.ToList())
@@ -919,6 +1030,11 @@ public sealed partial class PerennialCropsMod
             return;
         }
         long now = Environment.TickCount64;
+        if (GameInput.WasPressed(GameAction.PrimaryAttack) && now - _lastPressAt > PressResendMilliseconds)
+        {
+            _lastPressAt = now;
+            SendPlantPress(held!.Value);
+        }
         if (now >= _nextPreviewAt)
         {
             _nextPreviewAt = now + PreviewIntervalMilliseconds;
@@ -961,6 +1077,27 @@ public sealed partial class PerennialCropsMod
         }
     }
 
+    /// <summary>A place press with a seedling: where the game tried to place it goes to the server, which plants around a crop there if the game
+    /// refused the seedling for it. The host's own goes straight to the tick thread.</summary>
+    private void SendPlantPress(ItemId held)
+    {
+        WorldPosition? at = _snapCursor is { Active: true, Target: WorldPosition target } ? target
+            : Crosshair.TryGet(out CrosshairHit hit) && hit.IsHit ? hit.Position : null;
+        if (at is not WorldPosition spot)
+        {
+            return;
+        }
+        if (WorldHere)
+        {
+            EntityId player = Client.LocalPlayer;
+            Context.Scheduler.Post(() => QueuePlantAround(player, held.Value, new Point3(spot.X, spot.Y, spot.Z)));
+        }
+        else if (ServerPlants)
+        {
+            _plantingChannel!.SendToServer(new PlantAroundMessage(held.Value, spot.X, spot.Y, spot.Z));
+        }
+    }
+
     /// <summary>Plans the preview around the crosshair: on the tick thread where the world runs here, else here without the world.</summary>
     private void RequestPreview(PlantingSettings settings, ItemId held, string seedling, RenderCamera camera)
     {
@@ -1000,7 +1137,7 @@ public sealed partial class PerennialCropsMod
                         available = sofar + BaseCountFor(player, new WorldPosition(aim.X, aim.Y, aim.Z), held);
                     }
                     // The seedling in hand is the one planted by hand: the pattern gets the rest.
-                    PlantingPlan plan = PlanHere(item, aim, prefs, heading, available is int n ? Math.Max(0, n - 1) : null, gridSnapping);
+                    PlantingPlan plan = PlanHere(item, aim, prefs, heading, available, gridSnapping);
                     _previewPlan = new PreviewPlan(plan, Environment.TickCount64, held.Value);
                     string summary = $"{(PlantingMode)prefs.Mode}: {Summary(plan)}{(plan.Pending ? ", pending" : "")}; soils {Soils(plan)}";
                     if (summary != _previewSummary)
@@ -1074,7 +1211,8 @@ public sealed partial class PerennialCropsMod
         _shownPreview = preview;
         PlantingPlan plan = preview.Plan;
         var origin = new WorldPosition(plan.Hand.X, plan.Hand.Y, plan.Hand.Z);
-        var faces = new List<WorldFace> { Mark(plan.Hand, plan.Hand, new Color(230, 230, 230, 150)) };
+        // The planted spot: red when a crop is already there (the game refuses the seedling, the pattern is still planted around it).
+        var faces = new List<WorldFace> { Mark(plan.Hand, plan.Hand, plan.HandOccupied ? new Color(235, 75, 65, 130) : new Color(230, 230, 230, 150)) };
         foreach (PlannedSpot spot in plan.Spots)
         {
             faces.Add(Mark(plan.Hand, spot.Position, spot.State switch

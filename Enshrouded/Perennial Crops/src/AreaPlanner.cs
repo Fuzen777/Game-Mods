@@ -94,7 +94,8 @@ public sealed class UnknownWorld : IPlantingWorld
 public sealed record PlantingPattern(PlantingMode Mode, int GridWidth, int GridLength, int RowLength, int MaxPlants, double Spacing, bool SameSoilOnly,
     bool SnapToRows);
 
-/// <summary>What the planner needs to know besides the pattern: where the player looks, the soils the seedling takes, how many seedlings they have.</summary>
+/// <summary>What the planner needs to know besides the pattern: where the player looks, the soils the seedling takes, how many seedlings they have
+/// (<see cref="Available"/>, the one in hand included: it goes to the planted spot unless a crop is already there).</summary>
 public sealed record PlantingContext(double HeadingDegrees, uint? HandMaterial, IReadOnlyCollection<uint>? AllowedSoil, int? Available)
 {
     /// <summary>No spot farther than this from the planted spot.</summary>
@@ -113,6 +114,9 @@ public sealed record PlannedSpot(Point3 Position, SpotState State);
 public sealed record PlantingPlan(Point3 Hand, bool Snapped, IReadOnlyList<PlannedSpot> Spots, bool Pending, double Spacing, IReadOnlyList<Point3> Crops,
     IReadOnlyDictionary<uint, int> Soils)
 {
+    /// <summary>A planted crop already stands on the planted spot: the game refuses a seedling there, and the pattern is planted around it.</summary>
+    public bool HandOccupied { get; init; }
+
     public IEnumerable<PlannedSpot> ToPlant => Spots.Where(s => s.State == SpotState.Plant);
 }
 
@@ -357,9 +361,11 @@ public static class AreaPlanner
                 }
             }
         }
+        bool handOccupied = crops.Any(c => c.HorizontalDistance(hand) < occupied && Math.Abs(c.Y - hand.Y) <= HeightLimit * 2);
         if (context.Available is int available)
         {
-            int left = Math.Max(0, available);
+            // The seedling in hand goes to the planted spot, unless a crop is already there.
+            int left = Math.Max(0, handOccupied ? available : available - 1);
             for (int i = 0; i < ordered.Count; i++)
             {
                 if (ordered[i].State != SpotState.Plant)
@@ -376,7 +382,7 @@ public static class AreaPlanner
                 }
             }
         }
-        return new PlantingPlan(hand, snapped, ordered, pending, spacing, crops, soils);
+        return new PlantingPlan(hand, snapped, ordered, pending, spacing, crops, soils) { HandOccupied = handOccupied };
     }
 
     private delegate SpotState JudgeSpot(ref Point3 spot);
