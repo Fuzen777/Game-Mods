@@ -1,7 +1,7 @@
 {
   "id": "streamlined-logistics",
   "name": "Streamlined Logistics",
-  "version": "1.5.7",
+  "version": "1.5.8",
   "description": "All your storage in one place: link chests and see, search, take and store their items from anywhere, favorites first; favorites stay in your backpack; quick deposit sends items to chests named for their category; stations can deposit their output there too. Formerly Remote Chests. Works in a world you host.",
   "authors": [
     "Fuzen777"
@@ -20,6 +20,13 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.5.8",
+      "date": "2026-12-11",
+      "notes": [
+        "Search - the search box is as tall as the menu's other controls, with text at the menu's size, and its focus outline sits on its edge instead of overlapping the rows above and below."
+      ]
+    },
     {
       "version": "1.5.7",
       "date": "2026-12-10",

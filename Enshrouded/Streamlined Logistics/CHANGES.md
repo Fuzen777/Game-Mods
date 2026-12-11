@@ -7,6 +7,10 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.5.8 (not uploaded)
+
+- **Search box fits the denser menu** (Fuzen: the focus outline overlapped the buttons above and below): a `UiTokenOverride` around the `SearchField` (no longer Compact, which ignores the metric): ControlHeight 24 (font 16 + 2 x 4 padding, like the menu's ImGui frames), UiControl and UiPlaceholder type at 16, FocusOffset 0 and FocusWidth 1 (Kiln refuses negative metrics, so the ring can't sit on the edge itself; it sits right outside it), and the FieldEdge token gold while the box had the focus last frame.
+
 ## 1.5.7 (not uploaded)
 
 - **Short counts** (Fuzen: three characters is about what fits a 1.5.6 grid cell): `ChestRules.ShortCount` now shortens from 1,000 (was 10,000): 999, 1.2K, 12K, 999K, 1.2M, 12M, capital K, floored, ".0" dropped. Used by the grid cells (items and hotbars); the list and the tooltips keep the full count.

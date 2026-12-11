@@ -5555,10 +5555,47 @@ public sealed class StreamlinedLogisticsMod : Mod
         }
         // The search box draws its own focus outline: without this, a focus moved by code also gets ImGui's rectangle
         // around the text part (two outlines on the first open). Kiln's UiKit does the same.
+        // Sized to the denser menu: the box as tall as the menu's other controls, its text at the menu's size, and the
+        // focus outline drawn right on the box's edge (Kiln draws it outside, 3 units off, where it overlapped the rows
+        // above and below): no gap, a hairline wide, with the box's own edge gold while it has the focus.
         using (ui.PushColor(UiColorSlot.NavCursor, Color.Black.WithAlpha(0)))
+        using (ui.TokenOverride(SearchLook(_searchFocused)))
         {
-            ui.SearchField("##items-search", ref _search, "Search", new UiWidgetOptions { Width = SearchWidth, Compact = true });
+            ui.SearchField("##items-search", ref _search, "Search", new UiWidgetOptions { Width = SearchWidth });
+            UiWidgetState state = ui.LastWidget;
+            _searchFocused = state.Focused || state.Active;
         }
+    }
+
+    private bool _searchFocused;
+    private UiTokenOverride? _searchLook;
+    private UiTokenOverride? _searchLookFocused;
+
+    private UiTokenOverride SearchLook(bool focused)
+    {
+        if (_searchLook == null || _searchLookFocused == null)
+        {
+            UiTokens tokens = UiGameLook.Tokens;
+            _searchLook = MakeSearchLook(tokens, null);
+            _searchLookFocused = MakeSearchLook(tokens, tokens[UiToken.Gold]);
+        }
+        return focused ? _searchLookFocused : _searchLook;
+    }
+
+    private static UiTokenOverride MakeSearchLook(UiTokens tokens, Color? edge)
+    {
+        // ImGui's frame in the menu: the font plus the frame padding (4 units) above and below.
+        var look = new UiTokenOverride()
+            .SetMetric(UiMetric.ControlHeight, MenuFontSize + 2 * 4)
+            .SetMetric(UiMetric.FocusOffset, 0)
+            .SetMetric(UiMetric.FocusWidth, 1)
+            .SetType(GameTextStyle.UiControl, tokens.TypeOf(GameTextStyle.UiControl) with { Size = MenuFontSize })
+            .SetType(GameTextStyle.UiPlaceholder, tokens.TypeOf(GameTextStyle.UiPlaceholder) with { Size = MenuFontSize });
+        if (edge is Color gold)
+        {
+            look.SetColor(UiToken.FieldEdge, gold);
+        }
+        return look;
     }
 
     private static char TypedLetter(UiDraw ui)
