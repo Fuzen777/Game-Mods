@@ -13,11 +13,12 @@ namespace FocusGain;
 /// <list type="bullet">
 /// <item>Focus per hit: the Sint32 config 0x49aeed9a (1236200858, the hit programs' SpecialAbilityGain) in each item's impactValues.
 /// Felling axes and pickaxes carry 3, weapons 3 to 5. One multiplier per kind (FocusRules.KindOf).</item>
-/// <item>Felling Axe Special Range: the spin Attack_Player_Melee_SpecialAbility_WoodAxe_Chop_WhirlAttack hits 7 times with a
-/// 3 x 3 x 0.5 m half-size box centred on the player; its x and y (width and height) are scaled, the thickness stays.</item>
 /// <item>Special costs: SpecialAbilityCost (0x2de5f1f5) of the cost items Ability_SpecialAbility (weapons' specials, costOverride)
 /// and Ability_SpecialAbility_Tools (felling axe and pickaxe specials), 100 each.</item>
 /// <item>Focus On Kill: the killer player gets focus through the game's attribute code when an entity dies (server only).</item>
+/// <item>Debug Mode (2.2.1): each player special (a sequence whose name holds "SpecialAbility") logs the player's focus at its start and
+/// end, with the cost in place. The game's cost check (client 0x419f90) refuses a special only while focus is below its cost.</item>
+/// <item>The felling axe special's area moved to Calibrate in 2.2.1 (its Specials tab), which imports the old fellingAxeSpecialRange.</item>
 /// </list>
 /// </summary>
 public sealed class FocusGainMod : Mod
@@ -28,9 +29,8 @@ public sealed class FocusGainMod : Mod
     private const string ToolCostItem = "Ability_SpecialAbility_Tools";
     private const string SlotPath = "equipment.slot";
     private const string AnimationSetPath = "equipment.primaryAnimationSet";
-    private const string SpinSequence = "Attack_Player_Melee_SpecialAbility_WoodAxe_Chop_WhirlAttack";
-    // The spin's SpawnImpact events (7 in build 26430625); a few more are looked for in case an update adds hits.
-    private const int MaxSpinHits = 16;
+    // Tool specials (felling axe whirl, pickaxe smash) pay through ToolCostItem, the others through WeaponCostItem.
+    private const string ToolSpecialPattern = "_WoodAxe_|_Pickaxe_";
     private const int MaxRefusalLines = 10;
 
     private ModConfig<FocusSettings>? _settings;
@@ -45,6 +45,13 @@ public sealed class FocusGainMod : Mod
     private int _written;
     private int _refused;
     private int _killLines;
+    // Debug Mode: the special sequences by id (FNV-1a of their GUID), the costs in place, and each actor's running special.
+    private IDisposable? _specialStarts;
+    private IDisposable? _specialEnds;
+    private Dictionary<uint, string> _specialNames = new Dictionary<uint, string>();
+    private long _weaponCost = 100;
+    private long _toolCost = 100;
+    private readonly Dictionary<EntityId, (uint Sequence, int Focus)> _runningSpecials = new Dictionary<EntityId, (uint, int)>();
 
     public override void OnLoad()
     {
@@ -67,6 +74,7 @@ public sealed class FocusGainMod : Mod
 
     public override void OnUnload()
     {
+        WatchSpecials(false);
         if (_subscribed && _settings != null)
         {
             _settings.Changed -= OnSettingsChanged;
@@ -139,8 +147,8 @@ public sealed class FocusGainMod : Mod
         try
         {
             ApplyFocus();
-            ApplySpinRange();
             ApplyCosts();
+            WatchSpecials(Settings.DebugMode);
         }
         catch (Exception error)
         {
@@ -206,75 +214,21 @@ public sealed class FocusGainMod : Mod
         Log.Info("focus per hit: " + (parts.Count == 0 ? "no items with focus per hit found" : string.Join("; ", parts)));
     }
 
-    // The felling axe spin: every box hit's width and height times the setting, and a new physics shape key for that size.
-    private void ApplySpinRange()
-    {
-        double multiplier = FocusRules.Clamp(Settings.FellingAxeSpecialRange, FocusRules.MinRange, FocusRules.MaxRange);
-        GameDataEntry? spin = Content.Sequences.Get(SpinSequence);
-        if (spin == null)
-        {
-            Log.Warn($"felling axe special range: {SpinSequence} is not in this world's data");
-            return;
-        }
-        int hits = 0;
-        double gameReach = double.NaN;
-        double newReach = double.NaN;
-        for (int index = 0; index < MaxSpinHits; index++)
-        {
-            string collider = string.Create(CultureInfo.InvariantCulture, $"events[SpawnImpact#{index}].colliderData");
-            string halfSize = collider + ".dataArray[0].shape.halfSize";
-            if (!Has(spin, halfSize + ".x"))
-            {
-                if (index == 0)
-                {
-                    Log.Warn("felling axe special range: the spin has no box hit");
-                }
-                break;
-            }
-            foreach (string axis in new[] { ".x", ".y" })
-            {
-                string path = halfSize + axis;
-                Put(spin, path, () =>
-                {
-                    double game = spin.Original(path).AsDouble;
-                    PutNumber(spin, path, game, game * multiplier);
-                    if (axis == ".x" && double.IsNaN(gameReach))
-                    {
-                        gameReach = game;
-                        newReach = game * multiplier;
-                    }
-                });
-            }
-            // After the size, so the game never sees a new key with the old size.
-            string? keyPath = FirstPresent(spin, collider + ".joltObjects[0].hash.value", collider + ".joltObjects[0].hash");
-            if (keyPath != null)
-            {
-                Put(spin, keyPath, () =>
-                {
-                    long game = spin.Original(keyPath).Integer;
-                    PutWhole(spin, keyPath, game, FocusRules.ShapeKey((uint)game, multiplier));
-                });
-            }
-            hits++;
-        }
-        Log.Info(string.Create(CultureInfo.InvariantCulture,
-            $"felling axe special range x{multiplier:0.##}: {hits} box hits, reach {gameReach:0.##} m -> {newReach:0.##} m"));
-    }
-
     private void ApplyCosts()
     {
-        PutCost(WeaponCostItem, Settings.WeaponSpecialCostMultiplier, "weapon specials");
-        PutCost(ToolCostItem, Settings.ToolSpecialCostMultiplier, "tool specials");
+        _weaponCost = PutCost(WeaponCostItem, Settings.WeaponSpecialCostMultiplier, "weapon specials");
+        _toolCost = PutCost(ToolCostItem, Settings.ToolSpecialCostMultiplier, "tool specials");
     }
 
-    private void PutCost(string itemName, double multiplier, string label)
+    // Returns the cost now in place (100 when it can't be read).
+    private long PutCost(string itemName, double multiplier, string label)
     {
         multiplier = FocusRules.Clamp(multiplier, FocusRules.MinCost, FocusRules.MaxCost);
         GameDataEntry? item = Content.ItemData.Get(itemName);
         if (item == null || !Has(item, CostPath))
         {
             Log.Warn($"{label}: {itemName} or its SpecialAbilityCost is not in this world's data");
-            return;
+            return 100;
         }
         long game = 0;
         long now = 0;
@@ -285,6 +239,77 @@ public sealed class FocusGainMod : Mod
             PutWhole(item, CostPath, game, now);
         });
         Log.Info(string.Create(CultureInfo.InvariantCulture, $"{label} cost x{multiplier:0.##}: {game} -> {now} focus"));
+        return now > 0 ? now : 100;
+    }
+
+    // Debug Mode ----------------------------------------------------------------------------------------------------------------
+
+    // Watches the players' specials while Debug Mode is on (Kiln polls sequences only while someone listens).
+    private void WatchSpecials(bool on)
+    {
+        if (!on)
+        {
+            _specialStarts?.Dispose();
+            _specialEnds?.Dispose();
+            _specialStarts = null;
+            _specialEnds = null;
+            _runningSpecials.Clear();
+            return;
+        }
+        var names = new Dictionary<uint, string>();
+        foreach (GameDataEntry sequence in Content.Sequences)
+        {
+            if (sequence.Name.Contains("SpecialAbility", StringComparison.Ordinal) && sequence.Name.Contains("_Player_", StringComparison.Ordinal))
+            {
+                names[Abilities.IdOf(sequence.Guid)] = sequence.Name;
+            }
+        }
+        _specialNames = names;
+        if (_specialStarts == null)
+        {
+            _specialStarts = Events.On<SequenceStartedEvent>(OnSequenceStarted);
+            _specialEnds = Events.On<SequenceEndedEvent>(OnSequenceEnded);
+            Log.Info($"debug mode: watching {names.Count} special sequences");
+        }
+    }
+
+    private void OnSequenceStarted(SequenceStartedEvent started)
+    {
+        try
+        {
+            if (!_specialNames.TryGetValue(started.Sequence, out string? name) || !Players.IsPlayer(started.Actor))
+            {
+                return;
+            }
+            int focus = Abilities.Attributes.Get(started.Actor, AbilityResource.SpecialAbility) ?? -1;
+            int max = Abilities.Attributes.Max(started.Actor, AbilityResource.SpecialAbility) ?? -1;
+            long cost = System.Text.RegularExpressions.Regex.IsMatch(name, ToolSpecialPattern) ? _toolCost : _weaponCost;
+            _runningSpecials[started.Actor] = (started.Sequence, focus);
+            Log.Info($"debug: special {name} started, focus {focus}/{max}, cost {cost} (the game refuses a special while focus is below its cost; a cost paid at the start is already taken)");
+        }
+        catch (Exception error)
+        {
+            Log.Warn($"debug: special start: {error.GetType().Name}: {error.Message}");
+        }
+    }
+
+    private void OnSequenceEnded(SequenceEndedEvent ended)
+    {
+        try
+        {
+            if (!_runningSpecials.TryGetValue(ended.Actor, out var running) || running.Sequence != ended.Sequence)
+            {
+                return;
+            }
+            _runningSpecials.Remove(ended.Actor);
+            int focus = Abilities.Attributes.Get(ended.Actor, AbilityResource.SpecialAbility) ?? -1;
+            int max = Abilities.Attributes.Max(ended.Actor, AbilityResource.SpecialAbility) ?? -1;
+            Log.Info($"debug: special {_specialNames.GetValueOrDefault(ended.Sequence, "?")} ended, focus {focus}/{max} (was {running.Focus} at its start)");
+        }
+        catch (Exception error)
+        {
+            Log.Warn($"debug: special end: {error.GetType().Name}: {error.Message}");
+        }
     }
 
     // Focus On Kill -------------------------------------------------------------------------------------------------------------
@@ -333,11 +358,6 @@ public sealed class FocusGainMod : Mod
         }
     }
 
-    private static string? FirstPresent(GameDataEntry entry, params string[] paths)
-    {
-        return paths.FirstOrDefault(path => Has(entry, path));
-    }
-
     private static string? NameAt(GameDataEntry entry, string path)
     {
         try
@@ -361,23 +381,6 @@ public sealed class FocusGainMod : Mod
         }
         _written++;
         if (wanted == game)
-        {
-            entry.Reset(path);
-        }
-        else
-        {
-            entry.Set(path, wanted);
-        }
-    }
-
-    private void PutNumber(GameDataEntry entry, string path, double game, double wanted)
-    {
-        if (FocusRules.Same(entry.Get(path).AsDouble, wanted))
-        {
-            return;
-        }
-        _written++;
-        if (FocusRules.Same(wanted, game))
         {
             entry.Reset(path);
         }

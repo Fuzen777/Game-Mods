@@ -1,6 +1,13 @@
 # Focus Gain
 
-Kiln mod (since 2.0.0) that makes felling axes, pickaxes and weapons give more focus per hit, so their special abilities are ready sooner, widens the felling axe spin, can make specials cheaper and gives focus for kills. Source in `src\focus-gain-kiln` (id `focus-gain`), built by `Scripts\Build-Kiln.ps1` (`-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher). Up to 1.0.5 it was a Shroudforge Lua mod (id `tool-focus`, called Tool Focus until 1.0.1); that source stays in `src\tool-focus`, with its test in `tests` and its Vortex zips in `dist`. Nexus page text in `Nexus Page.mdbbcode`.
+Kiln mod (since 2.0.0) that makes felling axes, pickaxes and weapons give more focus per hit, so their special abilities are ready sooner, can make specials cheaper and gives focus for kills. Source in `src\focus-gain-kiln` (id `focus-gain`), built by `Scripts\Build-Kiln.ps1` (`-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher). Up to 1.0.5 it was a Shroudforge Lua mod (id `tool-focus`, called Tool Focus until 1.0.1); that source stays in `src\tool-focus`, with its test in `tests` and its Vortex zips in `dist`. Nexus page text in `Nexus Page.mdbbcode`.
+
+## 2.2.1 (not uploaded)
+
+- **Felling Axe Special Range moved to Calibrate** (the user's ask, 11 Dec 2026): Calibrate 1.7.7's Specials tab owns the felling axe whirl's area now (the Felling Axe card's Special Area), with every other special's numbers. The setting and the spin code are gone from Focus Gain. Kiln keeps the old `fellingAxeSpecialRange` in `focus-gain.json`, and Calibrate takes it over the first time it runs.
+- **Can a special fire with part of a bar?** (the user's ask): the game's cost check (client 26430625, `0x419f90`, the check behind PayUsageCost's costs) reads each cost kind through `0x41a540` and refuses a use while the attribute is below the cost. For specials it compares the SpecialAbility attribute (`0x046f1fb4`) with the cost item's `SpecialAbilityCost` (`0x2de5f1f5`), and nothing asks for a full bar. So Weapon or Tool Special Cost Multiplier at 0.5 should let a special fire at 50 focus and take 50. The game's "special ready" event (`0xebbf6cfe`, sent by the focus gain system `0x23d550`) fires only when the bar crosses its maximum, so the HUD may not look ready at half a bar.
+- **Debug Mode** (new, off by default): while on, it watches the player sequences named `*SpecialAbility*` (Kiln's SequenceStartedEvent and SequenceEndedEvent, which Kiln polls only while someone listens) and writes the special's name, the focus and its maximum, and the cost in place, at its start and at its end. Most specials pay at 0 s, so the start line may already show the focus after paying; the end line gives the focus the start had. Only where the world runs (single player or a world you host).
+- Built on the PC; not seen in game yet.
 
 ## 2.2.0
 

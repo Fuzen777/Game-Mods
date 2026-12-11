@@ -19,9 +19,6 @@ public static class FocusRules
     public const double MinMultiplier = 1;
     public const double MaxMultiplier = 20;
     public const double MultiplierStep = 0.5;
-    public const double MinRange = 1;
-    public const double MaxRange = 4;
-    public const double RangeStep = 0.5;
     public const double MinCost = 0.1;
     public const double MaxCost = 1;
     public const double CostStep = 0.05;
@@ -107,29 +104,5 @@ public static class FocusRules
     public static bool Same(double first, double second)
     {
         return Math.Abs(first - second) < 1e-6;
-    }
-
-    /// <summary>
-    /// The key of a box's physics shape at a new size (as Better Spells' ShapeKey for spheres): the game may keep built shapes by that
-    /// key, so a box that keeps its key at a new size could get the old shape back. FNV-1a over the game's key and the multiplier, so one
-    /// size always has the same key, and it is never the game's own. At x1 the game's key.
-    /// </summary>
-    public static uint ShapeKey(uint gameKey, double multiplier)
-    {
-        if (Same(multiplier, 1))
-        {
-            return gameKey;
-        }
-        uint hash = 2166136261;
-        long thousandths = (long)Math.Round(multiplier * 1000.0);
-        foreach (long part in new long[] { gameKey, thousandths, 0x46474258 })
-        {
-            for (int shift = 0; shift < 64; shift += 8)
-            {
-                hash ^= (byte)(part >> shift);
-                hash *= 16777619;
-            }
-        }
-        return hash == gameKey ? hash ^ 1u : hash;
     }
 }

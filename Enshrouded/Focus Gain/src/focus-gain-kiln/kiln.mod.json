@@ -1,8 +1,8 @@
 {
   "id": "focus-gain",
   "name": "Focus Gain",
-  "version": "2.2.0",
-  "description": "Felling axes, pickaxes and weapons give more focus per hit, so their special abilities are ready sooner. One multiplier per kind of gear, a wider felling axe spin, cheaper specials and focus for each kill. Every setting applies while playing.",
+  "version": "2.2.1",
+  "description": "Felling axes, pickaxes and weapons give more focus per hit, so their special abilities are ready sooner. One multiplier per kind of gear, cheaper specials and focus for each kill. Every setting applies while playing.",
   "authors": [
     "Fuzen777"
   ],
@@ -18,6 +18,13 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "2.2.1",
+      "notes": [
+        "Felling Axe Special Range - moved to Calibrate 1.7.7, as the Felling Axe card's Special Area on its new Specials tab. Calibrate takes your old value over the first time it runs.",
+        "Debug Mode - new setting, off by default. Each special you use writes your focus, its maximum and the cost to kiln.log, to check whether a cheaper special fires with part of a bar."
+      ]
+    },
     {
       "version": "2.2.0",
       "notes": [

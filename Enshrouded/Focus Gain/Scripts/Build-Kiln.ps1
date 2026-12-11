@@ -3,7 +3,7 @@
 Builds Focus Gain, a Kiln mod, and packs it for the Kiln Launcher.
 
 .DESCRIPTION
-Focus Gain (src\focus-gain-kiln, id focus-gain) changes focus per hit, the felling axe spin and special costs through Kiln's game data
+Focus Gain (src\focus-gain-kiln, id focus-gain) changes focus per hit and special costs through Kiln's game data
 service while playing. Its settings are in the Kiln menu and in the kiln config focus-gain.json.
 
 The script builds the mod against Kiln's assemblies in <game>\kiln\host and puts the mod folder in dist\kiln\focus-gain
