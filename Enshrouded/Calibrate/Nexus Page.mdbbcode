@@ -25,11 +25,11 @@ bbcodeFormat: nexus
 
 </div>
 
-Calibrate gives you full control over your spells, arrows, gems and even skills. The goal is to offer an easy way to tweak the numbers on all of them so they can match your game’s balance.
+Calibrate gives you full control over your spells, arrows, weapon specials, gems and even skills. The goal is to offer an easy way to tweak the numbers on all of them so they can match your game’s balance.
 
 One easy case is Radiant Aura : when you first get it, it feels super strong but since it scales off Intelligence, it eventually falls off to the point of irrelevance. With Calibrate, you can change that curve so it remains useful (or OP) even at level 50.
 
-Simply press **<span style="color: #3e9974">F3</span>** and explore the tabs. Spells, Arrows and Gems change live, skills usually require a quick trip to the main menu. Everything starts at its vanilla value, so you can start from a blank slate and only change what *you* want to change.
+Simply press **<span style="color: #3e9974">F3</span>** and explore the tabs. Spells, Arrows, Specials and Gems change live, skills usually require a quick trip to the main menu. Everything starts at its vanilla value, so you can start from a blank slate and only change what *you* want to change.
 
 ---
 
@@ -41,6 +41,7 @@ Simply press **<span style="color: #3e9974">F3</span>** and explore the tabs. Sp
 - **Tabs**
   - **Spells** are categorized by Element and Type (Fire, Ice, Lightning, Shroud, Summons…)
   - **Arrows** has one card per kind of arrow, plus All Arrows
+  - **Specials** has one card per weapon type’s special ability
   - **Gems** are categorized by Tier
   - **Skills** are laid out in a list, since there are a *lot* of them. You’ll most likely want to use the dedicated search bar : it searches both the names and the effects so "Critical" will find anything revolving around critical, not just a skill that happens to have that in its name.
     - This one is still pretty experimental, please report if anything you want to use misbehaves.
@@ -70,6 +71,7 @@ Some spells get a few extras :
   - **Shot Lifetime** (bugfix) - in vanilla, a wisp’s shots fade after 2s, which isn’t enough to cover its aggro range. They get 5s by default, and you can change it.
   - Two experimental ones : **Enemies Ignore Totems** (they stop working as decoys) and **Keep Older Wisps** (a new cast no longer removes the previous wisps).
 - **Chain Lightning** - how far the chain jumps, and its lock-on range.
+- **Lightning Channel** (Arc Lightning in game) - Hit Range, Jump Radius and Tick Rate. Each pulse costs its own mana, so a faster Tick Rate drains it faster too ; lower its Mana Cost to make up for it.
 - **Ball Lightning** - Speed and Hit Rate. It can go through walls too.
 - **Shroud Meteor** - Meteors Per Drop (up to 25) and Spread. Past 5 per drop, things can get unpredictable.
 - **Fire Pillar**, **Blizzard** and **Shroud Beam** - Tick Rate, how often they hit. Each hit keeps its full damage, so lower their Damage if you don’t want them to melt everything.
@@ -81,13 +83,21 @@ The **All Arrows** card sets the Damage, Speed and Lifetime of every arrow. Each
 
 Some kinds get a few extras :
 
-- **Poison** - Poison Damage and Poison Duration.
+- **Poison** - Poison Hit Damage and Poison Duration, plus Poison DoT Damage (up to ×100) for the ticks of the poison itself, which don’t follow the hit.
 - **Explosive** - Explosion Radius, and how hard they hit the ground and your buildings : Terrain Damage, Terrain Radius and Structure Damage.
 - **Shroud** - the fog’s Zone Damage, Zone Duration and Zone Area.
 - **Eternal** - Mana Cost, the mana each shot drains.
 - **Flare** - Light Duration, how long it keeps things lit.
 
-### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Gems</span></span>**
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Specials</span></span>**
+
+Each weapon type’s special ability has its own card : 1H Weapons, Greatsword, Hammer & Greataxe, Daggers, Bow, Wand, Felling Axe and Pickaxe. **Special Damage** scales the special itself (your weapon’s damage, crits and bonuses still apply on top), and all but the Pickaxe can reach further with **Special Area**.
+
+- **1H Weapons** - Blade Speed and Blade Lifetime for the blade the whirlwind throws.
+- **Wand** - Vortex Duration, Vortex Tick Rate and Vortex Radius.
+- **Felling Axe** - useful to cut down whole forests or break items in an outpost without making it a chore. Its Special Area used to be Focus Gain’s Felling Axe Special Range ; if you had changed it there, Calibrate picks up your value the first time it runs.
+
+###**<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Gems</span></span>**
 
 All 28 obtainable gems are there. You can change the damage of the ones that deal some, and pretty much every other number a gem has : durations, cooldowns, chances, regeneration, armor…
 
@@ -113,7 +123,7 @@ Not everything was thoroughly tested since there are *a lot* of different effect
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Requirements</span></span>**
 
-- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31.16 or newer**. Spell Stats needs **0.2.0-dev.32.25**.
+- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31.16 or newer**. Spell Stats needs **0.2.0-dev.32.25**, Poison DoT Damage **0.2.0-dev.32.9**.
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Installation</span></span>**
 
