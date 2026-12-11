@@ -109,6 +109,12 @@ internal sealed class Book : IDisposable
         // still in that cell (not equipped from the storage again until the player picks it).
         public SlotId? ZeroSlotCell;
         public uint Dropped;
+        // Zero Backpack Slots, 1.5.0: the item selected in ZeroSlotCell, and the item the game's slot last reported (Kiln.Players' poll;
+        // SlotKnown false until the first report). Kiln's CaptureSet doesn't name a storage cell selected in place for a plain stack (only
+        // eternal items carry an IsEquipped mark), so Equipped() found "no stack" for non-eternal arrows and Settle re-equipped another.
+        public uint ZeroSlotItem;
+        public uint SlotNow;
+        public bool SlotKnown;
         // Storage Held notice (1.4.2): the held count last logged (-1: none yet), and whether an unpaired restore was logged.
         public int Held = -1;
         public bool UnpairedLogged;
@@ -258,6 +264,12 @@ internal sealed class Book : IDisposable
         }
         Log.Info($"{Tag}: slot of {e.Player.Name}: {e.Before} -> {e.Now}{(_busy ? " (during a step)" : "")}");
         uint before = e.Before.Id;
+        lock (_stepsGate)
+        {
+            PlayerState slot = StateOfLocked(player);
+            slot.SlotNow = e.Now.IsNone ? 0 : e.Now.Id;
+            slot.SlotKnown = true;
+        }
         if (e.Now.IsNone && before != 0)
         {
             uint[] shownBefore;
@@ -872,6 +884,20 @@ internal sealed class Book : IDisposable
             Toast(player, $"Grimoire: {name} Not Equipped ({result.Reason})", ToastKind.Error, 4);
             return;
         }
+        if (now == null && result.To is { } selectedCell)
+        {
+            // A plain stack selected in place: Kiln reports its cell (From == To), which nothing else names. Kept so Equipped() finds it.
+            lock (_stepsGate)
+            {
+                PlayerState state = StateOfLocked(player);
+                state.ZeroSlotCell = selectedCell;
+                state.ZeroSlotItem = item;
+                state.SlotNow = item; // Kiln's equipment poll confirms it a few steps later
+            }
+            Remembered(player).Item = item;
+            Log.Info($"{Tag} zero-slot: {name} selected in place in storage cell {selectedCell}");
+            return;
+        }
         if (now == null || now.Stack.Item.Value != item)
         {
             Log.Warn($"{Tag} zero-slot: {name} reported equipped, but the slot holds {Where(now)}");
@@ -884,7 +910,9 @@ internal sealed class Book : IDisposable
         }
         lock (_stepsGate)
         {
-            StateOfLocked(player).ZeroSlotCell = now.Stack.Slot;
+            PlayerState state = StateOfLocked(player);
+            state.ZeroSlotCell = now.Stack.Slot;
+            state.ZeroSlotItem = item;
         }
         Remembered(player).Item = item;
     }
@@ -1494,6 +1522,26 @@ internal sealed class Book : IDisposable
         if (contents?.Slots.FirstOrDefault(s => !s.IsEmpty && s.IsEquipped) is { } markedKept)
         {
             return new EquippedStack(markedKept, true);
+        }
+        // A plain stack selected in place in the storage (Zero Backpack Slots): neither the capture nor a mark names it. It is the cell
+        // Grimoire selected, while it still holds that item and the game's slot holds that item too (or hasn't reported yet).
+        if (contents != null && ZeroSlot(player))
+        {
+            SlotId? cell;
+            uint selected;
+            bool held;
+            lock (_stepsGate)
+            {
+                PlayerState state = StateOfLocked(player);
+                cell = state.ZeroSlotCell;
+                selected = state.ZeroSlotItem;
+                held = !state.SlotKnown || state.SlotNow == selected;
+            }
+            if (cell is { } at && selected != 0 && held
+                && contents.Slots.FirstOrDefault(s => !s.IsEmpty && s.Slot == at && s.Item.Value == selected) is { } selectedKept)
+            {
+                return new EquippedStack(selectedKept, true);
+            }
         }
         return null;
     }

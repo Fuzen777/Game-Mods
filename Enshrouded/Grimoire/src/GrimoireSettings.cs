@@ -20,7 +20,7 @@ public sealed class GrimoireSettings
     public bool HideOthers { get; set; } = true;
 
     [ConfigKey(ZeroSlotKey)]
-    [Comment("Zero Backpack Slots (Experimental). The equipped spell or arrows stay in the grimoire's storage instead of a backpack slot. Off by default until it has seen more play. Only for the player hosting the world (or playing alone). Turning it off brings the old way back at the next switch. Needs Kiln 0.2.0-dev.32.30 or newer (ignored on older Kiln).")]
+    [Comment("Zero Backpack Slots (Experimental). The equipped spell or arrows stay in the grimoire's storage instead of a backpack slot. Off by default until it has seen more play. Known issue: with it on, spells and arrows have no charge time (a Kiln limitation). Only for the player hosting the world (or playing alone). Turning it off brings the old way back at the next switch. Needs Kiln 0.2.0-dev.32.30 or newer (ignored on older Kiln).")]
     public bool ZeroSlot { get; set; }
 
     [ConfigKey(SpellSlotsKey)]
