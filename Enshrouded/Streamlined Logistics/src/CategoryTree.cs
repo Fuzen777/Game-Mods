@@ -39,10 +39,27 @@ public sealed class CategoryTree
     // The player's own categories (since 1.2.5): their bit and section, in the list's order. They come before the table.
     private readonly List<(ulong Bit, int Section)> _customSections = new();
     // A sub-category's fallback (since 1.5.2): the chests named for that one take its items too, after its own ("Water" falls back
-    // to "Potions & General Consumables"). -1 for none.
+    // to "Potions"). -1 for none.
     private readonly Dictionary<int, int> _fallbacks = new();
     // The sub-categories Auto-Name Chests leaves alone unless the player turns it on for them (since 1.5.2).
     private readonly HashSet<string> _noAutoNameByDefault = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The sub-categories that were split or renamed, by their old key, with the keys they became. A chest named for an old one
+    /// asks for each of them at <see cref="SectionNameRank"/> until the player renames it, and saved hidden, collapsed and Auto-Name
+    /// entries under an old key move to the new ones (<see cref="CurrentKeys"/>). Auto-Name Chests only gives the new names.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string[]> FormerSections = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+    {
+        // 1.5.9: the name was too long for the screen.
+        ["Consumables/Potions & General Consumables"] = new[] { "Consumables/Potions", "Consumables/Utility" },
+    };
+
+    /// <summary>The keys a saved sub-category key stands for now: the ones it became (<see cref="FormerSections"/>), else itself.</summary>
+    public static IReadOnlyList<string> CurrentKeys(string key)
+    {
+        return FormerSections.TryGetValue(key, out string[]? keys) ? keys : new[] { key };
+    }
 
     /// <summary>The sub-categories in the screen's order.</summary>
     public IReadOnlyList<TreeSection> Sections => _sections;
@@ -287,7 +304,7 @@ public sealed class CategoryTree
         }
         else
         {
-            section = SlotSection(equipSlot, debugName) ?? FallbackSection(gameCategory);
+            section = SlotSection(equipSlot, debugName) ?? FallbackSection(gameCategory, debugName);
             order = "~|99|";
         }
         if (section == -2)
@@ -323,14 +340,14 @@ public sealed class CategoryTree
         return key != null && _sectionsByKey.TryGetValue(key, out int section) ? section : null;
     }
 
-    private int FallbackSection(string? gameCategory)
+    private int FallbackSection(string? gameCategory, string? debugName)
     {
         string key = gameCategory switch
         {
             "Weapons" => "Gear/Weapons",
             "Equipment" => "Gear/Armor",
             "Tools" or "FishingRod" or "Instrument" => "Gear/Tools",
-            "Consumables" => "Consumables/Potions & General Consumables",
+            "Consumables" => (debugName ?? "").Contains("Potion", StringComparison.OrdinalIgnoreCase) ? "Consumables/Potions" : "Consumables/Utility",
             "Ammunition" => "Consumables/Ammo",
             "BuildTools" => "Placeables/Decor",
             "WeaponGem" => "Other/Weapon Gems",
@@ -364,8 +381,8 @@ public sealed class CategoryTree
 
     /// <summary>A chest named for a sub-category ("Weapons").</summary>
     public const int SectionNameRank = 5;
-    /// <summary>A chest named for the sub-category another one falls back to (since 1.5.2): "Potions &amp; General Consumables" takes the
-    /// water pouch when no Water chest has room.</summary>
+    /// <summary>A chest named for the sub-category another one falls back to (since 1.5.2): "Potions" takes the water pouch when no
+    /// Water chest has room.</summary>
     public const int FallbackNameRank = 4;
     /// <summary>A chest named for a group ("Gear"): a sub-category's own chest comes first.</summary>
     public const int GroupNameRank = 3;
@@ -397,6 +414,21 @@ public sealed class CategoryTree
             else if (string.Equals(NormalName(section.Group), name, StringComparison.OrdinalIgnoreCase))
             {
                 found[section.Index] = GroupNameRank;
+            }
+        }
+        foreach ((string formerKey, string[] keys) in FormerSections)
+        {
+            string formerName = formerKey[(formerKey.IndexOf('/') + 1)..];
+            if (!string.Equals(NormalName(formerName), name, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            foreach (string key in keys)
+            {
+                if (_sectionsByKey.TryGetValue(key, out int section))
+                {
+                    found[section] = SectionNameRank;
+                }
             }
         }
         foreach ((int from, int to) in _fallbacks)
@@ -431,7 +463,7 @@ public sealed class CategoryTree
 
     /// <summary>
     /// The name Auto-Name Chests gives a chest for an item of this sub-category in Children mode (since 1.5.2): its own name, or, for one
-    /// it leaves alone, the name of its fallback when that one is named (Water: "Potions &amp; General Consumables"), else its group's.
+    /// it leaves alone, the name of its fallback when that one is named (Water: "Potions"), else its group's.
     /// </summary>
     public string AutoNameFor(int section, IReadOnlyDictionary<string, bool> choices)
     {

@@ -18,11 +18,15 @@ Off by default (Settings tab, under Linking). Finished items still sitting in a 
 
 ## Water Category
 
-The refillable Water Pouch has its own category, Consumables > Water. A chest named Water takes it first; with none that has room, it goes to a chest named Potions & General Consumables, then to one named Consumables, as before.
+The refillable Water Pouch has its own category, Consumables > Water. A chest named Water takes it first; with none that has room, it goes to a chest named Potions, then to one named Consumables, as before.
+
+## Potions and Utility
+
+Consumables that aren't food are in two categories: Potions (health, mana and stamina potions, antidotes, flasks, elixirs and lotions) and Utility (bandages, scrolls, repair kits and the rest). They were one category, Potions & General Consumables, before 1.5.9: a chest still named that keeps taking both until you rename it, and Auto-Name Chests gives the new names.
 
 ## Auto-Name per Category
 
-The Categories tab's Auto-Name column says, for each category, whether Auto-Name Chests may name a chest for it. A category turned off gets the chest named for the category it falls back to (Water: Potions & General Consumables), else for its group. Water starts off, so the pouch stays with the potions until you name a Water chest or turn it on.
+The Categories tab's Auto-Name column says, for each category, whether Auto-Name Chests may name a chest for it. A category turned off gets the chest named for the category it falls back to (Water: Potions), else for its group. Water starts off, so the pouch stays with the potions until you name a Water chest or turn it on.
 
 ## Unknown Items
 

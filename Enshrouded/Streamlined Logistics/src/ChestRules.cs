@@ -1515,7 +1515,7 @@ public static class ChestRules
                 {
                     if (key.ValueKind == JsonValueKind.String)
                     {
-                        state.HiddenTree.Add(key.GetString()!);
+                        state.HiddenTree.UnionWith(CategoryTree.CurrentKeys(key.GetString()!));
                     }
                 }
             }
@@ -1525,7 +1525,7 @@ public static class ChestRules
                 {
                     if (key.ValueKind == JsonValueKind.String)
                     {
-                        state.Collapsed.Add(key.GetString()!);
+                        state.Collapsed.UnionWith(CategoryTree.CurrentKeys(key.GetString()!));
                     }
                 }
             }
@@ -1535,7 +1535,10 @@ public static class ChestRules
                 {
                     if (choice.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
                     {
-                        state.AutoNameChoices[choice.Name] = choice.Value.ValueKind == JsonValueKind.True;
+                        foreach (string current in CategoryTree.CurrentKeys(choice.Name)) // a split sub-category's choice goes to each part
+                        {
+                            state.AutoNameChoices[current] = choice.Value.ValueKind == JsonValueKind.True;
+                        }
                     }
                 }
             }

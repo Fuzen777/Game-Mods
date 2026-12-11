@@ -681,10 +681,10 @@ Check(ChestRules.IconScale(0) == 1f, "a missing Icon Size is 100 %");
 // 1.5.2: an unknown item goes by its equipment slot first; Water falls back to Potions; Auto-Name leaves Water alone by default.
 const string slotTreeText = """
 { "build": "2",
-  "sections": ["Gear/Weapons", "Gear/Shields", "Gear/Armor", "Gear/Cosmetics", "Gear/Rings", "Gear/Tools", "Consumables/Potions & General Consumables",
-               "Consumables/Water", "Consumables/Ammo", "Consumables/Spells", "Other/Miscellaneous", "Materials"],
+  "sections": ["Gear/Weapons", "Gear/Shields", "Gear/Armor", "Gear/Cosmetics", "Gear/Rings", "Gear/Tools", "Consumables/Potions",
+               "Consumables/Water", "Consumables/Utility", "Consumables/Ammo", "Consumables/Spells", "Other/Miscellaneous", "Materials"],
   "items": [[200, 7, "Pouch|99|Tool_Water_Pouch_Refillable"], [201, 6, "~|01|Potion"]],
-  "fallbacks": {"Consumables/Water": "Consumables/Potions & General Consumables", "Consumables/Nothing": "Gear/Rings"},
+  "fallbacks": {"Consumables/Water": "Consumables/Potions", "Consumables/Nothing": "Gear/Rings"},
   "noAutoName": ["Consumables/Water"] }
 """;
 Check(CategoryTree.TryParse(slotTreeText, Array.Empty<string>(), Array.Empty<bool>(), out CategoryTree slotTree, out string slotError), "the 1.5.2 table reads: " + slotError);
@@ -700,8 +700,9 @@ Check(slotTree.Place(906, 0, "Equipment", 0, "Odd").Section == SlotSection("Gear
     "with no slot that says anything, the game's category decides as before");
 Check(slotTree.Place(200, 0, "Equipment", 37, "Tool_Water_Pouch_Refillable").Section == SlotSection("Consumables/Water"), "the table wins over the slot");
 int water = SlotSection("Consumables/Water");
-int potions = SlotSection("Consumables/Potions & General Consumables");
-Dictionary<int, int> potionsRanks = slotTree.SectionRanksOfChestName("Potions & General Consumables");
+int potions = SlotSection("Consumables/Potions");
+int utility = SlotSection("Consumables/Utility");
+Dictionary<int, int> potionsRanks = slotTree.SectionRanksOfChestName("Potions");
 Check(potionsRanks[potions] == CategoryTree.SectionNameRank && potionsRanks[water] == CategoryTree.FallbackNameRank
     && slotTree.SectionRanksOfChestName("Water")[water] == CategoryTree.SectionNameRank && slotTree.SectionRanksOfChestName("Consumables")[water] == CategoryTree.GroupNameRank
     && CategoryTree.SectionNameRank > CategoryTree.FallbackNameRank && CategoryTree.FallbackNameRank > CategoryTree.GroupNameRank,
@@ -709,10 +710,10 @@ Check(potionsRanks[potions] == CategoryTree.SectionNameRank && potionsRanks[wate
 Check(slotTree.FallbackOf(water) == potions && slotTree.FallbackOf(potions) == -1, "only the table's fallbacks of sections it has are kept");
 var noChoices = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 Check(!slotTree.AutoNames(water, noChoices) && slotTree.AutoNames(potions, noChoices)
-    && slotTree.AutoNameFor(water, noChoices) == "Potions & General Consumables" && slotTree.AutoNameFor(potions, noChoices) == "Potions & General Consumables",
+    && slotTree.AutoNameFor(water, noChoices) == "Potions" && slotTree.AutoNameFor(potions, noChoices) == "Potions",
     "Auto-Name leaves Water alone by default and names the chest for its fallback");
 Check(slotTree.AutoNameFor(water, new Dictionary<string, bool> { ["Consumables/Water"] = true }) == "Water"
-    && slotTree.AutoNameFor(water, new Dictionary<string, bool> { ["Consumables/Potions & General Consumables"] = false }) == "Consumables"
+    && slotTree.AutoNameFor(water, new Dictionary<string, bool> { ["Consumables/Potions"] = false }) == "Consumables"
     && slotTree.AutoNameFor(SlotSection("Gear/Rings"), new Dictionary<string, bool> { ["Gear/Rings"] = false }) == "Gear",
     "turned on, Water names its own chest; with its fallback off too, or with no fallback, the group's name");
 var autoNameState = new StoredState();
@@ -720,6 +721,29 @@ autoNameState.AutoNameChoices["Consumables/Water"] = true;
 autoNameState.AutoNameChoices["Gear/Rings"] = false;
 Check(ChestRules.TryParse(ChestRules.Serialize(autoNameState), out StoredState autoNameBack, out _) && autoNameBack.AutoNameChoices.Count == 2
     && autoNameBack.AutoNameChoices["consumables/water"] && !autoNameBack.AutoNameChoices["Gear/Rings"], "the Auto-Name choices are kept in the state file");
+
+// 1.5.9: Potions & General Consumables is split into Potions and Utility; the old name and saved keys keep working.
+Dictionary<int, int> formerRanks = slotTree.SectionRanksOfChestName(" potions &  general consumables ");
+Check(formerRanks.Count == 3 && formerRanks[potions] == CategoryTree.SectionNameRank && formerRanks[utility] == CategoryTree.SectionNameRank
+    && formerRanks[water] == CategoryTree.FallbackNameRank,
+    "a chest under the old name takes potions and utility as a sub-category's chest, and water after a Water chest");
+Check(!slotTree.SectionRanksOfChestName("Potions").ContainsKey(utility) && !slotTree.SectionRanksOfChestName("Utility").ContainsKey(potions)
+    && slotTree.SectionRanksOfChestName("Utility")[utility] == CategoryTree.SectionNameRank && !slotTree.SectionRanksOfChestName("Utility").ContainsKey(water),
+    "a Potions chest and a Utility chest each take their own; water falls back to Potions only");
+Check(!slotTree.ChestNameChoices().Contains("Potions & General Consumables") && slotTree.ChestNameChoices().Contains("Utility")
+    && slotTree.AutoNameFor(utility, noChoices) == "Utility", "Auto-Name and the name list use the new names");
+Check(slotTree.Place(910, 0, "Consumables", 0, "Consumable_Potion_New").Section == potions
+    && slotTree.Place(911, 0, "Consumables", 0, "Consumable_Bandage_New").Section == utility,
+    "a consumable the table does not know: a potion by its name, else utility");
+const string formerStateText = """
+{ "hiddenTree": ["Consumables/Potions & General Consumables"], "collapsed": ["consumables/potions & general consumables", "Gear/Rings"],
+  "autoName": {"Consumables/Potions & General Consumables": false} }
+""";
+Check(ChestRules.TryParse(formerStateText, out StoredState formerState, out _)
+    && formerState.HiddenTree.SetEquals(new[] { "Consumables/Potions", "Consumables/Utility" })
+    && formerState.Collapsed.SetEquals(new[] { "Consumables/Potions", "Consumables/Utility", "Gear/Rings" })
+    && formerState.AutoNameChoices.Count == 2 && !formerState.AutoNameChoices["Consumables/Potions"] && !formerState.AutoNameChoices["Consumables/Utility"],
+    "saved hidden, collapsed and Auto-Name entries under the old key move to both new sub-categories");
 
 Console.WriteLine(failures == 0 ? "ChestRules: all checks passed" : $"ChestRules: {failures} check(s) failed");
 return failures == 0 ? 0 : 1;

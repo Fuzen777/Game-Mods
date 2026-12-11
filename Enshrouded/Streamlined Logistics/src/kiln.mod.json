@@ -1,7 +1,7 @@
 {
   "id": "streamlined-logistics",
   "name": "Streamlined Logistics",
-  "version": "1.5.8",
+  "version": "1.5.9",
   "description": "All your storage in one place: link chests and see, search, take and store their items from anywhere, favorites first; favorites stay in your backpack; quick deposit sends items to chests named for their category; stations can deposit their output there too. Formerly Remote Chests. Works in a world you host.",
   "authors": [
     "Fuzen777"
@@ -20,6 +20,14 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.5.9",
+      "date": "2026-12-11",
+      "notes": [
+        "Categories - Potions & General Consumables is split into Potions and Utility: potions, flasks and elixirs in one, bandages, scrolls and repair kits in the other. Chests with the old name keep taking both until renamed.",
+        "Search - while it has the focus, the search box's own edge turns gold, with no second outline around it."
+      ]
+    },
     {
       "version": "1.5.8",
       "date": "2026-12-11",

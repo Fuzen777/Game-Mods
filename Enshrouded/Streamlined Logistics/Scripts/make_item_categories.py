@@ -32,8 +32,8 @@ KEY_TAG = "20716a18-10ab-40cd-a7a0-054be8ea1bd9"
 # The tree, in the order the screen shows it. Materials come last; their sub-categories are the player's list.
 SECTIONS = [
     "Gear/Weapons", "Gear/Shields", "Gear/Armor", "Gear/Cosmetics", "Gear/Rings", "Gear/Tools",
-    "Consumables/Meals", "Consumables/Raw Food", "Consumables/Potions & General Consumables", "Consumables/Water", "Consumables/Ammo",
-    "Consumables/Spells",
+    "Consumables/Meals", "Consumables/Raw Food", "Consumables/Potions", "Consumables/Water", "Consumables/Utility",
+    "Consumables/Ammo", "Consumables/Spells",
     "Placeables/Stations", "Placeables/Functional", "Placeables/Storage", "Placeables/Furniture", "Placeables/Doors", "Placeables/Showcases",
     "Placeables/Animals & Pets", "Placeables/Seedlings", "Placeables/Decor",
     "Building/Blocks", "Building/Terrain",
@@ -42,7 +42,7 @@ SECTIONS = [
 ]
 # A sub-category whose items also go to the chests named for another one, after its own (since 1.5.2): the refillable water pouch
 # (asked by a Nexus user, 9 Dec 2026) has its own Water chest when there is one, else it goes with the potions as before.
-FALLBACKS = {"Consumables/Water": "Consumables/Potions & General Consumables"}
+FALLBACKS = {"Consumables/Water": "Consumables/Potions"}
 # The sub-categories Auto-Name Chests leaves alone by default (since 1.5.2): it names the chest for the fallback instead. Water exists
 # for one item, so a player who never named a Water chest keeps the pouch with the potions.
 NO_AUTO_NAME = ["Consumables/Water"]
@@ -66,7 +66,10 @@ THROWABLE_TYPE = "9af5aad2-bff6-4b5a-885d-546fee56b343"   # bombs and grenades: 
 TORCH_TYPE = "d607e356-f17c-450a-aac1-dbc0bd726069"       # torches (and the water hose): tools
 FISTS_TYPE = "1fb46153-86da-4098-83c1-c4b03cd916af"
 TOOL_KINDS = ["Pickaxe", "Axe", "Glider", "FishingRod", "Instrument", "Drum", "Flute", "Lute", "Key", "Lockpick", "Backpack", "Camera", "Grapple"]
-POTION_KINDS = ["Health", "Mana", "Stamina", "Bandage", "Antidote", "Lotion", "Flask", "Scroll", "RepairKit"]
+# Potions and General Consumables were split in 1.5.9 (its name was too long for the screen): what is drunk to heal or for a buff
+# (the game's Consumable_Potion_* and the resistance elixir) is a potion; bandages, scrolls, repair kits and the rest are utility.
+POTION_KINDS = ["Health", "Mana", "Stamina", "Antidote", "Flask", "Lotion"]
+UTILITY_KINDS = ["Bandage", "Scroll", "RepairKit"]
 SPELL_KINDS = ["Fire", "Ice", "Lightning", "Fog", "Shroud", "Heal", "Skeleton", "Summon", "Acid", "Poison"]
 DECOR_KINDS = ["Bed", "Chair", "Stool", "Bench", "Throne", "Sofa", "Couch", "Table", "Desk", "Shelf", "Cabinet", "Wardrobe", "Drawer",
                "Chandelier", "Lamp", "Lantern", "Candle", "Torch", "Brazier", "Banner", "Flag", "Rug", "Carpet", "Curtain", "Pillow",
@@ -180,6 +183,17 @@ def crafted_items(index, dump):
 CRAFTED = set()
 
 
+def consumable_section(name):
+    """A consumable that is not food: a potion (Consumable_Potion_*, a health orb, the resistance elixir), else utility."""
+    tokens = name.replace("-", "_").split("_")
+    kind = kind_in(name, POTION_KINDS)
+    if kind != "~" or "Potion" in tokens:
+        return "Consumables/Potions", kind
+    if "Resistance" in name:
+        return "Consumables/Potions", "Resistance"
+    return "Consumables/Utility", kind_in(name, UTILITY_KINDS)
+
+
 def classify(item, index, dump, template_cache):
     """(section, kind) of one item, or None for what never sits in an inventory."""
     name = item["debugName"]
@@ -222,7 +236,7 @@ def classify(item, index, dump, template_cache):
             return "Gear/Tools", tool_kind("FishingBait")   # right after the fishing rods
         return "Consumables/Ammo", "Arrow"
     if category == "Consumables":
-        # The game names its flasks, potions, bandages and scrolls Consumable_*: those are potions and general consumables, even
+        # The game names its flasks, potions, bandages and scrolls Consumable_*: those are potions or utility (consumable_section), even
         # the flasks that fill a food slot. Food is a meal when a recipe makes it (and it is not named raw), else raw food.
         # Only food (named Food, or eaten through the game's food sequences) is a meal or raw food; 0.10.3 to 0.10.14 also put
         # the "_Consumable_Potion_*" potions (a leading underscore) and the water pouch there.
@@ -232,7 +246,7 @@ def classify(item, index, dump, template_cache):
         if bare.startswith("Tool_Water_Pouch"):
             return "Consumables/Water", "Pouch"
         if bare.startswith("Consumable_") or bare.startswith("Tool_") or not is_food:
-            return "Consumables/Potions & General Consumables", kind_in(name, POTION_KINDS)
+            return consumable_section(name)
         if item["itemId"]["value"] in CRAFTED and "_raw_" not in name:
             return "Consumables/Meals", "Meal"
         return "Consumables/Raw Food", "Raw"

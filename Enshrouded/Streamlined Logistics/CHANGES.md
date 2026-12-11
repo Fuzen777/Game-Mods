@@ -7,6 +7,18 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.5.9 (not uploaded)
+
+- **Potions & General Consumables split into Potions and Utility** (the name was too long for the screen). `make_item_categories.py --build 27234833` regenerated the table with `Consumables/Potions` and `Consumables/Utility` in its place (Meals, Raw Food, Potions, Water, Utility, Ammo, Spells; every later section index moved by one, hence the big table diff). `consumable_section` decides: a name with a Potion token or a potion kind (Health, Mana, Stamina, Antidote, Flask, Lotion), or the resistance elixir, is a potion; the rest is utility.
+  - Potions (37): health and mana potions and their HoT/MoT forms (22), the 7 flasks (Fog Survival, Fog Elixir, Flask of the Fallen, Wisp of Light, Drak blood, swim stamina), 4 antidotes (poison, hemotoxication, shroud curse), the Ice Protection lotion, the freeze resistance elixir, Remove All Food Buffs, the health orb.
+  - Utility (12): the 4 bandages, the repair kit, 5 scrolls (experience, fire wisp, meteor shower, the two prayers), the winter wallpaper recipe scroll, the skeleton skull surprise.
+  - Water falls back to Potions now. An unknown consumable goes to Potions when its debug name says Potion, else Utility.
+- **Old name kept working**: `CategoryTree.FormerSections` (the one alias spot) maps `Consumables/Potions & General Consumables` to both new keys. A chest with the old name asks for both at `SectionNameRank` (and Water at `FallbackNameRank`) until renamed; saved `hiddenTree`, `collapsed` and `autoName` entries under the old key load as both new keys (`CategoryTree.CurrentKeys`) and are saved under the new ones. Auto-Name Chests and the name list only offer the new names.
+- **Search focus is the box's own edge** (Fuzen, on 1.5.7's screenshot: make the focus outline the unfocused edge, coloured): FocusWidth 0.001 (0 makes Kiln fill the rectangle, and it refuses a negative FocusOffset), so Kiln's ring is a near-zero line on the box's edge, over the FieldEdge that turns gold while focused. Kiln's native `focus_outline` draws FocusOffset + FocusWidth outside the box.
+
+> [!warning]
+> Not yet seen in game: the gold edge alone (ImGui may still draw the thin ring as about a pixel on the edge), a chest with the old name.
+
 ## 1.5.8 (not uploaded)
 
 - **Search box fits the denser menu** (Fuzen: the focus outline overlapped the buttons above and below): a `UiTokenOverride` around the `SearchField` (no longer Compact, which ignores the metric): ControlHeight 24 (font 16 + 2 x 4 padding, like the menu's ImGui frames), UiControl and UiPlaceholder type at 16, FocusOffset 0 and FocusWidth 1 (Kiln refuses negative metrics, so the ring can't sit on the edge itself; it sits right outside it), and the FieldEdge token gold while the box had the focus last frame.
