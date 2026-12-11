@@ -245,3 +245,11 @@ Fuzen 11 Dec 2026 (screenshot): the cursor on a planted crop, the game refused t
 ## 1.4.13 (not uploaded)
 
 - Fuzen asked whether the toasts are logged: Seedling Warning already was (`seedling warning: player N lacks seedlings (...)`, Info for the first 40 of a world, then Debug); Seedling Toasts weren't. Now `seedling toast for player N: Tomato Seedling: 6 Used, 34 Left` at Info for every toast shown.
+
+## 1.4.14 (not uploaded)
+
+Fuzen 11 Dec 2026: the toast's numbers don't add up; log the seedlings found before, the toast, and what is left after.
+
+- **Cause found**: Area Planting's "Used" left out the seedling planted by hand (the game takes it before the `BuildEvent`), so "Used + Left" was one short of what the player had. Now counted (`PlantRequest/PlantJob.HandPlanted`; not for 1.4.11's planting around a crop, where the game took none).
+- **Possible second cause, not fixed**: a container that is both an SL linked chest and in the base's storage is counted twice in "Left" (once in SL's `count-item` total, once in `Bases.Storage`). SL's answer has totals only, so PC can't tell which chests overlap; deduping needs SL to send its linked chests' ids (an SL change). The log below shows whether it happens.
+- **Logs**: at each Area Planting job, `N <seedling> to pay; found before: X in the backpack (the planted one already taken), Y in base storage`; at each toast, one line per kind: the toast's text, used by source (backpack, linked chests, base storage, planted by hand), left after by source (recounted a second after the last use, SL answered or 1 s passed), and found before by source (left + used). A seedling given back after a failed spawn is back in the backpack and not counted as used.

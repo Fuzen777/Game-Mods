@@ -165,6 +165,8 @@ public sealed partial class PerennialCropsMod
         public double Heading { get; }
         public bool GridSnapping { get; init; } = true;
         public int Steps { get; set; }
+        // The game planted the seedling in hand (false: it refused it on a crop, 1.4.11): that seedling counts as used.
+        public bool HandPlanted { get; init; } = true;
     }
 
     private sealed class PlantJob
@@ -197,6 +199,7 @@ public sealed partial class PerennialCropsMod
         public bool BaseTried { get; set; }
         public List<(Task<ItemsResult> Take, int Count)> BaseTakes { get; } = new List<(Task<ItemsResult>, int)>();
         public int FromBase { get; set; }
+        public bool HandPlanted { get; init; } = true;
         public bool Finished { get; set; }
     }
 
@@ -510,12 +513,13 @@ public sealed partial class PerennialCropsMod
         return !_plantJobs.Any(job => job.Player == player && !job.Finished) && !_plantsToPlan.Any(p => p.Player == player);
     }
 
-    private void StartPlantRequest(EntityId player, ItemInfo item, string root, Point3 at, PlantingPrefsMessage prefs)
+    private void StartPlantRequest(EntityId player, ItemInfo item, string root, Point3 at, PlantingPrefsMessage prefs, bool handPlanted = true)
     {
         _lastTrigger[player] = (at, Environment.TickCount64);
         var request = new PlantRequest(player, item, root, at, prefs, HeadingOf(player))
         {
             GridSnapping = GameSnapping(player),
+            HandPlanted = handPlanted,
         };
         if (!TryPlan(request))
         {
@@ -570,7 +574,7 @@ public sealed partial class PerennialCropsMod
             return;
         }
         PlantLine($"player {player.Value}: {item.Name} refused on a planted crop at {centre.X:0.##}, {centre.Y:0.##}, {centre.Z:0.##}: planting around it");
-        StartPlantRequest(player, item, root, centre, prefs);
+        StartPlantRequest(player, item, root, centre, prefs, handPlanted: false);
     }
 
     private void OnPlantAroundMessage(PlantAroundMessage message, NetContext ctx)
@@ -618,8 +622,12 @@ public sealed partial class PerennialCropsMod
         {
             At = new WorldPosition(request.At.X, request.At.Y, request.At.Z),
             UseBase = request.Prefs.FromBaseStorage,
+            HandPlanted = request.HandPlanted,
         };
         int have = Items.Read(player)?.Count(item.Id) ?? 0;
+        int baseBefore = request.Prefs.FromBaseStorage ? Total(BaseStockAt(player, job.At, item.Id)) : 0;
+        PlantLine($"player {player.Value}: {spots.Count} {item.Name} to pay; found before: {have} in the backpack (the planted one already taken), " +
+                  $"{baseBefore} in base storage{(request.Prefs.FromBaseStorage ? "" : " (off)")}, linked chests asked when the backpack runs out");
         int fromBag = Math.Min(spots.Count, have);
         if (fromBag > 0)
         {
@@ -797,7 +805,8 @@ public sealed partial class PerennialCropsMod
             GiveSeedlings(job.Player, job.Item, job.Paid - job.Spots.Count);
         }
         int planted = job.Spawned - job.Failed;
-        RecordSeedlingUse(job.Player, job.Item, planted, job.At);
+        int fromBag = Math.Max(0, job.Paid - job.FromChests - job.FromBase);
+        RecordSeedlingUse(job.Player, job.Item, job.At, fromBag - job.Failed, job.FromChests, job.FromBase, job.HandPlanted ? 1 : 0);
         PlantLine($"player {job.Player.Value}: planted {planted} of {job.Spots.Count} {job.Root} ({job.Paid - job.FromChests - job.FromBase} from the backpack, {job.FromChests} from linked chests, {job.FromBase} from base storage)");
         if (job.Paid < job.Spots.Count)
         {

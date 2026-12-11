@@ -696,7 +696,8 @@ public sealed partial class PerennialCropsMod
         _replanted++;
         if (Items.Lookup(watch.Seedling) is ItemInfo used)
         {
-            RecordSeedlingUse(watch.Player, used, 1, watch.Position);
+            RecordSeedlingUse(watch.Player, used, watch.Position, watch.PaidFrom == "backpack" ? 1 : 0, watch.PaidFrom == "linked chest" ? 1 : 0,
+                watch.PaidFrom == "base storage" ? 1 : 0, 0);
         }
         long ms = Environment.TickCount64 - watch.LootedAt;
         ReplantLine($"replanted {watch.Template} at {watch.Position.X:0.##}, {watch.Position.Y:0.##}, {watch.Position.Z:0.##} {ms} ms after the harvest, with a seedling from the {watch.PaidFrom} of player {watch.Player.Value} ({_replanted} this world)");

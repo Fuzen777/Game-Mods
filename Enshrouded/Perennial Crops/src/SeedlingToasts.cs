@@ -26,8 +26,15 @@ public sealed partial class PerennialCropsMod
 
         public ItemInfo Item { get; }
         public WorldPosition At { get; set; }
-        public int Used { get; set; }
-        public int Left { get; set; }
+        public int Used => FromBag + FromChests + FromBase + Hand;
+        public int FromBag { get; set; }
+        public int FromChests { get; set; }
+        public int FromBase { get; set; }
+        public int Hand { get; set; }
+        public int Left => LeftBag + LeftChests + LeftBase;
+        public int LeftBag { get; set; }
+        public int LeftChests { get; set; }
+        public int LeftBase { get; set; }
     }
 
     private sealed class SeedlingToast
@@ -47,9 +54,12 @@ public sealed partial class PerennialCropsMod
 
     private readonly Dictionary<EntityId, SeedlingToast> _seedlingToasts = new Dictionary<EntityId, SeedlingToast>();
 
-    /// <summary>Notes seedlings used for a player; the toast goes out once a second passes without more.</summary>
-    private void RecordSeedlingUse(EntityId player, ItemInfo item, int used, WorldPosition at)
+    /// <summary>Notes seedlings used for a player, by where they came from (<paramref name="hand"/>: planted by hand, taken by the game); the toast
+    /// goes out once a second passes without more.</summary>
+    private void RecordSeedlingUse(EntityId player, ItemInfo item, WorldPosition at, int fromBag, int fromChests, int fromBase, int hand)
     {
+        fromBag = Math.Max(0, fromBag);
+        int used = fromBag + fromChests + fromBase + hand;
         if (used <= 0 || player.IsNone || !PlantingPrefsOf(player).SeedlingToasts)
         {
             return;
@@ -66,7 +76,10 @@ public sealed partial class PerennialCropsMod
             use = new SeedlingUse(item, at);
             toast.Uses[item.Id.Value] = use;
         }
-        use.Used += used;
+        use.FromBag += fromBag;
+        use.FromChests += fromChests;
+        use.FromBase += fromBase;
+        use.Hand += hand;
         use.At = at;
     }
 
@@ -95,7 +108,8 @@ public sealed partial class PerennialCropsMod
             InventoryContents? bag = Items.Available ? Items.Read(toast.Player) : null;
             foreach (SeedlingUse use in toast.Uses.Values)
             {
-                use.Left = (bag?.Count(use.Item.Id) ?? 0) + Total(BaseStockAt(toast.Player, use.At, use.Item.Id));
+                use.LeftBag = bag?.Count(use.Item.Id) ?? 0;
+                use.LeftBase = Total(BaseStockAt(toast.Player, use.At, use.Item.Id));
             }
             string id = Guid.NewGuid().ToString("N");
             string items = string.Join(",", toast.Uses.Keys.Select(k => k.ToString(CultureInfo.InvariantCulture)));
@@ -123,7 +137,7 @@ public sealed partial class PerennialCropsMod
         {
             if (i < parts.Length && int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out int inChests))
             {
-                use.Left += inChests;
+                use.LeftChests = inChests;
             }
             i++;
         }
@@ -135,7 +149,14 @@ public sealed partial class PerennialCropsMod
     {
         _seedlingToasts.Remove(toast.Player);
         string text = string.Join("\n", toast.Uses.Values.Select(u => $"{u.Item.DisplayName ?? u.Item.Name}: {u.Used} Used, {u.Left} Left"));
-        Log.Info($"seedling toast for player {toast.Player.Value}: {text.Replace("\n", "; ")}");
+        foreach (SeedlingUse use in toast.Uses.Values)
+        {
+            // Found before = left after + used (a seedling given back after a failed spawn is back in the backpack and not counted as used).
+            Log.Info($"seedling toast for player {toast.Player.Value}: \"{use.Item.DisplayName ?? use.Item.Name}: {use.Used} Used, {use.Left} Left\"; " +
+                     $"used {use.FromBag} backpack + {use.FromChests} linked chests + {use.FromBase} base storage + {use.Hand} planted by hand; " +
+                     $"left after {use.LeftBag} backpack + {use.LeftChests} linked chests + {use.LeftBase} base storage; " +
+                     $"found before {use.LeftBag + use.FromBag + use.Hand} backpack, {use.LeftChests + use.FromChests} linked chests, {use.LeftBase + use.FromBase} base storage");
+        }
         try
         {
             NoticeResult shown = Notices.Show(toast.Player, text, ToastKind.Info, 4);
