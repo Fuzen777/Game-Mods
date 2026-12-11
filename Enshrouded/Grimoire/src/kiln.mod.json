@@ -1,7 +1,7 @@
 {
   "id": "grimoire",
   "name": "Grimoire - Spells and Arrows Slots",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Spells and arrows kept out of the backpack in slots of their own, equipped and listed in the HUD in your own order. F3 opens the grimoire. Works in single player, hosted co-op and on dedicated servers (the server needs Grimoire too).",
   "authors": [
     "Fuzen777"
@@ -19,12 +19,17 @@
   },
   "changelog": [
     {
+      "version": "1.5.1",
+      "notes": [
+        "HUD Lists - the F3 notice no longer always says \"Update Kiln\" when the HUD lists can't show the grimoire: it now names the cause Kiln gives (outdated Kiln, hook conflict, turned off by Kiln, or Send kiln.log) and its tooltip says what to do."
+      ]
+    },
+    {
       "version": "1.5.0",
       "date": "2026-12-11",
       "notes": [
         "Storage Notice - when Kiln holds your grimoire back instead of showing it (its storage off on an outdated Kiln after a game update, still loading, or stacks kept aside after the character changed outside Kiln), each tab of the F3 window now says so at the top in orange, for example \"Held By Kiln\" or \"Kiln Storage Off: Update Kiln\". Its tooltip says your spells and arrows are kept, not lost, and what to do. Before, the book just looked empty.",
-        "Zero Backpack Slots - new experimental setting, off by default, shown with Kiln 0.2.0-dev.32.30 or newer. The equipped spell or arrows stay in the grimoire instead of taking a backpack slot. For the player hosting the world or playing alone. Known issue: with it on, spells cast and the bow fires with no charge time, until Kiln fixes it.",
-        "HUD Lists - the F3 notice no longer always says \"Update Kiln\" when the HUD lists can't show the grimoire: it now names the cause Kiln gives (outdated Kiln, hook conflict, turned off by Kiln, or Send kiln.log) and its tooltip says what to do."
+        "Zero Backpack Slots - new experimental setting, off by default, shown with Kiln 0.2.0-dev.32.30 or newer. The equipped spell or arrows stay in the grimoire instead of taking a backpack slot. For the player hosting the world or playing alone. Known issue: with it on, spells cast and the bow fires with no charge time, until Kiln fixes it."
       ]
     },
     {

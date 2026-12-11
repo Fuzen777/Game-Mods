@@ -368,7 +368,7 @@ public sealed class GrimoireMod : Mod
     // reach the HUD only through Kiln's ui.ammo.list row, which Kiln turns off on a game build it has not measured (an older Kiln after a
     // game update), or when a hook faults (another mod hooking the same list code). The game's own list then holds only the equipped
     // stack, the rest being in the grimoire, and nothing said why. Checked each frame: the row can go off during a session.
-    // 1.5.0: the label follows Kiln's reason; a player on the current Kiln 32.36 was told to update it, 11 Dec 2026.
+    // 1.5.1: the label follows Kiln's reason; a player on the current Kiln 32.36 was told to update it, 11 Dec 2026.
     private void DrawHudListsOff(UiDraw ui)
     {
         if (!Client.Available || !Client.IsClient || Ui.AmmoList.Available)
