@@ -5,6 +5,7 @@ A rebuild of Auto Doors (SellTheWorldGames, closed source) as a Kiln mod, from i
 ## 1.6.0
 
 - **Nexus package of 1.5.3** (asked 11 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 1.5.1 to 1.5.3, everything since the last upload, as the end result only: patches that changed or fixed another unreleased patch are folded into the change they fixed (asked 11 Dec 2026). Not uploaded or released yet: still to be tested.
+- Setting Door Label renamed Door Mode Label (Fuzen 11 Dec 2026: it read like Hide Door Hints); config key doorLabel unchanged.
 
 ## 1.5.3 (not uploaded)
 

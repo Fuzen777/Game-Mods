@@ -73,7 +73,7 @@ public sealed class DoorSettings
     public bool HideDoorHints { get; set; } = false;
 
     [ConfigKey("doorLabel")]
-    [Comment("Door Label. Looking at a door inside a base shows its mode under the crosshair (Players, Players & Survivors or Manual); nothing for Everyone.")]
+    [Comment("Door Mode Label. Looking at a door inside a base shows its mode under the crosshair (Players, Players & Survivors or Manual); nothing for Everyone.")]
     public bool DoorLabel { get; set; } = true;
 
     [ConfigKey("toasts")]

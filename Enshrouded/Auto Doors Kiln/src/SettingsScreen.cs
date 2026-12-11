@@ -148,7 +148,7 @@ public sealed partial class AutoDoorsMod
                 "A door someone opened by hand closes too once everyone has left. Off: only doors the mod opened close by themselves.");
 
             ui.SectionDivider("On Screen");
-            Toggle(ui, "Door Label", s.DoorLabel, (x, v) => x.DoorLabel = v,
+            Toggle(ui, "Door Mode Label", s.DoorLabel, (x, v) => x.DoorLabel = v,
                 "Looking at a door in your base shows its mode under the crosshair (Players, Players & Survivors or Manual); nothing for Everyone.");
             Toggle(ui, "Messages", s.Toasts, (x, v) => x.Toasts = v, "A message on screen when the Door Mode key changes a door's mode.");
             Toggle(ui, "Timing Log", s.TimingLog, (x, v) => x.TimingLog = v, "Writes each part's time to kiln.log every 30 s.");
