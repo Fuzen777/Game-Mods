@@ -14,6 +14,7 @@ namespace PerennialCrops;
 public sealed partial class PerennialCropsMod
 {
     private bool _baseMissingLogged;
+    private bool _linkedIdsMissingLogged;
 
     /// <summary>The base storage containers at <paramref name="at"/> that hold <paramref name="item"/>, with their counts, when the player may use
     /// them; empty otherwise (no base there, not allowed, Kiln can't read bases).</summary>
@@ -49,6 +50,17 @@ public sealed partial class PerennialCropsMod
             Log.Debug($"base storage not read: {error.Message}");
         }
         return stock;
+    }
+
+    private static IEnumerable<(uint Container, int Count)> Ids(List<(EntityId Chest, int Count)> stock) => stock.ConvertAll(s => (s.Chest.Value, s.Count));
+
+    private void LinkedIdsMissing(HashSet<uint>? linked)
+    {
+        if (linked == null && !_linkedIdsMissingLogged)
+        {
+            _linkedIdsMissingLogged = true;
+            Log.Info("Streamlined Logistics doesn't name the chests it counts (older than 1.6.0): a chest both linked and in base storage is counted twice in seedling counts");
+        }
     }
 
     private static int Total(List<(EntityId Chest, int Count)> stock)

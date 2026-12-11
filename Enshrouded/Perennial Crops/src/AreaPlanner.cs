@@ -426,3 +426,30 @@ public static class AreaPlanner
         }
     }
 }
+
+/// <summary>Seedling counts across sources. Streamlined Logistics' count-item answer names the linked chests it counted (since its 1.6.0); a
+/// chest that is also in the base's storage is then counted once, with the linked chests.</summary>
+public static class SeedlingCount
+{
+    /// <summary>The container ids of count-item's third part ("1252,1300"); null when there is none (an older Streamlined Logistics).</summary>
+    public static HashSet<uint>? ParseIds(string? part)
+    {
+        if (part == null)
+        {
+            return null;
+        }
+        var ids = new HashSet<uint>();
+        foreach (string id in part.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (uint.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out uint value))
+            {
+                ids.Add(value);
+            }
+        }
+        return ids;
+    }
+
+    /// <summary>The base storage count without the containers the linked chests already counted (all of it when <paramref name="linked"/> is null).</summary>
+    public static int Outside(IEnumerable<(uint Container, int Count)> stock, IReadOnlySet<uint>? linked) =>
+        stock.Where(s => linked == null || !linked.Contains(s.Container)).Sum(s => s.Count);
+}

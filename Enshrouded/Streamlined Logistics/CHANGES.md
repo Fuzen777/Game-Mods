@@ -9,6 +9,7 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 
 ## 1.6.0
 
+- **count-item names the chests it counted** (Fuzen 11 Dec 2026, Perennial Crops' toast showed 1,864 Corn Seedlings left for 932: chest 1252 is both linked and in the base's storage, and PC added both counts). The answer gets a third part, the linked chests read: `id;count,count,...;chest,chest,...`. Perennial Crops 1.5.0 leaves those out of its base storage count; an older PC reads two parts and ignores it. `take-item` is unchanged.
 - **Nexus package of 1.5.11** (asked 11 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 1.5.1 to 1.5.11, everything since the last upload, as the end result only: patches that changed or fixed another unreleased patch are folded into the change they fixed (asked 11 Dec 2026). Not uploaded or released yet: still to be tested.
 
 ## 1.5.11 (not uploaded)

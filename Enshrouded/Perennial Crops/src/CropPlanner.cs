@@ -188,6 +188,9 @@ public static class CropPlanner
             .ToList();
         var patchedStages = new HashSet<Guid>();
         var rootsByGuid = new Dictionary<Guid, string>();
+        // Each growth root's ripe stage, and the ripe stages destroyed when looted (left one-shot): Auto Replant's seedlings are for those only.
+        var ripeStageOf = new Dictionary<string, string>(StringComparer.Ordinal);
+        var oneShotStages = new HashSet<string>(StringComparer.Ordinal);
         Func<uint, Guid?> itemsByRuntimeId = ItemsByRuntimeId(read);
 
         foreach (string rootName in roots)
@@ -247,6 +250,7 @@ public static class CropPlanner
                 continue;
             }
             string stageName = stage.Value.TryGetProperty("name", out JsonElement sn) ? sn.GetString() ?? stageGuid.ToString()! : stageGuid.ToString()!;
+            ripeStageOf[rootName] = stageName;
             if (!patchedStages.Add(stage.ResourceId))
             {
                 if (plan.HitStages.ContainsKey(stageName))
@@ -298,12 +302,15 @@ public static class CropPlanner
             }
             catch (UnsupportedHarvestException unsupported)
             {
+                // Destroyed when looted all the same (artichoke): Auto Replant replants it.
+                oneShotStages.Add(stageName);
                 plan.GrowthOnly++;
                 plan.Report.Add($"PLANT {rootName}: {timing}; stays one-shot ({unsupported.Message})");
                 continue;
             }
             if (!regrow)
             {
+                oneShotStages.Add(stageName);
                 plan.LeftOneShot++;
                 plan.PerennialStages.Add(stageName);
                 plan.Report.Add($"PLANT {rootName}: {timing}; stays one-shot ({stageName}, Crops Regrow off), area harvest takes it");
@@ -358,7 +365,12 @@ public static class CropPlanner
         {
             foreach (KeyValuePair<string, string> seedling in seedlingItems)
             {
-                plan.Seedlings[seedling.Key] = seedling.Value;
+                // Only crops used up when harvested: a game perennial (banana) or a felled tree keeps its root, so a seedling paid for it would
+                // only come back to the backpack (1.5.0: harvested bananas sent their seedlings from the chests to the hotbar).
+                if (ripeStageOf.TryGetValue(seedling.Key, out string? ripe) && oneShotStages.Contains(ripe))
+                {
+                    plan.Seedlings[seedling.Key] = seedling.Value;
+                }
             }
             plan.Report.Add($"auto replant: {plan.Seedlings.Count} of {plan.GrowthRoots} planted growth roots have a seedling item");
         }

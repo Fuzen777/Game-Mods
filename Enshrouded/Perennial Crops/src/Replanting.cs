@@ -95,6 +95,8 @@ public sealed partial class PerennialCropsMod
         public string? PaidFrom { get; set; }
         // Where the payment in flight takes it from (null: the backpack).
         public string? PayingFrom { get; set; }
+        // The base storage container the seedling came from: a seedling given back goes back there.
+        public EntityId PaidChest { get; set; }
     }
 
     private sealed class SeedlingCheck
@@ -119,16 +121,19 @@ public sealed partial class PerennialCropsMod
 
     private sealed class SeedlingNeed
     {
-        public SeedlingNeed(ItemInfo item, int needed, int have)
+        public SeedlingNeed(ItemInfo item, int needed, int have, List<(EntityId Chest, int Count)> baseStock)
         {
             Item = item;
             Needed = needed;
             Have = have;
+            BaseStock = baseStock;
         }
 
         public ItemInfo Item { get; }
         public int Needed { get; }
+        // Backpack and base storage; the linked chests are added when Streamlined Logistics answers.
         public int Have { get; set; }
+        public List<(EntityId Chest, int Count)> BaseStock { get; }
     }
 
     private void StartReplanting(Dictionary<string, string>? seedlings)
@@ -325,8 +330,8 @@ public sealed partial class PerennialCropsMod
             if (item != null)
             {
                 // Replant From Base Storage: what the crop's base holds counts too.
-                int inBase = settings.ReplantFromBaseStorage ? Total(BaseStockAt(e.Guest, ripe.Position, item.Id)) : 0;
-                needs.Add(new SeedlingNeed(item, entry.Value, (bag?.Count(item.Id) ?? 0) + inBase));
+                List<(EntityId Chest, int Count)> baseStock = settings.ReplantFromBaseStorage ? BaseStockAt(e.Guest, ripe.Position, item.Id) : new();
+                needs.Add(new SeedlingNeed(item, entry.Value, (bag?.Count(item.Id) ?? 0) + Total(baseStock), baseStock));
             }
         }
         if (needs.All(need => need.Have >= need.Needed))
@@ -368,18 +373,22 @@ public sealed partial class PerennialCropsMod
         string[] parts = (message.PayloadAs<string>() ?? "").Split(';');
         if (parts.Length < 2 || !_seedlingChecks.Remove(parts[0], out SeedlingCheck? check))
         {
-            if (parts.Length >= 2 && !ToastCountAnswered(parts[0], parts[1]))
+            if (parts.Length >= 2 && !ToastCountAnswered(parts[0], parts[1], parts.Length > 2 ? parts[2] : null))
             {
-                AreaCountAnswered(parts[0], parts[1]);
+                AreaCountAnswered(parts[0], parts[1], parts.Length > 2 ? parts[2] : null);
             }
             return;
         }
         string[] counts = parts[1].Split(',');
+        HashSet<uint>? linked = SeedlingCount.ParseIds(parts.Length > 2 ? parts[2] : null);
+        LinkedIdsMissing(linked);
         for (int i = 0; i < check.Needs.Count && i < counts.Length; i++)
         {
             if (int.TryParse(counts[i], NumberStyles.None, CultureInfo.InvariantCulture, out int inChests))
             {
-                check.Needs[i].Have += inChests;
+                // A base storage chest the linked chests counted too is counted once.
+                SeedlingNeed need = check.Needs[i];
+                need.Have += inChests - (Total(need.BaseStock) - SeedlingCount.Outside(Ids(need.BaseStock), linked));
             }
         }
         HarvestSettings? settings = _harvest?.Value;
@@ -650,12 +659,14 @@ public sealed partial class PerennialCropsMod
         {
             return false;
         }
-        List<(Task<ItemsResult> Take, int Count)> takes = TakeFromBase(BaseStockAt(watch.Player, watch.Position, item.Id), item.Id, 1);
+        List<(EntityId Chest, int Count)> stock = BaseStockAt(watch.Player, watch.Position, item.Id);
+        List<(Task<ItemsResult> Take, int Count)> takes = TakeFromBase(stock, item.Id, 1);
         if (takes.Count == 0)
         {
             return false;
         }
         watch.PayingFrom = "base storage";
+        watch.PaidChest = stock[0].Chest;
         watch.Payment = takes[0].Take;
         return true;
     }
@@ -726,7 +737,9 @@ public sealed partial class PerennialCropsMod
         {
             try
             {
-                _ = Items.Give(watch.Player, item.Id, 1);
+                // Back where it came from: a base storage container, else the backpack (Streamlined Logistics takes no deposit for another mod,
+                // so a seedling from a linked chest comes back to the backpack).
+                _ = Items.Give(watch.PaidFrom == "base storage" && !watch.PaidChest.IsNone ? watch.PaidChest : watch.Player, item.Id, 1);
             }
             catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
             {

@@ -238,7 +238,10 @@ Check(oneShot.Items.Count == 0 && oneShot.MadePerennialStages.Count == 0 && oneS
 Check(new HashSet<string>(oneShot.PerennialStages, StringComparer.Ordinal).SetEquals(stages), "Crops Regrow off: area harvest takes the same 44 ripe stages");
 Check(oneShot.HitStages.Count == plan.HitStages.Count, "Crops Regrow off: the same hit plants and trees");
 Console.WriteLine($"auto replant: {oneShot.Seedlings.Count} seedlings, e.g. corn {oneShot.Seedlings.GetValueOrDefault("T1_Plant_Growth_Corn")}");
-Check(oneShot.Seedlings.Count >= 60, $"Crops Regrow off: a seedling item for (nearly) every planted growth root (got {oneShot.Seedlings.Count} of {oneShot.GrowthRoots})");
+Check(oneShot.Seedlings.Count == 40, $"Crops Regrow off: a seedling for the 39 one-shot crops and the artichoke, the crops used up when harvested (got {oneShot.Seedlings.Count})");
+Check(!oneShot.Seedlings.ContainsKey("T6_Plant_Growth_Banana") && !oneShot.Seedlings.Keys.Any(k => k.Contains("Tree", StringComparison.Ordinal)),
+    "no replant seedling for game perennials (banana) or trees: their roots stay");
+Check(oneShot.Seedlings.ContainsKey("T7_Plant_Growth_Artichoke"), "the artichoke (one-shot, random harvest) is replanted");
 Check(oneShot.Seedlings.GetValueOrDefault("T1_Plant_Growth_Corn") == "T1_Seedling_Grain_Corn", "corn is planted by T1_Seedling_Grain_Corn");
 Check(oneShot.Seedlings.Values.All(i => i.Contains("Seedling", StringComparison.Ordinal)), "every replant item is a seedling");
 Check(plan.Seedlings.Count == 0, "Crops Regrow on: no seedling lookup");
@@ -329,6 +332,13 @@ foreach (int budget in new[] { int.MaxValue, 20 })
         $"fill plot: the four corners{how}");
     Check(bedPlan.Spots.All(s => InBed(s.Position)), $"fill plot: nothing on the stone border{how}");
 }
+
+// Seedling counts: a base storage chest Streamlined Logistics also counted as linked counts once.
+var linkedIds = SeedlingCount.ParseIds("1252, 1300");
+Check(linkedIds!.SetEquals(new uint[] { 1252, 1300 }) && SeedlingCount.ParseIds(null) == null && SeedlingCount.ParseIds("")!.Count == 0, "count-item's chest ids");
+var stock = new (uint, int)[] { (1252, 932), (1400, 10) };
+Check(SeedlingCount.Outside(stock, linkedIds) == 10, "a chest both linked and in base storage is left out of the base count");
+Check(SeedlingCount.Outside(stock, null) == 942, "an older Streamlined Logistics (no ids): the base count as before");
 
 reader.StandardInput.Close();
 reader.WaitForExit(10_000);

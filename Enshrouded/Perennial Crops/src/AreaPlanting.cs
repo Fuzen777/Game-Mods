@@ -138,7 +138,8 @@ public sealed partial class PerennialCropsMod
     private int _chestCount;
     private uint _baseCountItem;
     private long _baseCountAt;
-    private int _baseCount;
+    private List<(EntityId Chest, int Count)> _baseStock = new();
+    private HashSet<uint>? _chestCountLinked;
 
     private sealed record PreviewPlan(PlantingPlan Plan, long At, uint Item);
 
@@ -296,6 +297,7 @@ public sealed partial class PerennialCropsMod
         _plantAsked.Clear();
         _plantLines = 0;
         _chestCountId = null;
+        _chestCountLinked = null;
         lock (_plantingGate)
         {
             _plantingFacing.Clear();
@@ -691,13 +693,14 @@ public sealed partial class PerennialCropsMod
     }
 
     /// <summary>Streamlined Logistics' count of the held seedling in the linked chests, for the host's preview.</summary>
-    private void AreaCountAnswered(string id, string counts)
+    private void AreaCountAnswered(string id, string counts, string? chests)
     {
         if (id != _chestCountId)
         {
             return;
         }
         _chestCountId = null;
+        _chestCountLinked = SeedlingCount.ParseIds(chests);
         _chestCount = int.TryParse(counts.Split(',')[0], NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : 0;
     }
 
@@ -1234,9 +1237,10 @@ public sealed partial class PerennialCropsMod
         {
             _baseCountItem = item.Value;
             _baseCountAt = now;
-            _baseCount = Total(BaseStockAt(player, at, item));
+            _baseStock = BaseStockAt(player, at, item);
         }
-        return _baseCount;
+        // A base storage chest the linked chests counted too is counted once, with them.
+        return SeedlingCount.Outside(Ids(_baseStock), _chestCountLinked);
     }
 
     /// <summary>The linked chests' count of an item, refreshed every two seconds through Streamlined Logistics (0 until it answers).</summary>

@@ -35,6 +35,7 @@ public sealed partial class PerennialCropsMod
         public int LeftBag { get; set; }
         public int LeftChests { get; set; }
         public int LeftBase { get; set; }
+        public List<(EntityId Chest, int Count)> BaseStock { get; set; } = new();
     }
 
     private sealed class SeedlingToast
@@ -109,7 +110,8 @@ public sealed partial class PerennialCropsMod
             foreach (SeedlingUse use in toast.Uses.Values)
             {
                 use.LeftBag = bag?.Count(use.Item.Id) ?? 0;
-                use.LeftBase = Total(BaseStockAt(toast.Player, use.At, use.Item.Id));
+                use.BaseStock = BaseStockAt(toast.Player, use.At, use.Item.Id);
+                use.LeftBase = Total(use.BaseStock);
             }
             string id = Guid.NewGuid().ToString("N");
             string items = string.Join(",", toast.Uses.Keys.Select(k => k.ToString(CultureInfo.InvariantCulture)));
@@ -124,7 +126,7 @@ public sealed partial class PerennialCropsMod
     }
 
     /// <summary>Streamlined Logistics' linked chest counts for a toast: added to what is left. False when the answer isn't a toast's.</summary>
-    private bool ToastCountAnswered(string id, string counts)
+    private bool ToastCountAnswered(string id, string counts, string? chests)
     {
         SeedlingToast? toast = _seedlingToasts.Values.FirstOrDefault(t => t.CountId == id);
         if (toast == null)
@@ -132,12 +134,16 @@ public sealed partial class PerennialCropsMod
             return false;
         }
         string[] parts = counts.Split(',');
+        HashSet<uint>? linked = SeedlingCount.ParseIds(chests);
+        LinkedIdsMissing(linked);
         int i = 0;
         foreach (SeedlingUse use in toast.Uses.Values)
         {
             if (i < parts.Length && int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out int inChests))
             {
                 use.LeftChests = inChests;
+                // A base storage chest the linked chests counted too is counted once, with them.
+                use.LeftBase = SeedlingCount.Outside(Ids(use.BaseStock), linked);
             }
             i++;
         }

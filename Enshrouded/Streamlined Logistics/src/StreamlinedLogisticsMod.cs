@@ -1360,7 +1360,8 @@ public sealed class StreamlinedLogisticsMod : Mod
     private IDisposable? _countItemRequests;
 
     /// <summary>Another mod (Perennial Crops' Seedling Warning) asks how many of some items the linked chests hold: payload
-    /// "id;item,item,...;player", answered with count-item-result "id;count,count,..." in the same order (all 0 when nothing can be counted).
+    /// "id;item,item,...;player", answered with count-item-result "id;count,count,...;chest,chest,..." in the same order (all 0 when nothing can be
+    /// counted), the third part the linked chests counted.
     /// Only in a world this game hosts.</summary>
     private void OnCountItemRequest(ImcMessage message)
     {
@@ -1371,6 +1372,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         }
         string[] asked = parts[1].Split(',');
         var counts = new int[asked.Length];
+        var counted = new List<uint>();
         if (Client.IsHosting && Items.Available)
         {
             LoadStateOnce();
@@ -1389,6 +1391,7 @@ public sealed class StreamlinedLogisticsMod : Mod
                 {
                     continue;
                 }
+                counted.Add(chest);
                 for (int i = 0; i < items.Length; i++)
                 {
                     if (items[i] is ItemId id)
@@ -1398,7 +1401,10 @@ public sealed class StreamlinedLogisticsMod : Mod
                 }
             }
         }
-        Mods.Send(message.Sender, CountItemResultMethod, parts[0] + ";" + string.Join(",", Array.ConvertAll(counts, n => n.ToString(CultureInfo.InvariantCulture))));
+        // Since 1.6.0 a third part lists the linked chests counted ("id;counts;chest,chest,..."), so the asking mod can leave out the ones it counts
+        // itself (Perennial Crops: a chest both linked and in the base's storage). A mod that reads only two parts ignores it.
+        Mods.Send(message.Sender, CountItemResultMethod, parts[0] + ";" + string.Join(",", Array.ConvertAll(counts, n => n.ToString(CultureInfo.InvariantCulture)))
+            + ";" + string.Join(",", counted));
     }
 
     /// <summary>Another mod (Perennial Crops' Auto Replant) asks for items from the linked chests: payload "id;item;count;player", answered with
