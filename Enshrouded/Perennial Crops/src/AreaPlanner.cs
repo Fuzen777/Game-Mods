@@ -97,6 +97,10 @@ public sealed record PlantingPattern(PlantingMode Mode, int GridWidth, int GridL
     /// <summary>Grid and Row keep only the spots reached from the planted spot without crossing other terrain (other soil, no ground, a drop):
     /// the field aimed at, not one beyond rock. The first spot of other terrain on each side still shows, so the edge is visible.</summary>
     public bool StopAtOtherTerrain { get; init; }
+
+    /// <summary>Spots as close to crops as the spacing allows (down to 0.5 m), closer than the game lets a seedling be placed by hand; the server
+    /// plants such a seedling itself when the game refuses it. Off: the game's clearance (<see cref="AreaPlanner.CropClearance"/>).</summary>
+    public bool AllowCloserThanVanilla { get; init; }
 }
 
 /// <summary>What the planner needs to know besides the pattern: where the player looks, the soils the seedling takes, how many seedlings they have
@@ -141,9 +145,10 @@ public static class AreaPlanner
     public const int MaxPlantsLimit = 100;
     public const int DefaultMaxPlants = 25;
     /// <summary>The game refuses a seedling closer than this to a planted crop ("Not enough free space": a ripe crop's collision sphere is about
-    /// 0.5 m, a seedling's 0.25 m), so no spot is planted closer, and spacing starts there (1.5.5).</summary>
+    /// 0.5 m, a seedling's 0.25 m), so no spot is planted closer, and spacing starts there (1.5.5), unless Allow Closer Than Vanilla (1.5.6).</summary>
     public const double CropClearance = 0.75;
-    public const double MinSpacing = CropClearance;
+    /// <summary>The smallest spacing, with Allow Closer Than Vanilla; without it spacing starts at <see cref="CropClearance"/>.</summary>
+    public const double MinSpacing = 0.5;
     public const double MaxSpacing = 10.0;
     public const double SpacingStep = 0.25;
     public const double DefaultCropSpacing = 1.0;
@@ -175,8 +180,13 @@ public static class AreaPlanner
     public static double ClampSpacing(double meters) =>
         double.IsFinite(meters) ? Math.Clamp(Math.Round(meters / SpacingStep) * SpacingStep, MinSpacing, MaxSpacing) : DefaultCropSpacing;
 
-    /// <summary>A spot closer than this to a planted crop is taken: the game's own clearance, whatever the spacing.</summary>
-    public static double OccupiedRadius(double spacing) => CropClearance;
+    /// <summary>A spot closer than this to a planted crop is taken: the game's own clearance, whatever the spacing; with Allow Closer Than
+    /// Vanilla, three quarters of the spacing (at most the game's clearance), so crops can stand as close as the spacing.</summary>
+    public static double OccupiedRadius(double spacing, bool allowCloser = false) => allowCloser ? Math.Min(CropClearance, spacing * 0.75) : CropClearance;
+
+    /// <summary>The spacing the pattern uses: the setting, at least <see cref="CropClearance"/> unless closer than vanilla is allowed.</summary>
+    public static double EffectiveSpacing(double meters, bool allowCloser) =>
+        allowCloser ? ClampSpacing(meters) : Math.Max(ClampSpacing(meters), CropClearance);
 
     /// <summary>The centre of the voxel column a point stands in (x and z; y kept).</summary>
     public static Point3 VoxelCentre(Point3 p) =>
@@ -263,7 +273,7 @@ public static class AreaPlanner
     /// it stands on, so every spot is sampled at a voxel's centre.</summary>
     public static PlantingPlan Plan(Point3 aim, PlantingPattern pattern, PlantingContext context, IPlantingWorld world)
     {
-        double spacing = ClampSpacing(pattern.Spacing);
+        double spacing = EffectiveSpacing(pattern.Spacing, pattern.AllowCloserThanVanilla);
         double extent = spacing * (Math.Max(Math.Max(pattern.GridWidth, pattern.GridLength), pattern.RowLength) + 2);
         if (pattern.Mode == PlantingMode.FillPlot)
         {
@@ -294,7 +304,7 @@ public static class AreaPlanner
         }
         (int fx, int fz) = Forward(context.HeadingDegrees);
         (int rx, int rz) = (fz, -fx);
-        double occupied = OccupiedRadius(spacing);
+        double occupied = OccupiedRadius(spacing, pattern.AllowCloserThanVanilla);
 
         Point3 At(int across, int along) =>
             new Point3(hand.X + (rx * across + fx * along) * spacing, hand.Y, hand.Z + (rz * across + fz * along) * spacing);

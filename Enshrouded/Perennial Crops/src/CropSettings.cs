@@ -92,6 +92,10 @@ public sealed class PlantingSettings
     [Range(AreaPlanner.MinSpacing, AreaPlanner.MaxSpacing, AreaPlanner.SpacingStep)]
     public double TreeSpacing { get; set; } = AreaPlanner.DefaultTreeSpacing;
 
+    [ConfigKey("allowCloserThanVanilla")]
+    [Comment("Allow Closer Than Vanilla. Crop Spacing and Tree Spacing go down to 0.5 m and crops are planted closer to each other than the game lets you plant by hand. Off: no closer than 0.75 m to a crop.")]
+    public bool AllowCloserThanVanilla { get; set; }
+
     [ConfigKey("sameSoilOnly")]
     [Comment("Same Soil Only. Plants only on the soil the seedling you planted stands on.")]
     public bool SameSoilOnly { get; set; } = true;

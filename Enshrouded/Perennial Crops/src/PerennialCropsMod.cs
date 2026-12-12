@@ -1256,6 +1256,12 @@ public sealed partial class PerennialCropsMod : Mod
             (float)AreaPlanner.MaxSpacing, (float)AreaPlanner.SpacingStep, "%.2f m", v => AreaPlanner.ClampSpacing(v), "Distance between planted crops.");
         Slider(ui, _planting, "treeSpacing", "Tree Spacing", (float)AreaPlanner.ClampSpacing(planting.TreeSpacing), (float)AreaPlanner.MinSpacing,
             (float)AreaPlanner.MaxSpacing, (float)AreaPlanner.SpacingStep, "%.2f m", v => AreaPlanner.ClampSpacing(v), "Distance between planted tree saplings.");
+        Toggle(ui, _planting, "allowCloserThanVanilla", "Allow Closer Than Vanilla", planting.AllowCloserThanVanilla, "Spacing goes down to 0.5 m and crops are planted closer to each other than the game lets you plant by hand. Off: no closer than 0.75 m to a crop.");
+        if (!planting.AllowCloserThanVanilla && (AreaPlanner.ClampSpacing(planting.CropSpacing) < AreaPlanner.CropClearance
+                                                  || AreaPlanner.ClampSpacing(planting.TreeSpacing) < AreaPlanner.CropClearance))
+        {
+            ui.TextDisabled("Spacing Below 0.75 m Uses 0.75 m");
+        }
         Toggle(ui, _planting, "sameSoilOnly", "Same Soil Only", planting.SameSoilOnly, "Plants only on the soil the seedling you planted stands on.");
         Toggle(ui, _planting, "stopAtOtherTerrain", "Stop at Other Terrain", planting.StopAtOtherTerrain, "Grid and Row stop where the ground changes (other soil, rock, a drop), so only the field you aim at is planted, not one beyond it.");
         if (current == PlantingMode.FillPlot)

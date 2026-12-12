@@ -324,3 +324,12 @@ Fuzen 12 Dec 2026 (screenshot, Crop Spacing 0.5): the game's ghost is red ("Not 
 - **Refused press next to a crop** (1.4.11's fallback): the pattern is now planned around the pressed spot (snapped or voxel-centred like the preview) instead of the crop's own position, so a press half a metre from a crop plants what the preview showed. The crop within 0.75 m still has to be there (it is why the game refused).
 - Tests: spacing from 0.75, a row 0.5 m from crops on both sides is taken.
 - Not seen in game yet.
+
+## 1.5.6 (not uploaded)
+
+Fuzen 12 Dec 2026, right after 1.5.5: keep the game's clearance by default, but offer the tighter planting as a setting (option 3 of the choice).
+
+- **Allow Closer Than Vanilla** (`allowCloserThanVanilla`, off, after Tree Spacing): `PlantingPattern.AllowCloserThanVanilla`. On: `AreaPlanner.EffectiveSpacing` takes the setting as is (0.5 m and up again, `MinSpacing` back to 0.5) and `OccupiedRadius` is 1.5.4's min(0.75, 0.75 x spacing). Off: spacing at least `CropClearance` (0.75 m) and clearance 0.75 m, as 1.5.5. The window says "Spacing Below 0.75 m Uses 0.75 m" when a spacing is below it with the setting off. `PlantingPrefsMessage` gains it last (an older game's message reads as off).
+- **The refused seedling**: with the setting on, a press the game refuses next to a crop (within 0.75 m) is planned with `PlantHand`, so the server plants that seedling itself when our looser rule finds the spot free, as 1.5.2 does at the Snap To Rows spot. `PlantHand` no longer cancels everything when the spot is taken by a crop: the pattern is planted around it (a spot of other terrain still plants nothing).
+- Tests: `EffectiveSpacing`, a row 0.5 m from crops on both sides planted at 0.5 m with the setting on.
+- Not seen in game yet.

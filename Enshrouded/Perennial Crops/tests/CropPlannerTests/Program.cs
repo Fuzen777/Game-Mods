@@ -255,11 +255,17 @@ Check(AreaPlanner.IsTree("T1_Seedling_Greenhillzone_Tree_01") && AreaPlanner.IsT
 Check(!AreaPlanner.IsTree("T1_Seedling_Vegetable_Tomato") && !AreaPlanner.IsTree("T6_Seedling_Banana"), "crops are not trees");
 Check(AreaPlanner.IsSeedling("T1_Seedling_Vegetable_Tomato") && !AreaPlanner.IsSeedling("Material_T1_Wood_Logs") && !AreaPlanner.IsSeedling(null), "seedling names");
 Check(AreaPlanner.Forward(0) == (0, 1) && AreaPlanner.Forward(80) == (1, 0) && AreaPlanner.Forward(200) == (0, -1) && AreaPlanner.Forward(-60) == (-1, 0), "headings snap to 90 degrees");
-Check(AreaPlanner.ClampSpacing(1.1) == 1.0 && AreaPlanner.ClampSpacing(0) == 0.75 && AreaPlanner.ClampSpacing(0.5) == 0.75 && AreaPlanner.ClampSpacing(50) == 10, "spacing in 0.25 steps, 0.75 to 10 m");
+Check(AreaPlanner.ClampSpacing(1.1) == 1.0 && AreaPlanner.ClampSpacing(0) == 0.5 && AreaPlanner.ClampSpacing(50) == 10, "spacing in 0.25 steps, 0.5 to 10 m");
+Check(AreaPlanner.EffectiveSpacing(0.5, false) == 0.75 && AreaPlanner.EffectiveSpacing(0.5, true) == 0.5 && AreaPlanner.EffectiveSpacing(1.0, false) == 1.0,
+    "spacing below 0.75 m only with Allow Closer Than Vanilla");
 var betweenRows = new FakeWorld(_ => 50, _ => 41u, new Point3(99.75, 50, 200.25), new Point3(99.75, 50, 201.25), new Point3(100.75, 50, 200.25), new Point3(100.75, 50, 201.25));
 PlantingPlan squeezed = AreaPlanner.Plan(new Point3(100.3, 50, 200.3), new PlantingPattern(PlantingMode.Row, 3, 3, 3, 25, 0.5, true, false), new PlantingContext(0, null, null, null), betweenRows);
 Check(squeezed.HandOccupied && squeezed.ToPlant.All(s => betweenRows.CropsNear(s.Position, 0.74).Count == 0) && squeezed.Spots.Take(1).All(s => s.State == SpotState.Occupied),
     $"a row 0.5 m from crops on each side: the planted spot and the spots beside crops are taken, as the game refuses them (got {string.Join(", ", squeezed.Spots.Select(s => s.State))})");
+PlantingPlan closer = AreaPlanner.Plan(new Point3(100.3, 50, 200.3), new PlantingPattern(PlantingMode.Row, 3, 3, 3, 25, 0.5, true, false) { AllowCloserThanVanilla = true },
+    new PlantingContext(0, null, null, null), betweenRows);
+Check(!closer.HandOccupied && closer.HandState == SpotState.Plant && closer.ToPlant.Count() == 2 && Math.Abs(closer.Spacing - 0.5) < 1e-9,
+    $"Allow Closer Than Vanilla: a row 0.5 m from crops on each side is planted at 0.5 m (got {string.Join(", ", closer.Spots.Select(s => s.State))})");
 
 // Spots stand on the world's voxel grid (0.5 m voxels): an aimed point off a voxel's centre plants at the centre.
 var hand = new Point3(100.25, 50, 200.25);

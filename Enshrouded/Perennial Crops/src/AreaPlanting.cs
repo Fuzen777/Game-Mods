@@ -13,7 +13,7 @@ namespace PerennialCrops;
 /// <summary>Player to server: the player's Area Planting settings (sent when they change and when the game joins a server).</summary>
 internal sealed record PlantingPrefsMessage(bool Enabled, byte Mode, byte GridWidth, byte GridLength, byte RowLength, byte MaxPlants, float CropSpacing,
     float TreeSpacing, bool SameSoilOnly, bool SnapToRows, bool FromLinkedChests, bool FromBaseStorage = true, bool SeedlingToasts = true,
-    bool StopAtOtherTerrain = true) : INetMessage<PlantingPrefsMessage>
+    bool StopAtOtherTerrain = true, bool AllowCloserThanVanilla = false) : INetMessage<PlantingPrefsMessage>
 {
     public static readonly PlantingPrefsMessage Defaults = From(new PlantingSettings());
 
@@ -21,21 +21,22 @@ internal sealed record PlantingPrefsMessage(bool Enabled, byte Mode, byte GridWi
         (byte)Math.Clamp(s.GridWidth, AreaPlanner.MinSide, AreaPlanner.MaxSide), (byte)Math.Clamp(s.GridLength, AreaPlanner.MinSide, AreaPlanner.MaxSide),
         (byte)Math.Clamp(s.RowLength, AreaPlanner.MinRow, AreaPlanner.MaxRow), (byte)Math.Clamp(s.MaxPlants, AreaPlanner.MinPlants, AreaPlanner.MaxPlantsLimit),
         (float)AreaPlanner.ClampSpacing(s.CropSpacing), (float)AreaPlanner.ClampSpacing(s.TreeSpacing), s.SameSoilOnly, s.SnapToRows, s.PlantFromLinkedChests,
-        s.PlantFromBaseStorage, s.SeedlingToasts, s.StopAtOtherTerrain);
+        s.PlantFromBaseStorage, s.SeedlingToasts, s.StopAtOtherTerrain, s.AllowCloserThanVanilla);
 
     public PlantingPattern PatternFor(string seedling) => new(Enum.IsDefined((PlantingMode)Mode) ? (PlantingMode)Mode : PlantingMode.Grid, GridWidth,
         GridLength, RowLength, MaxPlants, AreaPlanner.ClampSpacing(AreaPlanner.IsTree(seedling) ? TreeSpacing : CropSpacing), SameSoilOnly, SnapToRows)
     {
         StopAtOtherTerrain = StopAtOtherTerrain,
+        AllowCloserThanVanilla = AllowCloserThanVanilla,
     };
 
     public void Encode(NetWriter w) => w.Bool(Enabled).Byte(Mode).Byte(GridWidth).Byte(GridLength).Byte(RowLength).Byte(MaxPlants).Single(CropSpacing)
-        .Single(TreeSpacing).Bool(SameSoilOnly).Bool(SnapToRows).Bool(FromLinkedChests).Bool(FromBaseStorage).Bool(SeedlingToasts).Bool(StopAtOtherTerrain);
+        .Single(TreeSpacing).Bool(SameSoilOnly).Bool(SnapToRows).Bool(FromLinkedChests).Bool(FromBaseStorage).Bool(SeedlingToasts).Bool(StopAtOtherTerrain).Bool(AllowCloserThanVanilla);
 
-    // 1.4.10 added FromBaseStorage, 1.4.12 SeedlingToasts, 1.5.3 StopAtOtherTerrain, each last, so the channel stays v1: an older game's message
-    // ends before it (on by default).
+    // 1.4.10 added FromBaseStorage, 1.4.12 SeedlingToasts, 1.5.3 StopAtOtherTerrain, 1.5.6 AllowCloserThanVanilla, each last, so the channel
+    // stays v1: an older game's message ends before it (on by default, AllowCloserThanVanilla off).
     public static PlantingPrefsMessage Decode(ref NetReader r) => new(r.Bool(), r.Byte(), r.Byte(), r.Byte(), r.Byte(), r.Byte(), r.Single(), r.Single(),
-        r.Bool(), r.Bool(), r.Bool(), r.End || r.Bool(), r.End || r.Bool(), r.End || r.Bool());
+        r.Bool(), r.Bool(), r.Bool(), r.End || r.Bool(), r.End || r.Bool(), r.End || r.Bool(), !r.End && r.Bool());
 }
 
 /// <summary>Player to server: the player pressed place with a seedling at this spot (the building cursor's target, else the crosshair). The server
@@ -599,9 +600,12 @@ public sealed partial class PerennialCropsMod
             return;
         }
         // Around the spot aimed at, as the preview showed it (the crop there only tells why the game refused it): centred on the crop, a press
-        // half a metre from it planted a pattern the preview never showed (1.5.5).
-        PlantLine($"player {player.Value}: {item.Name} refused next to a planted crop at {centre.X:0.##}, {centre.Y:0.##}, {centre.Z:0.##}: planting around {at.X:0.##}, {at.Z:0.##}");
-        StartPlantRequest(player, item, root, at, prefs, handPlanted: false);
+        // half a metre from it planted a pattern the preview never showed (1.5.5). Closer than vanilla allowed: the server plants the refused
+        // seedling itself too, unless the spot is taken by our own (looser) rule (1.5.6).
+        bool closer = prefs.AllowCloserThanVanilla;
+        PlantLine($"player {player.Value}: {item.Name} refused next to a planted crop at {centre.X:0.##}, {centre.Y:0.##}, {centre.Z:0.##}: planting around {at.X:0.##}, {at.Z:0.##}" +
+                  (closer ? ", the seedling too where the spot is free (Allow Closer Than Vanilla)" : ""));
+        StartPlantRequest(player, item, root, at, prefs, handPlanted: false, plantHand: closer && PlayerNear(player, at, prefs.PatternFor(item.Name).Spacing));
     }
 
     private void OnPlantAroundMessage(PlantAroundMessage message, NetContext ctx)
@@ -652,13 +656,21 @@ public sealed partial class PerennialCropsMod
         List<PlannedSpot> spots = plan.ToPlant.ToList();
         if (request.PlantHand)
         {
-            if (plan.HandOccupied || plan.HandState != SpotState.Plant)
+            if (plan.HandOccupied)
             {
-                PlantLine($"player {player.Value}: the snapped spot for {item.Name} is {(plan.HandOccupied ? SpotState.Occupied : plan.HandState)}: nothing planted");
+                // A crop stands on it: the pattern goes around it, as for a press on a crop.
+                PlantLine($"player {player.Value}: the refused spot for {item.Name} is taken by a crop: planting around it");
+            }
+            else if (plan.HandState != SpotState.Plant)
+            {
+                PlantLine($"player {player.Value}: the refused spot for {item.Name} is {plan.HandState}: nothing planted");
                 return;
             }
-            // The seedling the game refused, planted and paid like the others (the first, nearest).
-            spots.Insert(0, new PlannedSpot(plan.Hand, SpotState.Plant));
+            else
+            {
+                // The seedling the game refused, planted and paid like the others (the first, nearest).
+                spots.Insert(0, new PlannedSpot(plan.Hand, SpotState.Plant));
+            }
         }
         PlantLine($"player {player.Value} planted {item.Name} at {request.At.X:0.##}, {request.At.Y:0.##}, {request.At.Z:0.##}: {(PlantingMode)request.Prefs.Mode}, " +
                   $"{spots.Count} spots to plant after {request.Steps + 1} step(s), game snapping {(request.GridSnapping ? "on" : "off")} ({Summary(plan)}; soils {Soils(plan)})");
