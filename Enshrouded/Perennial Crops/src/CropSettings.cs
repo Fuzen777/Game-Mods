@@ -109,11 +109,11 @@ public sealed class PlantingSettings
     public bool ShowPreview { get; set; } = true;
 
     [ConfigKey("plantFromLinkedChests")]
-    [Comment("Plant From Linked Chests. With Streamlined Logistics, Area Planting takes seedlings from your linked chests when your backpack runs out.")]
+    [Comment("From Linked Chests (Seedlings). With Streamlined Logistics, Auto Replant and Area Planting take your seedlings from your linked chests when your backpack runs out.")]
     public bool PlantFromLinkedChests { get; set; } = true;
 
     [ConfigKey("plantFromBaseStorage")]
-    [Comment("Plant From Base Storage. Area Planting takes seedlings from the storage of the base you plant in when your backpack and linked chests run out.")]
+    [Comment("From Base Storage (Seedlings). Auto Replant and Area Planting take your seedlings from the storage of the base you harvest or plant in when your backpack and linked chests run out.")]
     public bool PlantFromBaseStorage { get; set; } = true;
 
     [ConfigKey("seedlingToasts")]
@@ -149,16 +149,6 @@ public sealed class HarvestSettings
     [ConfigKey("autoReplant")]
     [Comment("Auto Replant. With Crops Regrow off, a harvested planted crop is replanted in its spot with one of its seedlings, taken from the backpack of the player who harvested it. No seedling: the spot stays empty.")]
     public bool AutoReplant { get; set; } = false;
-
-    [Synced]
-    [ConfigKey("replantFromLinkedChests")]
-    [Comment("Replant From Linked Chests. With Streamlined Logistics, Auto Replant takes the seedling from the linked chests when the backpack has none.")]
-    public bool ReplantFromLinkedChests { get; set; } = true;
-
-    [Synced]
-    [ConfigKey("replantFromBaseStorage")]
-    [Comment("Replant From Base Storage. Auto Replant takes the seedling from the storage of the crop's base when the backpack and the linked chests have none.")]
-    public bool ReplantFromBaseStorage { get; set; } = true;
 
     [ConfigKey("debugMode")]
     [Comment("Debug Mode. Writes the seedling counts behind each Seedling Toast and Area Planting payment to kiln.log (found before, used and left, by source).")]

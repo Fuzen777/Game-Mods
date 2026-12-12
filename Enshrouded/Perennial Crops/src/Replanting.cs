@@ -185,8 +185,8 @@ public sealed partial class PerennialCropsMod
             {
                 _cropWatchState = state;
                 HarvestSettings? s = _harvest?.Value;
-                Log.Info($"auto replant crop watch: {state}; Auto Replant {OnOff(s?.AutoReplant)}, From Linked Chests {OnOff(s?.ReplantFromLinkedChests)}, "
-                    + $"From Base Storage {OnOff(s?.ReplantFromBaseStorage)}, Seedling Warning {OnOff(s?.SeedlingWarning)}; Crops Regrow at start "
+                Log.Info($"auto replant crop watch: {state}; Auto Replant {OnOff(s?.AutoReplant)}, seedling sources per player (Seedlings), "
+                    + $"Seedling Warning {OnOff(s?.SeedlingWarning)}; Crops Regrow at start "
                     + $"{OnOff(_bootCrops?.CropsRegrow)}, {_seedlings.Count} crops with a seedling");
             }
         }
@@ -377,13 +377,14 @@ public sealed partial class PerennialCropsMod
 
         InventoryContents? bag = Items.Read(e.Guest);
         var needs = new List<SeedlingNeed>();
+        PlantingPrefsMessage sources = PlantingPrefsOf(e.Guest);
         foreach (KeyValuePair<string, int> entry in needed)
         {
             ItemInfo? item = Items.Lookup(entry.Key);
             if (item != null)
             {
-                // Replant From Base Storage: what the crop's base holds counts too.
-                List<(EntityId Chest, int Count)> baseStock = settings.ReplantFromBaseStorage ? BaseStockAt(e.Guest, ripe.Position, item.Id) : new();
+                // From Base Storage: what the crop's base holds counts too.
+                List<(EntityId Chest, int Count)> baseStock = sources.FromBaseStorage ? BaseStockAt(e.Guest, ripe.Position, item.Id) : new();
                 needs.Add(new SeedlingNeed(item, entry.Value, (bag?.Count(item.Id) ?? 0) + Total(baseStock), baseStock));
             }
         }
@@ -391,7 +392,7 @@ public sealed partial class PerennialCropsMod
         {
             return false;
         }
-        if (settings.ReplantFromLinkedChests)
+        if (sources.FromLinkedChests)
         {
             string id = Guid.NewGuid().ToString("N");
             string items = string.Join(",", needs.Select(need => need.Item.Id.Value.ToString(CultureInfo.InvariantCulture)));
@@ -569,7 +570,7 @@ public sealed partial class PerennialCropsMod
             return;
         }
         Trace($"loot of ripe {ripe.Template} (entity {host.Value}, root {ripe.Root.Value}, {(seenRipening ? "seen ripening" : "asked at the loot")}) by player {player.Value}: "
-            + $"looking for {seedling}; sources: backpack, then linked chests {OnOff(settings!.ReplantFromLinkedChests)}, then base storage {OnOff(settings.ReplantFromBaseStorage)}");
+            + $"looking for {seedling}; sources: backpack, then linked chests {OnOff(PlantingPrefsOf(player).FromLinkedChests)}, then base storage {OnOff(PlantingPrefsOf(player).FromBaseStorage)}");
         var watch = new ReplantWatch(ripe.Root, host, ripe.Template, seedling, ripe.Position, ripe.Yaw, player, Environment.TickCount64);
         _replantWatch[ripe.Root.Value] = watch;
         Pay(watch);
@@ -709,7 +710,7 @@ public sealed partial class PerennialCropsMod
             watch.PaidFrom = source;
             return;
         }
-        HarvestSettings? settings = _harvest?.Value;
+        PlantingPrefsMessage sources = PlantingPrefsOf(watch.Player);
         ItemInfo? item = Items.Lookup(watch.Seedling);
         if (watch.PayingFrom != null)
         {
@@ -717,7 +718,7 @@ public sealed partial class PerennialCropsMod
             Drop(watch, "the seedling could not be taken from base storage: not replanted");
             return;
         }
-        if (settings?.ReplantFromLinkedChests == true && item != null)
+        if (sources.FromLinkedChests && item != null)
         {
             string id = Guid.NewGuid().ToString("N");
             string payload = string.Create(CultureInfo.InvariantCulture, $"{id};{item.Id.Value};1;{watch.Player.Value}");
@@ -735,14 +736,14 @@ public sealed partial class PerennialCropsMod
         {
             return;
         }
-        Drop(watch, "no seedling in the backpack" + (settings?.ReplantFromLinkedChests == true ? ", Streamlined Logistics is not loaded" : "")
-            + (settings?.ReplantFromBaseStorage == true ? " and none in base storage" : "") + ": not replanted");
+        Drop(watch, "no seedling in the backpack" + (sources.FromLinkedChests ? ", Streamlined Logistics is not loaded" : "")
+            + (sources.FromBaseStorage ? " and none in base storage" : "") + ": not replanted");
     }
 
-    /// <summary>Replant From Base Storage: takes the seedling from the storage of the crop's base (true when the take is on its way).</summary>
+    /// <summary>From Base Storage: takes the seedling from the storage of the crop's base (true when the take is on its way).</summary>
     private bool PayFromBase(ReplantWatch watch)
     {
-        if (_harvest?.Value.ReplantFromBaseStorage != true || Items.Lookup(watch.Seedling) is not ItemInfo item)
+        if (!PlantingPrefsOf(watch.Player).FromBaseStorage || Items.Lookup(watch.Seedling) is not ItemInfo item)
         {
             return false;
         }
@@ -779,7 +780,7 @@ public sealed partial class PerennialCropsMod
         }
         else if (!PayFromBase(watch))
         {
-            Drop(watch, "no seedling in the backpack, the linked chests" + (_harvest?.Value.ReplantFromBaseStorage == true ? " or base storage" : "") + ": not replanted");
+            Drop(watch, "no seedling in the backpack, the linked chests" + (PlantingPrefsOf(watch.Player).FromBaseStorage ? " or base storage" : "") + ": not replanted");
         }
     }
 

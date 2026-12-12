@@ -303,3 +303,14 @@ Fuzen 12 Dec 2026: longer rows and grids, the linked-chests toggle after the bas
 - **Settings window**: Plant From Linked Chests moved after Plant From Base Storage. The payment order is unchanged (backpack, linked chests, base storage).
 - Tests: a row across rock with the setting off and on, a grid kept to its field, 50-spot rows and grids.
 - Not seen in game yet. The Nexus page's settings list doesn't mention the new setting or the 50 limits yet.
+
+---
+
+## 1.5.4 (not uploaded)
+
+Fuzen 12 Dec 2026, after turning off the Area Planting pair and seeing Auto Replant still take from a linked chest: two pairs for the same thing are confusing, whoever wants one wants the other. Merged, per player (Fuzen's choice over a server-wide pair).
+
+- **Seedlings section** (the player's own settings, `PlantingSettings`): From Base Storage and From Linked Chests (keys `plantFromBaseStorage`, `plantFromLinkedChests`, unchanged, so Area Planting choices carry over) and Seedling Toasts, moved out of Planting into their own section. Auto Replant and Seedling Warning now read the harvesting player's pair through `PlantingPrefsOf` (the host's own settings, or the `PlantingPrefsMessage` each joined game already sends; defaults, both on, for a player who sent none).
+- **Removed**: `replantFromLinkedChests` and `replantFromBaseStorage` from `HarvestSettings` and the Replanting section.
+- **Migration**: once per game (marker `seedling-sources-merged` in the mod's data folder, since Kiln keeps unknown keys in the file), an old replant key that is false in this game's server config switches the matching Seedlings setting off, logged. A dedicated server's old keys reach nobody: its players' own settings apply.
+- Not seen in game.

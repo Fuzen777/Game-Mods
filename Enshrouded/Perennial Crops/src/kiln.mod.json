@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included, and planting a seedling plants the spots around it. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -25,6 +25,13 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.5.4",
+      "date": "2026-12-12",
+      "notes": [
+        "Seedlings - one pair of settings, From Base Storage and From Linked Chests, now decides where both Auto Replant and Area Planting take your seedlings. Each player sets their own. Replant From Linked Chests and Replant From Base Storage are gone: if you had one off, its new setting starts off too."
+      ]
+    },
     {
       "version": "1.5.3",
       "date": "2026-12-12",

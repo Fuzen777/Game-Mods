@@ -177,6 +177,7 @@ public sealed partial class PerennialCropsMod : Mod
         _crops = Config.Register<CropSettings>(ConfigKind.Common, null);
         _harvest = Config.Register<HarvestSettings>(ConfigKind.Server, null);
         _planting = Config.Register<PlantingSettings>(ConfigKind.Client, null);
+        MigrateReplantSources();
         OpenWindowOnKey();
 
         BootModReport boot = Mods.BootState(Context.Info.Id);
@@ -1200,9 +1201,7 @@ public sealed partial class PerennialCropsMod : Mod
         {
             ServerNote(ui);
         }
-        Toggle(ui, _harvest, "autoReplant", "Auto Replant", harvest.AutoReplant, "With Crops Regrow off: a harvested crop is replanted in its spot with one of its seedlings, from your backpack first. No seedling: the spot stays empty.");
-        Toggle(ui, _harvest, "replantFromLinkedChests", "Replant From Linked Chests", harvest.ReplantFromLinkedChests, "With Streamlined Logistics: Auto Replant takes the seedling from your linked chests when your backpack has none.");
-        Toggle(ui, _harvest, "replantFromBaseStorage", "Replant From Base Storage", harvest.ReplantFromBaseStorage, "Auto Replant takes the seedling from the storage of the crop's base when your backpack and linked chests have none.");
+        Toggle(ui, _harvest, "autoReplant", "Auto Replant", harvest.AutoReplant, "With Crops Regrow off: a harvested crop is replanted in its spot with one of its seedlings, from your backpack first, then from the sources under Seedlings. No seedling: the spot stays empty.");
         Toggle(ui, _harvest, "seedlingWarning", "Seedling Warning", harvest.SeedlingWarning, "Harvesting a crop by hand when you lack the seedlings to replant all it would take (area harvest included) is refused once with a warning. Harvest it again to go ahead.");
         Slider(ui, _harvest, "confirmSeconds", "Confirm Window", harvest.ConfirmSeconds, HarvestSettings.MinConfirmSeconds, HarvestSettings.MaxConfirmSeconds, 1f, "%.0f s",
             v => (int)Math.Round(v), "How long after a Seedling Warning harvesting the same crop again goes ahead.");
@@ -1265,9 +1264,12 @@ public sealed partial class PerennialCropsMod : Mod
         }
         Toggle(ui, _planting, "snapToRows", "Snap To Rows", planting.SnapToRows, "Aiming next to a planted crop lines the pattern, and the seedling you plant, up with its rows.");
         Toggle(ui, _planting, "showPreview", "Show Preview", planting.ShowPreview, "Marks the spots on the ground while you hold a seedling: green planted, yellow beyond your seedlings, red blocked.");
+
+        // Each player's own seedling sources, for Auto Replant and Area Planting alike (1.5.4: they had a pair each).
+        ui.SectionDivider("Seedlings");
+        Toggle(ui, _planting, "plantFromBaseStorage", "From Base Storage", planting.PlantFromBaseStorage, "Auto Replant and Area Planting take your seedlings from the storage of the base you harvest or plant in when your backpack and linked chests run out.");
+        Toggle(ui, _planting, "plantFromLinkedChests", "From Linked Chests", planting.PlantFromLinkedChests, "With Streamlined Logistics: Auto Replant and Area Planting take your seedlings from your linked chests when your backpack runs out.");
         Toggle(ui, _planting, "seedlingToasts", "Seedling Toasts", planting.SeedlingToasts, "After Auto Replant or Area Planting uses your seedlings, a notification says which, how many, and how many you have left.");
-        Toggle(ui, _planting, "plantFromBaseStorage", "Plant From Base Storage", planting.PlantFromBaseStorage, "Area Planting takes seedlings from the storage of the base you plant in when your backpack and linked chests run out.");
-        Toggle(ui, _planting, "plantFromLinkedChests", "Plant From Linked Chests", planting.PlantFromLinkedChests, "With Streamlined Logistics: Area Planting takes seedlings from your linked chests when your backpack runs out.");
     }
 
     private void Toggle(UiDraw ui, ConfigFile? file, string key, string label, bool current, string tip)
@@ -1323,6 +1325,50 @@ public sealed partial class PerennialCropsMod : Mod
         {
             float sent = _shownValues.TryGetValue(key, out float held) ? held : value;
             Change(file, key, convert(sent));
+        }
+    }
+
+    /// <summary>1.5.4 merged Replant From Linked Chests and Replant From Base Storage (server) into the player's own From Linked Chests and From
+    /// Base Storage. Once per game: a replant source the server file had off switches this game's own source off too, so storage that was not
+    /// used is not used now. Kiln keeps the old keys in the file, so a marker in the data folder says it was done.</summary>
+    private void MigrateReplantSources()
+    {
+        string marker = Path.Combine(Context.DataDirectory, "seedling-sources-merged");
+        if (_harvest == null || _planting == null || File.Exists(marker))
+        {
+            return;
+        }
+        try
+        {
+            if (File.Exists(_harvest.FilePath))
+            {
+                var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+                using JsonDocument old = JsonDocument.Parse(File.ReadAllText(_harvest.FilePath), options);
+                var switchedOff = new List<string>();
+                foreach ((string oldKey, string newKey, string label) in new[]
+                {
+                    ("replantFromLinkedChests", "plantFromLinkedChests", "From Linked Chests"),
+                    ("replantFromBaseStorage", "plantFromBaseStorage", "From Base Storage"),
+                })
+                {
+                    if (old.RootElement.TryGetProperty(oldKey, out JsonElement value) && value.ValueKind == JsonValueKind.False
+                        && _planting.Get(newKey) is true)
+                    {
+                        Change(_planting, newKey, false);
+                        switchedOff.Add(label);
+                    }
+                }
+                if (switchedOff.Count > 0)
+                {
+                    Log.Info($"seedling sources merged (1.5.4): {string.Join(" and ", switchedOff)} switched off, as its Replant From setting was");
+                }
+            }
+            Directory.CreateDirectory(Context.DataDirectory);
+            File.WriteAllText(marker, "1.5.4");
+        }
+        catch (Exception error) when (error is IOException || error is JsonException || error is UnauthorizedAccessException)
+        {
+            Log.Warn($"the old replant sources could not be read ({error.Message}): Seedlings' From Linked Chests and From Base Storage kept as they are");
         }
     }
 
