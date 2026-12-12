@@ -307,6 +307,7 @@ public sealed class GrimoireMod : Mod
     // a storage cell moves the stack into the first free backpack cell: "landed outside the storage" on every pick, kiln.log, 7 Dec 2026,
     // Kiln 0.2.0-dev.32.26). Kiln 0.2.0-dev.32.30 added EquipOptions.InPlace (kiln#186, our report r37): the setting shows and works again
     // whenever the running Kiln says it can (Items.InPlaceEquipsAvailable); on an older Kiln it stays hidden and ignored.
+    // 1.5.2: needs Kiln 0.2.0-dev.32.37, which fixed the zero charge time of storage-selected spells and arrows (our report r49).
     private static bool KilnSelectsInStorage => InPlaceEquips.Available;
 
     private bool ZeroSlotFor(EntityId player) => KilnSelectsInStorage && (_settings?.Value.ZeroSlot ?? false) && GrimoireNet.IsLocal(player);
@@ -452,7 +453,7 @@ public sealed class GrimoireMod : Mod
             {
                 Change(GrimoireSettings.ZeroSlotKey, zeroSlot);
             }
-            ui.Tooltip("The equipped spell or arrows stay in the grimoire instead of a backpack slot. Experimental: off by default until it has seen more play. Host or solo only. Known issue: with it on, spells and arrows have no charge time (a Kiln limitation). Needs Kiln 0.2.0-dev.32.30 or newer.");
+            ui.Tooltip("The equipped spell or arrows stay in the grimoire instead of a backpack slot. Experimental: off by default until it has seen more play. Host or solo only. Needs Kiln 0.2.0-dev.32.37 or newer.");
         }
         BookKind kind = books[Math.Clamp(_shownTab, 0, books.Length - 1)].Kind;
         int slots = Setting(kind.SlotsKey, GrimoireRules.DefaultSlots);

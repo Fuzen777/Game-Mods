@@ -259,19 +259,19 @@ public sealed class FocusGainMod : Mod
 
     // Ready signal --------------------------------------------------------------------------------------------------------------
 
-    // The client's Ready Sound and Ready Glow run while one of them is on and a special costs less than the game's 100 (at the full
+    // The client's Ready Sound, Ready Glow and Focus Bar Ticks (2.3.1) run while one of them is on and a special costs less than the game's 100 (at the full
     // cost the game's own signal is the one). Not on a dedicated server, nor where Kiln has no overlay, audio or VFX.
     private void UpdateReadySignal()
     {
         FocusSettings settings = Settings;
         bool cheaper = FocusRules.Clamp(settings.WeaponSpecialCostMultiplier, FocusRules.MinCost, FocusRules.MaxCost) < 1
             || FocusRules.Clamp(settings.ToolSpecialCostMultiplier, FocusRules.MinCost, FocusRules.MaxCost) < 1;
-        bool needed = cheaper && (settings.ReadySound || settings.ReadyGlow);
+        bool needed = cheaper && (settings.ReadySound || settings.ReadyGlow || settings.FocusBarTicks);
         try
         {
             if (needed && _readySignal == null)
             {
-                _readySignal = new ReadySignal(Log, () => (Settings.ReadySound, Settings.ReadyGlow), tool => tool ? _toolCost : _weaponCost, () => _toolItemIds);
+                _readySignal = new ReadySignal(Log, () => (Settings.ReadySound, Settings.ReadyGlow, Settings.FocusBarTicks), tool => tool ? _toolCost : _weaponCost, () => _toolItemIds);
             }
             _readySignal?.Update(needed);
         }

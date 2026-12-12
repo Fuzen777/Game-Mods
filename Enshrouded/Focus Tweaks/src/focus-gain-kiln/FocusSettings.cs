@@ -61,8 +61,13 @@ public sealed class FocusSettings
     public bool ReadySound { get; set; } = true;
 
     [ConfigKey("readyGlow")]
-    [Comment("Ready Glow. While a Special Cost Multiplier is below 1, shows the game's charged glow on your character while your focus covers the cost of the special in your hand. The game only shows it at a full bar.")]
+    [Comment("Ready Glow. While a Special Cost Multiplier is below 1, shows the game's charged glow on your character when your focus reaches the cost of the special in your hand. The game only shows it at a full bar.")]
     public bool ReadyGlow { get; set; } = true;
+
+    // Focus bar ticks (2.3.1, Kiln 0.2.0-dev.32.37)
+    [ConfigKey("focusBarTicks")]
+    [Comment("Focus Bar Ticks. While a Special Cost Multiplier is below 1, draws the game's tick marks on your focus bar at every multiple of the cost of the special in your hand, so you see how many specials you can use. Needs Kiln 0.2.0-dev.32.37 or newer.")]
+    public bool FocusBarTicks { get; set; } = true;
 
     // Debugging
     [ConfigKey("debugMode")]

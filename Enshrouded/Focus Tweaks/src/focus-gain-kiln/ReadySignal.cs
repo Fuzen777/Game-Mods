@@ -11,6 +11,10 @@ namespace FocusGain;
 /// that sound when the local player's focus reaches the cost of the special in hand, and shows that glow until focus drops below it
 /// again or reaches the maximum (where the game's own glow takes over). Read on the render frame, at most every 100 ms; the focus is
 /// Kiln's last tick copy of the player (PlayerStates.Read off the world's thread). Never on a dedicated server (no render frames).
+/// 2.3.1, on Kiln 0.2.0-dev.32.37 (kiln#259): the sound is the HUD's own focus-full cue and the glow the game's own weapon glow and
+/// sound (Abilities.SpecialAbility.FireLocal, once as focus reaches the cost, as the game does at a full bar), and Focus Bar Ticks
+/// draws the game's tick marks on the focus bar at every multiple of the cost (GameCues). On an older Kiln the 2.3.0 sound and VFX
+/// stay, and there are no ticks.
 /// </summary>
 internal sealed class ReadySignal : IDisposable
 {
@@ -22,7 +26,7 @@ internal sealed class ReadySignal : IDisposable
     private const int MaxLogLines = 5;
 
     private readonly Logger _log;
-    private readonly Func<(bool Sound, bool Glow)> _wanted;
+    private readonly Func<(bool Sound, bool Glow, bool Ticks)> _wanted;
     private readonly Func<bool, long> _cost;
     private readonly Func<IReadOnlySet<uint>> _toolItems;
     private IDisposable? _frames;
@@ -30,11 +34,13 @@ internal sealed class ReadySignal : IDisposable
     private bool _ready;
     private VfxHandle? _glow;
     private int _logLines;
+    // The tick spacing this mod set on the focus bar (0: none).
+    private float _ticks;
 
-    /// <param name="wanted">Ready Sound and Ready Glow as set.</param>
+    /// <param name="wanted">Ready Sound, Ready Glow and Focus Bar Ticks as set.</param>
     /// <param name="cost">The special cost in place: true for tools (felling axe, pickaxe), false for weapons.</param>
     /// <param name="toolItems">The ids of the felling axes and pickaxes.</param>
-    public ReadySignal(Logger log, Func<(bool Sound, bool Glow)> wanted, Func<bool, long> cost, Func<IReadOnlySet<uint>> toolItems)
+    public ReadySignal(Logger log, Func<(bool Sound, bool Glow, bool Ticks)> wanted, Func<bool, long> cost, Func<IReadOnlySet<uint>> toolItems)
     {
         _log = log;
         _wanted = wanted;
@@ -42,7 +48,7 @@ internal sealed class ReadySignal : IDisposable
         _toolItems = toolItems;
     }
 
-    /// <summary>Watches while it has something to do: a signal turned on and a cost below the game's.</summary>
+    /// <summary>Watches while it has something to do: a signal or the ticks turned on and a cost below the game's.</summary>
     public void Update(bool needed)
     {
         if (needed && _frames == null && Ui.Available)
@@ -62,6 +68,7 @@ internal sealed class ReadySignal : IDisposable
         _frames = null;
         _ready = false;
         StopGlow();
+        ClearTicks();
     }
 
     private void OnFrame(RenderFrameEvent frame)
@@ -101,31 +108,77 @@ internal sealed class ReadySignal : IDisposable
         long cost = _cost(tool);
         // At the full cost the game's own signal is the one; at the maximum the game's glow and sound take over.
         bool ready = cost < max && focus >= cost && focus < max;
-        (bool sound, bool glow) = _wanted();
+        (bool sound, bool glow, bool ticks) = _wanted();
+        UpdateTicks(ticks && cost > 0 && cost < max ? cost : 0);
+        // Kiln 32.37: the game's own glow, once as focus reaches the cost; before, Kiln.Vfx's copy of it, held while focus covers it.
+        bool gameGlow = glow && GameCues.GlowAvailable;
         if (ready && !_ready)
         {
             if (sound)
             {
-                SoundHandle played = Sound.Play2D(FullSound);
-                if (played == SoundHandle.None)
+                PlaySound();
+            }
+            if (gameGlow)
+            {
+                if (!GameCues.FireGlow())
                 {
-                    Note("ready signal: the game's focus-full sound did not start");
+                    Note("ready signal: the game's weapon glow could not be sent");
                 }
             }
-            if (glow)
+            else if (glow)
             {
                 StartGlow(player);
             }
         }
-        else if (ready && glow && _glow == null)
+        else if (ready && glow && !gameGlow && _glow == null)
         {
             StartGlow(player);
         }
-        if (!ready || !glow)
+        if (!ready || !glow || gameGlow)
         {
             StopGlow();
         }
         _ready = ready;
+    }
+
+    private void PlaySound()
+    {
+        if (GameCues.BarAvailable && GameCues.PlayHudSound())
+        {
+            return;
+        }
+        SoundHandle played = Sound.Play2D(FullSound);
+        if (played == SoundHandle.None)
+        {
+            Note("ready signal: the game's focus-full sound did not start");
+        }
+    }
+
+    // The game's tick marks on the focus bar at every multiple of the cost (0: none), set again only when the spacing changes.
+    private void UpdateTicks(float spacing)
+    {
+        if (spacing == _ticks)
+        {
+            return;
+        }
+        if (spacing <= 0)
+        {
+            ClearTicks();
+            return;
+        }
+        if (GameCues.BarAvailable && GameCues.SetTicks(spacing))
+        {
+            _ticks = spacing;
+        }
+    }
+
+    private void ClearTicks()
+    {
+        if (_ticks > 0)
+        {
+            GameCues.ClearTicks();
+            _ticks = 0;
+        }
     }
 
     private void StartGlow(EntityId player)
@@ -147,6 +200,7 @@ internal sealed class ReadySignal : IDisposable
     {
         _ready = false;
         StopGlow();
+        ClearTicks();
     }
 
     private void Note(string message)

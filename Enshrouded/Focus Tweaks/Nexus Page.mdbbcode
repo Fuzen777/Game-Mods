@@ -10,8 +10,6 @@ bbcodeFormat: nexus
 
 *<span style="color: #e6a050"><span style="font-family: Comic Sans MS">For those who finish every RPG with 99 unused potions.</span></span>*
 
-*<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Formerly Focus Gain</span></span>*
-
 </div>
 
 <div style="text-align: center">
@@ -37,6 +35,7 @@ So Focus Tweaks fills the bar twice as fast with felling axes, pickaxes and mele
 - **Cheaper specials** - **Weapon Special Cost Multiplier** and **Tool Special Cost Multiplier** lower what a special costs. A quarter of the normal cost by default. This allows you to bank specials.
 - **Focus On Kill** - 40 by default (0 turns it off). The killing blow on an enemy or an animal gives you that much focus. Only in single-player or a world you host.
 - **Ready Sound** and **Ready Glow** - the game only plays its focus-full sound and shows its charged glow at a full bar, which isn’t much help once specials are cheaper. With these on (the default), you get both as soon as your focus covers the special in your hand.
+- **Focus Bar Ticks** - with cheaper specials, your focus bar gets the game's own tick marks at each multiple of the special's cost, so you see at a glance how many you can use. On by default, needs Kiln 0.2.0-dev.32.37 or newer.
 
 Each kind of gear has its own focus multiplier, up to ×20 (×1 is vanilla) : felling axes, pickaxes, melee weapons, bows, magic (staffs and wands) and unarmed. Everything is in Kiln’s menu (**Mods**, **Focus Tweaks**) and applies while you play.
 

@@ -4,6 +4,10 @@ Kiln mod (C#, id `grimoire`) that keeps spells and arrows out of the backpack in
 
 It was the spellbook of Better Spells (3.3.0-dev.1 to dev.11, 23 and 24 Nov 2026); that history, with what was found in game, is in `..\Better Spells\CHANGES.md`.
 
+## 1.5.2
+
+- **Zero Backpack Slots needs Kiln 0.2.0-dev.32.37** (asked by Fuzen 12 Dec 2026). Kiln 32.37 fixed the zero charge time of a spell or arrow selected in place in a storage (kiln#186, our report r49; both the server and the player need 32.37). `InPlaceEquips.Available` now also binds `Items.SelectedCell` (new in 32.37), so the setting is hidden and ignored on older Kiln. The Known Issue is gone from the tooltip, the settings comment and the Nexus page; the setting stays Experimental. Grimoire still remembers the selected cell itself (`ZeroSlotCell`); `Items.SelectedCell` and the 32.37 `CaptureSet`, which now names plain stacks selected in a storage, could replace that later. Not seen in game on 32.37 yet.
+
 ## 1.5.1
 
 - **HUD Lists Off notice names the cause** (report 11 Dec 2026: a player on Kiln 0.2.0-dev.32.36, the current one, saw **HUD Lists Off: Update Kiln** and couldn't update; Fuzen-PC on 32.36 has `ui.ammo.list` available and the HUD list works, so the cause was on their install). The label now follows the reason of Kiln's `ui.ammo.list` row (`HudListsOffText`): **HUD Lists Off: Update Kiln** only when Kiln's `kiln.ui.ammo` service is missing or older (`ServiceMissing` / `ServiceOlder`); `Faulted`: **HUD Lists Off: Hook Conflict**; `Policy`: **HUD Lists Off: Turned Off By Kiln**; anything else (e.g. `SymbolMissing`): **HUD Lists Off: Send kiln.log**. The tooltip gives the matching advice and Kiln's own reason; the kiln.log warning also gives the `ui.ammo.pick` and `kiln.ui.ammo` rows. Packaged as a patch at Fuzen's request, 12 Dec 2026. Not seen in game (the notice only shows when the row is off).

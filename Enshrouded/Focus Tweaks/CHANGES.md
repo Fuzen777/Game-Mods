@@ -2,6 +2,15 @@
 
 Kiln mod (since 2.0.0) that makes felling axes, pickaxes and weapons give more focus per hit, so their special abilities are ready sooner, can make specials cheaper and gives focus for kills. Source in `src\focus-gain-kiln` (id `focus-gain`), built by `Scripts\Build-Kiln.ps1` (`-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher). Up to 1.0.5 it was a Shroudforge Lua mod (id `tool-focus`, called Tool Focus until 1.0.1); that source stays in `src\tool-focus`, with its test in `tests` and its Vortex zips in `dist`. Nexus page text in `Nexus Page.mdbbcode`.
 
+## 2.3.1
+
+- **The game's own focus cues** (Kiln 0.2.0-dev.32.37, kiln#259, our report r48; asked by Fuzen 12 Dec 2026). `GameCues.cs` binds the new APIs in no-inline methods, so an older Kiln falls back to the 2.3.0 path:
+  - **Focus Bar Ticks** (new setting, on by default): `Ui.PlayerBars.SetTickSpacing(PlayerBar.Focus, cost)` with the held special's cost (tool or weapon) while it is below the maximum; cleared when off, at full cost, with no player, or when the watcher stops (Kiln also drops it when the mod unloads). One plain tick per multiple: the game's widget has no major ticks.
+  - **Ready Sound** is now `Ui.PlayerBars.PlayFocusFullCue()` (the HUD's own focus-full event) instead of playing the sound id through Kiln.Audio.
+  - **Ready Glow** is now `Abilities.SpecialAbility.FireLocal()`: the game's own weapon glow and sound, sent once as focus reaches the cost, as the game does at a full bar, instead of a Kiln.Vfx copy held while focus covers the cost.
+  - The watcher now also runs for the ticks alone.
+- Built on the PC; not seen in game yet (how long the game's glow lasts after FireLocal, and whether its weapon sound doubles the HUD cue, are to be seen).
+
 ## 2.3.0
 
 - **Renamed Focus Tweaks** (asked 11 Dec 2026): folder, manifest name, Kiln menu entry and Nexus page. The mod id `focus-gain`, its update slug (tag `enshrouded/focus-gain/v{version}`, asset `focus-gain-{version}.zip`), the settings file `focus-gain.json`, `src\focus-gain-kiln` and `FocusGain.dll` keep the old name, so players' settings and update checks carry over. Older entries below keep the name Focus Gain.
