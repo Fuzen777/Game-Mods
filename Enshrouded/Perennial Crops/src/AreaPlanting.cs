@@ -12,7 +12,8 @@ namespace PerennialCrops;
 
 /// <summary>Player to server: the player's Area Planting settings (sent when they change and when the game joins a server).</summary>
 internal sealed record PlantingPrefsMessage(bool Enabled, byte Mode, byte GridWidth, byte GridLength, byte RowLength, byte MaxPlants, float CropSpacing,
-    float TreeSpacing, bool SameSoilOnly, bool SnapToRows, bool FromLinkedChests, bool FromBaseStorage = true, bool SeedlingToasts = true) : INetMessage<PlantingPrefsMessage>
+    float TreeSpacing, bool SameSoilOnly, bool SnapToRows, bool FromLinkedChests, bool FromBaseStorage = true, bool SeedlingToasts = true,
+    bool StopAtOtherTerrain = true) : INetMessage<PlantingPrefsMessage>
 {
     public static readonly PlantingPrefsMessage Defaults = From(new PlantingSettings());
 
@@ -20,17 +21,21 @@ internal sealed record PlantingPrefsMessage(bool Enabled, byte Mode, byte GridWi
         (byte)Math.Clamp(s.GridWidth, AreaPlanner.MinSide, AreaPlanner.MaxSide), (byte)Math.Clamp(s.GridLength, AreaPlanner.MinSide, AreaPlanner.MaxSide),
         (byte)Math.Clamp(s.RowLength, AreaPlanner.MinRow, AreaPlanner.MaxRow), (byte)Math.Clamp(s.MaxPlants, AreaPlanner.MinPlants, AreaPlanner.MaxPlantsLimit),
         (float)AreaPlanner.ClampSpacing(s.CropSpacing), (float)AreaPlanner.ClampSpacing(s.TreeSpacing), s.SameSoilOnly, s.SnapToRows, s.PlantFromLinkedChests,
-        s.PlantFromBaseStorage, s.SeedlingToasts);
+        s.PlantFromBaseStorage, s.SeedlingToasts, s.StopAtOtherTerrain);
 
     public PlantingPattern PatternFor(string seedling) => new(Enum.IsDefined((PlantingMode)Mode) ? (PlantingMode)Mode : PlantingMode.Grid, GridWidth,
-        GridLength, RowLength, MaxPlants, AreaPlanner.ClampSpacing(AreaPlanner.IsTree(seedling) ? TreeSpacing : CropSpacing), SameSoilOnly, SnapToRows);
+        GridLength, RowLength, MaxPlants, AreaPlanner.ClampSpacing(AreaPlanner.IsTree(seedling) ? TreeSpacing : CropSpacing), SameSoilOnly, SnapToRows)
+    {
+        StopAtOtherTerrain = StopAtOtherTerrain,
+    };
 
     public void Encode(NetWriter w) => w.Bool(Enabled).Byte(Mode).Byte(GridWidth).Byte(GridLength).Byte(RowLength).Byte(MaxPlants).Single(CropSpacing)
-        .Single(TreeSpacing).Bool(SameSoilOnly).Bool(SnapToRows).Bool(FromLinkedChests).Bool(FromBaseStorage).Bool(SeedlingToasts);
+        .Single(TreeSpacing).Bool(SameSoilOnly).Bool(SnapToRows).Bool(FromLinkedChests).Bool(FromBaseStorage).Bool(SeedlingToasts).Bool(StopAtOtherTerrain);
 
-    // 1.4.10 added FromBaseStorage, 1.4.12 SeedlingToasts, each last, so the channel stays v1: a 1.4.9 game's message ends before it (on by default).
+    // 1.4.10 added FromBaseStorage, 1.4.12 SeedlingToasts, 1.5.3 StopAtOtherTerrain, each last, so the channel stays v1: an older game's message
+    // ends before it (on by default).
     public static PlantingPrefsMessage Decode(ref NetReader r) => new(r.Bool(), r.Byte(), r.Byte(), r.Byte(), r.Byte(), r.Byte(), r.Single(), r.Single(),
-        r.Bool(), r.Bool(), r.Bool(), r.End || r.Bool(), r.End || r.Bool());
+        r.Bool(), r.Bool(), r.Bool(), r.End || r.Bool(), r.End || r.Bool(), r.End || r.Bool());
 }
 
 /// <summary>Player to server: the player pressed place with a seedling at this spot (the building cursor's target, else the crosshair). The server

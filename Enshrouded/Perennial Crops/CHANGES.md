@@ -293,3 +293,13 @@ A player on 1.5.0 (12 Dec 2026, Row mode, Crop Spacing 1.00, game snapping on): 
 - Kiln request (tracker, Unsent): `BuildCursor` should write the voxel material under the target, so the game's own verdict works and the server-side plant becomes a fallback.
 - Tests: a second row 1 m from the first at spacing 1 m (snapped spot plantable, the whole row planted), the planted spot on a crop judges occupied, on soil the seedling doesn't take judges wrong soil.
 - Not seen in game yet.
+
+## 1.5.3 (not uploaded)
+
+Fuzen 12 Dec 2026: longer rows and grids, the linked-chests toggle after the base-storage one, and a way to keep a long row on the field aimed at.
+
+- **Stop at Other Terrain** (`stopAtOtherTerrain`, on, under Same Soil Only; Grid and Row only, Fill Plot already stops there): `PlantingPattern.StopAtOtherTerrain` keeps only the spots reached from the planted spot through 4-way lattice neighbours that are not other terrain (`AreaPlanner.IsOtherTerrain`: WrongSoil, NoGround, TooSteep, OutOfReach; a crop, a refused or a pending spot is crossed), plus the first spot of other terrain met (shown red as the edge). So a 50-spot row over two fields split by rock stops at the rock. `PlantingPrefsMessage` gains it last (channel still v1, an older game's message reads as on).
+- **50 spots**: `MaxSide` 9 -> 50 and `MaxRow` 20 -> 50 (sliders, config ranges, the prefs message's bytes). `MaxDistanceFromHand` 32 -> 64 m, so a 50-spot row at 1 m stays in reach (also Fill Plot's search radius, still capped by its 2,000 visits). A 50 x 50 grid is 2,499 spots: the ground query's budget may need more than the 60 steps a plan waits, after which it plants what it knows.
+- **Settings window**: Plant From Linked Chests moved after Plant From Base Storage. The payment order is unchanged (backpack, linked chests, base storage).
+- Tests: a row across rock with the setting off and on, a grid kept to its field, 50-spot rows and grids.
+- Not seen in game yet. The Nexus page's settings list doesn't mention the new setting or the 50 limits yet.

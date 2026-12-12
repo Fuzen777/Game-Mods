@@ -309,6 +309,19 @@ Check(onCrop.HandState == SpotState.Occupied, "the planted spot on a crop judges
 Check(AreaPlanner.Plan(hand, pattern, open with { AllowedSoil = new uint[] { 41 } }, new FakeWorld(_ => 50, _ => 3u)).HandState == SpotState.WrongSoil,
     "the planted spot on soil the seedling doesn't take judges wrong soil");
 
+var twoFields = new FakeWorld(_ => 50, p => p.Z > 203.0 && p.Z < 205.0 ? 3u : 41u);
+var longRow = pattern with { Mode = PlantingMode.Row, RowLength = 10 };
+PlantingPlan acrossRock = AreaPlanner.Plan(hand, longRow, open, twoFields);
+Check(acrossRock.ToPlant.Count() == 7, $"stop at other terrain off: a row plants both fields across the rock (got {acrossRock.ToPlant.Count()})");
+PlantingPlan stopped = AreaPlanner.Plan(hand, longRow with { StopAtOtherTerrain = true }, open, twoFields);
+Check(stopped.ToPlant.Count() == 2 && stopped.Spots.Count == 3 && stopped.Spots.Last().State == SpotState.WrongSoil,
+    $"stop at other terrain: the row stops at the rock, which shows as the edge (got {string.Join(", ", stopped.Spots.Select(s => s.State))})");
+PlantingPlan stoppedGrid = AreaPlanner.Plan(hand, pattern with { GridWidth = 3, GridLength = 11, StopAtOtherTerrain = true }, open, twoFields);
+Check(stoppedGrid.ToPlant.All(s => s.Position.Z < 203.0) && stoppedGrid.Spots.All(s => s.Position.Z < 205.0),
+    "stop at other terrain: a grid keeps only the field aimed at, the rock row as its edge");
+Check(AreaPlanner.PatternSteps(pattern with { Mode = PlantingMode.Row, RowLength = 50 }).Count == 49
+    && AreaPlanner.PatternSteps(pattern with { GridWidth = 50, GridLength = 50 }).Count == 2499, "rows and grids go up to 50");
+
 var plot = new FakeWorld(_ => 50, p => p.X >= 97.9 && p.X <= 103.5 && p.Z >= 198.9 && p.Z <= 201.5 ? 41u : 3u);
 PlantingPlan fill = AreaPlanner.Plan(hand, pattern with { Mode = PlantingMode.FillPlot }, open, plot);
 Check(fill.ToPlant.Count() == 17, $"fill plot: the 6 x 3 bed less the planted spot (got {fill.ToPlant.Count()})");

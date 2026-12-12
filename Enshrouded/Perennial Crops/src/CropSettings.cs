@@ -96,6 +96,10 @@ public sealed class PlantingSettings
     [Comment("Same Soil Only. Plants only on the soil the seedling you planted stands on.")]
     public bool SameSoilOnly { get; set; } = true;
 
+    [ConfigKey("stopAtOtherTerrain")]
+    [Comment("Stop at Other Terrain. Grid and Row stop where the ground changes (other soil, rock, a drop), so only the field you aim at is planted, not one beyond it.")]
+    public bool StopAtOtherTerrain { get; set; } = true;
+
     [ConfigKey("snapToRows")]
     [Comment("Snap To Rows. Aiming next to a planted crop lines the pattern, and the seedling you plant, up with its rows.")]
     public bool SnapToRows { get; set; } = true;

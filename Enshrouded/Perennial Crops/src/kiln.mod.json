@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included, and planting a seedling plants the spots around it. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -25,6 +25,15 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.5.3",
+      "date": "2026-12-12",
+      "notes": [
+        "Stop at Other Terrain - new setting, on by default. Grid and Row stop where the ground changes (other soil, rock, a drop), so only the field you aim at is planted, not one beyond it.",
+        "Row Length, Grid Width and Grid Length now go up to 50.",
+        "Plant From Linked Chests now sits after Plant From Base Storage in the settings."
+      ]
+    },
     {
       "version": "1.5.2",
       "date": "2026-12-12",

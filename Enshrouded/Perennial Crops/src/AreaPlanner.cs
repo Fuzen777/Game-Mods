@@ -92,7 +92,12 @@ public sealed class UnknownWorld : IPlantingWorld
 
 /// <summary>One player's Area Planting choices, as the planner uses them (spacing already picked for crop or tree).</summary>
 public sealed record PlantingPattern(PlantingMode Mode, int GridWidth, int GridLength, int RowLength, int MaxPlants, double Spacing, bool SameSoilOnly,
-    bool SnapToRows);
+    bool SnapToRows)
+{
+    /// <summary>Grid and Row keep only the spots reached from the planted spot without crossing other terrain (other soil, no ground, a drop):
+    /// the field aimed at, not one beyond rock. The first spot of other terrain on each side still shows, so the edge is visible.</summary>
+    public bool StopAtOtherTerrain { get; init; }
+}
 
 /// <summary>What the planner needs to know besides the pattern: where the player looks, the soils the seedling takes, how many seedlings they have
 /// (<see cref="Available"/>, the one in hand included: it goes to the planted spot unless a crop is already there).</summary>
@@ -127,10 +132,10 @@ public sealed record PlantingPlan(Point3 Hand, bool Snapped, IReadOnlyList<Plann
 public static class AreaPlanner
 {
     public const int MinSide = 1;
-    public const int MaxSide = 9;
+    public const int MaxSide = 50;
     public const int DefaultSide = 3;
     public const int MinRow = 1;
-    public const int MaxRow = 20;
+    public const int MaxRow = 50;
     public const int DefaultRow = 5;
     public const int MinPlants = 1;
     public const int MaxPlantsLimit = 100;
@@ -143,7 +148,7 @@ public static class AreaPlanner
     /// <summary>The seedlings' own limit (minVerticalRelativeHeight -1, maxVerticalRelativeHeight 1).</summary>
     public const double HeightLimit = 1.0;
     /// <summary>No spot farther than this from the planted spot (the crops are spawned, so the game's 8 m reach from the player doesn't apply).</summary>
-    public const double MaxDistanceFromHand = 32.0;
+    public const double MaxDistanceFromHand = 64.0;
     /// <summary>How far above the planted spot the ground is looked for, and how deep below it.</summary>
     public const double GroundAbove = 1.5;
     public const double GroundDepth = GroundAbove + HeightLimit + 0.5;
@@ -352,12 +357,14 @@ public static class AreaPlanner
         }
         else
         {
+            var judged = new Dictionary<(int, int), PlannedSpot>();
             foreach ((int across, int along) in PatternSteps(pattern))
             {
                 Point3 spot = At(across, along);
                 SpotState state = Judge(ref spot);
-                spots.Add(new PlannedSpot(spot, state));
+                judged[(across, along)] = new PlannedSpot(spot, state);
             }
+            spots.AddRange(pattern.StopAtOtherTerrain ? Reached(judged) : judged.Values);
         }
         List<PlannedSpot> ordered = spots.OrderBy(s => s.Position.HorizontalDistance(hand)).ToList();
         if (pattern.Mode == PlantingMode.FillPlot)
@@ -397,6 +404,38 @@ public static class AreaPlanner
     }
 
     private delegate SpotState JudgeSpot(ref Point3 spot);
+
+    /// <summary>Other terrain: the ground changes there (Stop at Other Terrain does not cross it).</summary>
+    public static bool IsOtherTerrain(SpotState state) =>
+        state is SpotState.NoGround or SpotState.TooSteep or SpotState.WrongSoil or SpotState.OutOfReach;
+
+    /// <summary>The spots of a grid or a row reached from the planted spot (0, 0) through lattice neighbours that are not other terrain, plus the
+    /// first spot of other terrain met on each side (shown as blocked). A spot not answered yet (pending) is crossed.</summary>
+    private static IEnumerable<PlannedSpot> Reached(Dictionary<(int, int), PlannedSpot> judged)
+    {
+        var seen = new HashSet<(int, int)> { (0, 0) };
+        var queue = new Queue<(int, int)>();
+        queue.Enqueue((0, 0));
+        var kept = new List<PlannedSpot>();
+        while (queue.Count > 0)
+        {
+            (int a, int b) = queue.Dequeue();
+            foreach ((int da, int db) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                (int, int) next = (a + da, b + db);
+                if (!judged.TryGetValue(next, out PlannedSpot? spot) || !seen.Add(next))
+                {
+                    continue;
+                }
+                kept.Add(spot);
+                if (!IsOtherTerrain(spot.State))
+                {
+                    queue.Enqueue(next);
+                }
+            }
+        }
+        return kept;
+    }
 
     /// <summary>Fill Plot: from the planted spot, every lattice neighbour of a spot that is plantable or already planted: the whole connected plot,
     /// with up to <see cref="MaxCappedShown"/> plantable spots beyond Max Plants (shown as capped). A spot of other soil, without ground, too high
