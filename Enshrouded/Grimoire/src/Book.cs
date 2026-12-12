@@ -41,6 +41,8 @@ internal sealed class Book : IDisposable
     private const string BagDragKind = "grimoire-bag";
     private const long RefreshMilliseconds = 1000;
     private static readonly TimeSpan SettleDelay = TimeSpan.FromSeconds(1);
+    // Zero Backpack Slots (1.5.3): how often the count of a stack selected in the storage is compared with the view's.
+    private static readonly TimeSpan ZeroSlotCountCheck = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(10);
 
     public sealed class OrderData
@@ -131,6 +133,8 @@ internal sealed class Book : IDisposable
     private readonly Func<EntityId, bool> _zeroSlot;
     private PlayerStorage? _storage;
     private AmmoListProvider? _rows;
+    private Timer? _zeroSlotCounts;
+    private int _zeroSlotCheckQueued;
     private IDisposable? _clicks;
     // The player's half: the view the screen and the HUD list draw.
     private volatile View _view = View.Empty;
@@ -192,6 +196,10 @@ internal sealed class Book : IDisposable
         {
             Log.Warn($"{Tag}: no player storage here: {Capabilities.Why(PlayerStorage.Capability)}");
         }
+        if (_storage != null)
+        {
+            _zeroSlotCounts = new Timer(_ => QueueZeroSlotCountCheck(), null, ZeroSlotCountCheck, ZeroSlotCountCheck);
+        }
         if (!Ui.Available || !Client.Available || !Client.IsClient)
         {
             Log.Info($"{Tag}: no game UI here (a dedicated server): the steps of joined players with Grimoire run here");
@@ -221,6 +229,8 @@ internal sealed class Book : IDisposable
 
     public void Dispose()
     {
+        _zeroSlotCounts?.Dispose();
+        _zeroSlotCounts = null;
         if (Ui.Available)
         {
             Ui.Inventory.ScreenChanged -= OnScreenChanged;
@@ -1189,6 +1199,56 @@ internal sealed class Book : IDisposable
     }
 
     // Server half: the view ---------------------------------------------------------------------------------------------------
+
+    // Zero Backpack Slots (1.5.3): a shot or a cast uses up the stack selected in the storage without any event Grimoire hears (the
+    // game's own list holds no row for it, and the slot keeps the same item), so the HUD showed the count of the last refresh until the
+    // next switch (Fuzen's test, 12 Dec 2026). Four times a second, on the tick thread, the count in that cell is compared with the
+    // view's, and the view is read again when they differ. Only players with a selection in the storage are looked at.
+    private void QueueZeroSlotCountCheck()
+    {
+        if (!GrimoireNet.WorldHere || Interlocked.Exchange(ref _zeroSlotCheckQueued, 1) != 0)
+        {
+            return;
+        }
+        _mod.Context.Scheduler.Post(() =>
+        {
+            Interlocked.Exchange(ref _zeroSlotCheckQueued, 0);
+            CheckZeroSlotCounts();
+        });
+    }
+
+    private void CheckZeroSlotCounts()
+    {
+        PlayerStorage? storage = _storage;
+        if (storage == null)
+        {
+            return;
+        }
+        List<(EntityId Player, SlotId Cell, uint Item, int Shown)> watched = new();
+        lock (_stepsGate)
+        {
+            foreach ((EntityId player, PlayerState state) in _players)
+            {
+                if (state.ZeroSlotCell is SlotId cell && state.ZeroSlotItem != 0 && state.View.Equipped == state.ZeroSlotItem)
+                {
+                    watched.Add((player, cell, state.ZeroSlotItem, state.View.EquippedCount));
+                }
+            }
+        }
+        foreach ((EntityId player, SlotId cell, uint item, int shown) in watched)
+        {
+            if (!ZeroSlot(player) || !storage.IsReady(player))
+            {
+                continue;
+            }
+            InventorySlot? kept = storage.Read(player)?.Slots.FirstOrDefault(s => s.Slot == cell);
+            int now = kept is { IsEmpty: false } stack && stack.Item.Value == item ? stack.Count : 0;
+            if (now != shown)
+            {
+                QueueRefresh(player);
+            }
+        }
+    }
 
     private void QueueRefresh(EntityId player)
     {

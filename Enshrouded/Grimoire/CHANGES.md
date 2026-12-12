@@ -4,6 +4,10 @@ Kiln mod (C#, id `grimoire`) that keeps spells and arrows out of the backpack in
 
 It was the spellbook of Better Spells (3.3.0-dev.1 to dev.11, 23 and 24 Nov 2026); that history, with what was found in game, is in `..\Better Spells\CHANGES.md`.
 
+## 1.5.3
+
+- **Zero Backpack Slots: the count follows shots and casts** (Fuzen's test of 1.5.2, 12 Dec 2026: zero-slot works, but the HUD count of the equipped arrows only changed at the next switch). Ours: kiln.log shows `game rows []` for every HUD list revision, so the game lists no row for a stack selected in a storage, and `HudRows` falls back to the view's `EquippedCount`; using it up fires no equipment or storage event, so nothing read the view again. A 250 ms timer (`QueueZeroSlotCountCheck`, then `CheckZeroSlotCounts` on the tick thread) compares the count in `ZeroSlotCell` with the view's for players with a storage selection and queues a refresh when they differ, which republishes the HUD rows. The 1.5.2 manifest note is folded into 1.5.3's (1.5.2 was never released). Not seen in game yet.
+
 ## 1.5.2
 
 - **Zero Backpack Slots needs Kiln 0.2.0-dev.32.37** (asked by Fuzen 12 Dec 2026). Kiln 32.37 fixed the zero charge time of a spell or arrow selected in place in a storage (kiln#186, our report r49; both the server and the player need 32.37). `InPlaceEquips.Available` now also binds `Items.SelectedCell` (new in 32.37), so the setting is hidden and ignored on older Kiln. The Known Issue is gone from the tooltip, the settings comment and the Nexus page; the setting stays Experimental. Grimoire still remembers the selected cell itself (`ZeroSlotCell`); `Items.SelectedCell` and the 32.37 `CaptureSet`, which now names plain stacks selected in a storage, could replace that later. Not seen in game on 32.37 yet.
