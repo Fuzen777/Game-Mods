@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included, and planting a seedling plants the spots around it. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -25,6 +25,13 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.5.1",
+      "date": "2026-12-12",
+      "notes": [
+        "Auto Replant - kiln.log now traces every harvest of a planted ripe crop: the settings in use, the seedling looked for, each source tried and its result."
+      ]
+    },
     {
       "version": "1.5.0",
       "date": "2026-12-11",
