@@ -117,6 +117,10 @@ public sealed record PlantingPlan(Point3 Hand, bool Snapped, IReadOnlyList<Plann
     /// <summary>A planted crop already stands on the planted spot: the game refuses a seedling there, and the pattern is planted around it.</summary>
     public bool HandOccupied { get; init; }
 
+    /// <summary>How the planted spot itself judges (ground, soil, a crop there, the game's no-build checks), for a seedling the server plants
+    /// there itself: the game refuses one placed through the snapped building cursor (1.5.2).</summary>
+    public SpotState HandState { get; init; } = SpotState.Plant;
+
     public IEnumerable<PlannedSpot> ToPlant => Spots.Where(s => s.State == SpotState.Plant);
 }
 
@@ -287,9 +291,11 @@ public static class AreaPlanner
         Point3 At(int across, int along) =>
             new Point3(hand.X + (rx * across + fx * along) * spacing, hand.Y, hand.Z + (rz * across + fz * along) * spacing);
 
-        SpotState Judge(ref Point3 spot)
+        SpotState Judge(ref Point3 spot) => JudgeAt(ref spot, false);
+
+        SpotState JudgeAt(ref Point3 spot, bool isHand)
         {
-            if (spot.HorizontalDistance(hand) > context.MaxDistance)
+            if (!isHand && spot.HorizontalDistance(hand) > context.MaxDistance)
             {
                 return SpotState.OutOfReach;
             }
@@ -305,7 +311,10 @@ public static class AreaPlanner
                 {
                     return SpotState.NoGround;
                 }
-                soils[g.Material] = soils.TryGetValue(g.Material, out int seen) ? seen + 1 : 1;
+                if (!isHand)
+                {
+                    soils[g.Material] = soils.TryGetValue(g.Material, out int seen) ? seen + 1 : 1;
+                }
                 if (Math.Abs(g.Y - hand.Y) > HeightLimit)
                 {
                     return SpotState.TooSteep;
@@ -324,13 +333,15 @@ public static class AreaPlanner
                     return SpotState.Occupied;
                 }
             }
-            if (spot.HorizontalDistance(hand) < occupied)
+            if (!isHand && spot.HorizontalDistance(hand) < occupied)
             {
                 return SpotState.Occupied;
             }
             return world.Knows && world.Refused(spot) ? SpotState.Refused : SpotState.Plant;
         }
 
+        Point3 handSpot = hand;
+        SpotState handState = JudgeAt(ref handSpot, true);
         var spots = new List<PlannedSpot>();
         if (pattern.Mode == PlantingMode.FillPlot)
         {
@@ -382,7 +393,7 @@ public static class AreaPlanner
                 }
             }
         }
-        return new PlantingPlan(hand, snapped, ordered, pending, spacing, crops, soils) { HandOccupied = handOccupied };
+        return new PlantingPlan(hand, snapped, ordered, pending, spacing, crops, soils) { HandOccupied = handOccupied, HandState = handState };
     }
 
     private delegate SpotState JudgeSpot(ref Point3 spot);

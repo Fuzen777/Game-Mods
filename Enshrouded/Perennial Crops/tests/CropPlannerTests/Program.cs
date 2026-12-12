@@ -300,6 +300,14 @@ PlantingPlan onCrop = AreaPlanner.Plan(new Point3(100.3, 50, 200.2), pattern, op
 Check(onCrop.HandOccupied && onCrop.ToPlant.Count() == 6 && onCrop.Spots.Count(s => s.State == SpotState.Short) == 2,
     "aimed at a planted crop: the planted spot is taken, every seedling goes around it");
 Check(!grid.HandOccupied, "a free planted spot is not taken");
+var firstRow = new FakeWorld(_ => 50, _ => 41u, new Point3(100.25, 50, 200.25), new Point3(100.25, 50, 201.25), new Point3(100.25, 50, 202.25));
+PlantingPlan nextRow = AreaPlanner.Plan(new Point3(101.3, 50, 200.2), pattern with { Mode = PlantingMode.Row, RowLength = 5 }, open, firstRow);
+Check(nextRow.Snapped && nextRow.HandState == SpotState.Plant && !nextRow.HandOccupied && Math.Abs(nextRow.Hand.X - 101.25) < 1e-9,
+    $"a second row 1 m from the first, crop spacing 1 m: the snapped spot is plantable (got {nextRow.HandState} at {nextRow.Hand})");
+Check(nextRow.ToPlant.Count() == 4, $"a second row 1 m from the first: the whole row is planted (got {string.Join(", ", nextRow.Spots.Select(s => s.State))})");
+Check(onCrop.HandState == SpotState.Occupied, "the planted spot on a crop judges occupied");
+Check(AreaPlanner.Plan(hand, pattern, open with { AllowedSoil = new uint[] { 41 } }, new FakeWorld(_ => 50, _ => 3u)).HandState == SpotState.WrongSoil,
+    "the planted spot on soil the seedling doesn't take judges wrong soil");
 
 var plot = new FakeWorld(_ => 50, p => p.X >= 97.9 && p.X <= 103.5 && p.Z >= 198.9 && p.Z <= 201.5 ? 41u : 3u);
 PlantingPlan fill = AreaPlanner.Plan(hand, pattern with { Mode = PlantingMode.FillPlot }, open, plot);
