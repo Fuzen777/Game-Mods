@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.5.7",
+  "version": "1.6.0",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included, and planting a seedling plants the spots around it. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -26,54 +26,16 @@
   },
   "changelog": [
     {
-      "version": "1.5.7",
+      "version": "1.6.0",
       "date": "2026-12-12",
       "notes": [
-        "Max Plants (Fill Plot) now goes up to 500."
-      ]
-    },
-    {
-      "version": "1.5.6",
-      "date": "2026-12-12",
-      "notes": [
-        "Allow Closer Than Vanilla - new setting, off by default. Crop Spacing and Tree Spacing go down to 0.5 m again and crops are planted closer to each other than the game lets you plant by hand, the seedling in your hand included."
-      ]
-    },
-    {
-      "version": "1.5.5",
-      "date": "2026-12-12",
-      "notes": [
-        "Area Planting - follows the game's free space rule: no spot closer than 0.75 m to a planted crop, so the preview no longer shows green where the game would refuse a seedling. Crop Spacing and Tree Spacing now start at 0.75 m.",
-        "Aiming right next to a planted crop now plants the pattern the preview shows, around the spot you aimed at, instead of around that crop."
-      ]
-    },
-    {
-      "version": "1.5.4",
-      "date": "2026-12-12",
-      "notes": [
-        "Seedlings - one pair of settings, From Base Storage and From Linked Chests, now decides where both Auto Replant and Area Planting take your seedlings. Each player sets their own. Replant From Linked Chests and Replant From Base Storage are gone: if you had one off, its new setting starts off too."
-      ]
-    },
-    {
-      "version": "1.5.3",
-      "date": "2026-12-12",
-      "notes": [
+        "Snap To Rows - fixed: with the game's snapping on, a seedling aimed next to a planted row was refused with \"Terrain material unsuited\", so a second row couldn't go 1 m from the first. The seedling and its pattern now get planted at the snapped spot.",
         "Stop at Other Terrain - new setting, on by default. Grid and Row stop where the ground changes (other soil, rock, a drop), so only the field you aim at is planted, not one beyond it.",
-        "Row Length, Grid Width and Grid Length now go up to 50.",
-        "Plant From Linked Chests now sits after Plant From Base Storage in the settings."
-      ]
-    },
-    {
-      "version": "1.5.2",
-      "date": "2026-12-12",
-      "notes": [
-        "Snap To Rows - fixed: with the game's snapping on, a seedling aimed next to a planted row was refused with \"Terrain material unsuited\", so a second row couldn't go 1 m from the first. The seedling and its pattern now get planted at the snapped spot."
-      ]
-    },
-    {
-      "version": "1.5.1",
-      "date": "2026-12-12",
-      "notes": [
+        "Free Space - Area Planting follows the game's own rule: no spot closer than 0.75 m to a planted crop, so the preview no longer shows green where the game would refuse a seedling. Crop Spacing and Tree Spacing now start at 0.75 m.",
+        "Allow Closer Than Vanilla - new setting, off by default. Crop Spacing and Tree Spacing go down to 0.5 m and crops are planted closer to each other than the game lets you plant by hand, the seedling in your hand included.",
+        "Aiming right next to a planted crop now plants the pattern the preview shows, around the spot you aimed at, instead of around that crop.",
+        "Row Length, Grid Width and Grid Length now go up to 50, and Max Plants (Fill Plot) up to 500.",
+        "Seedlings - one pair of settings, From Base Storage and From Linked Chests, now decides where both Auto Replant and Area Planting take your seedlings. Each player sets their own. Replant From Linked Chests and Replant From Base Storage are gone: if you had one off, its new setting starts off too.",
         "Auto Replant - kiln.log now traces every harvest of a planted ripe crop: the settings in use, the seedling looked for, each source tried and its result."
       ]
     },

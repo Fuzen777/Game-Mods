@@ -343,3 +343,7 @@ Fuzen 12 Dec 2026: Max Plants up to 500.
 - Cost: the server's ground query has a per-step budget, and a plan waits at most 60 steps for its answers (then plants what it knows), so a 500-spot plot may come out short on its first press; pressing again plants the rest. Spawning is 25 per step (500 in 20 steps). With linked chests, each seedling past the backpack is one Streamlined Logistics request.
 - Tests: Fill Plot plants 500 on a 30 x 30 m field.
 - Not seen in game yet.
+
+## 1.6.0
+
+- **Nexus package of 1.5.7** (asked 12 Dec 2026): no code change; only the version moved. `kiln.mod.json`'s changelog and `Changelog.mdbbcode` replace the entries of 1.5.1 to 1.5.7 with one 1.6.0 entry, as the end result only: 1.5.5's 0.75 m spacing floor and 1.5.6's setting read as one change, 1.5.3's move of Plant From Linked Chests is gone with 1.5.4's single Seedlings pair, and the 50 and 500 limits share a line. Not uploaded or released yet: still to be tested.
