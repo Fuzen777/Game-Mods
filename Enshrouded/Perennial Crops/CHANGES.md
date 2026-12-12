@@ -314,3 +314,13 @@ Fuzen 12 Dec 2026, after turning off the Area Planting pair and seeing Auto Repl
 - **Removed**: `replantFromLinkedChests` and `replantFromBaseStorage` from `HarvestSettings` and the Replanting section.
 - **Migration**: once per game (marker `seedling-sources-merged` in the mod's data folder, since Kiln keeps unknown keys in the file), an old replant key that is false in this game's server config switches the matching Seedlings setting off, logged. A dedicated server's old keys reach nobody: its players' own settings apply.
 - Not seen in game.
+
+## 1.5.5 (not uploaded)
+
+Fuzen 12 Dec 2026 (screenshot, Crop Spacing 0.5): the game's ghost is red ("Not enough free space") between two rows 0.5 m apart, but the preview is green there. Fuzen chose to follow the game's rule rather than plant closer than vanilla.
+
+- **Clearance**: `AreaPlanner.CropClearance` 0.75 m, now `OccupiedRadius` whatever the spacing (was min(0.75, 0.75 x spacing), 0.375 m at 0.5). From the templates: a ripe flax's Interaction sphere is 0.504 m, its seedling stage's 0.25 m, so the game refuses a seedling within about 0.75 m of a crop. Pattern spots and the hand spot (`HandOccupied`, red) within it are taken; a spot exactly 0.75 m away is allowed. Not read per crop: the game's own occupancy test is a collider overlap that Kiln doesn't expose (`Build.CheckPlacement` leaves out "what occupies the spot").
+- **Spacing**: `MinSpacing` 0.5 -> 0.75 (= `CropClearance`), for crops and trees; a saved 0.5 reads as 0.75 (`ClampSpacing`).
+- **Refused press next to a crop** (1.4.11's fallback): the pattern is now planned around the pressed spot (snapped or voxel-centred like the preview) instead of the crop's own position, so a press half a metre from a crop plants what the preview showed. The crop within 0.75 m still has to be there (it is why the game refused).
+- Tests: spacing from 0.75, a row 0.5 m from crops on both sides is taken.
+- Not seen in game yet.

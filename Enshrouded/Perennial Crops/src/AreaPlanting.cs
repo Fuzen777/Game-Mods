@@ -598,8 +598,10 @@ public sealed partial class PerennialCropsMod
             // Else refused for another reason (not soil, no room for another prop): nothing to plant around.
             return;
         }
-        PlantLine($"player {player.Value}: {item.Name} refused on a planted crop at {centre.X:0.##}, {centre.Y:0.##}, {centre.Z:0.##}: planting around it");
-        StartPlantRequest(player, item, root, centre, prefs, handPlanted: false);
+        // Around the spot aimed at, as the preview showed it (the crop there only tells why the game refused it): centred on the crop, a press
+        // half a metre from it planted a pattern the preview never showed (1.5.5).
+        PlantLine($"player {player.Value}: {item.Name} refused next to a planted crop at {centre.X:0.##}, {centre.Y:0.##}, {centre.Z:0.##}: planting around {at.X:0.##}, {at.Z:0.##}");
+        StartPlantRequest(player, item, root, at, prefs, handPlanted: false);
     }
 
     private void OnPlantAroundMessage(PlantAroundMessage message, NetContext ctx)

@@ -140,7 +140,10 @@ public static class AreaPlanner
     public const int MinPlants = 1;
     public const int MaxPlantsLimit = 100;
     public const int DefaultMaxPlants = 25;
-    public const double MinSpacing = 0.5;
+    /// <summary>The game refuses a seedling closer than this to a planted crop ("Not enough free space": a ripe crop's collision sphere is about
+    /// 0.5 m, a seedling's 0.25 m), so no spot is planted closer, and spacing starts there (1.5.5).</summary>
+    public const double CropClearance = 0.75;
+    public const double MinSpacing = CropClearance;
     public const double MaxSpacing = 10.0;
     public const double SpacingStep = 0.25;
     public const double DefaultCropSpacing = 1.0;
@@ -172,8 +175,8 @@ public static class AreaPlanner
     public static double ClampSpacing(double meters) =>
         double.IsFinite(meters) ? Math.Clamp(Math.Round(meters / SpacingStep) * SpacingStep, MinSpacing, MaxSpacing) : DefaultCropSpacing;
 
-    /// <summary>Two plants closer than this are on the same spot.</summary>
-    public static double OccupiedRadius(double spacing) => Math.Min(0.75, spacing * 0.75);
+    /// <summary>A spot closer than this to a planted crop is taken: the game's own clearance, whatever the spacing.</summary>
+    public static double OccupiedRadius(double spacing) => CropClearance;
 
     /// <summary>The centre of the voxel column a point stands in (x and z; y kept).</summary>
     public static Point3 VoxelCentre(Point3 p) =>
