@@ -338,6 +338,9 @@ Check(fill.ToPlant.Count() == 17, $"fill plot: the 6 x 3 bed less the planted sp
 PlantingPlan capped = AreaPlanner.Plan(hand, pattern with { Mode = PlantingMode.FillPlot, MaxPlants = 5 }, open, plot);
 Check(capped.ToPlant.Count() == 5 && capped.Spots.Count(s => s.State == SpotState.Capped) == 12, "fill plot plants Max Plants, the rest of the plot shows as capped");
 Check(!AreaPlanner.Plan(hand, pattern with { Mode = PlantingMode.FillPlot }, open, UnknownWorld.Instance).Spots.Any(), "fill plot needs the world");
+var bigField = new FakeWorld(_ => 50, p => Math.Abs(p.X - 100.25) < 15 && Math.Abs(p.Z - 200.25) < 15 ? 41u : 3u);
+PlantingPlan big = AreaPlanner.Plan(hand, pattern with { Mode = PlantingMode.FillPlot, MaxPlants = 500 }, open, bigField);
+Check(big.ToPlant.Count() == 500 && big.Spots.Count(s => s.State == SpotState.Capped) > 0, $"fill plot plants up to 500 (got {big.ToPlant.Count()})");
 Check(AreaPlanner.Plan(hand, pattern, open, UnknownWorld.Instance).ToPlant.Count() == 8, "without the world: the pattern as asked");
 
 // A 12 x 8 m bed with a 1 m stone border at the same height, grass around: Fill Plot takes the whole bed, corners included, and nothing of the

@@ -13,30 +13,34 @@ namespace PerennialCrops;
 /// <summary>Player to server: the player's Area Planting settings (sent when they change and when the game joins a server).</summary>
 internal sealed record PlantingPrefsMessage(bool Enabled, byte Mode, byte GridWidth, byte GridLength, byte RowLength, byte MaxPlants, float CropSpacing,
     float TreeSpacing, bool SameSoilOnly, bool SnapToRows, bool FromLinkedChests, bool FromBaseStorage = true, bool SeedlingToasts = true,
-    bool StopAtOtherTerrain = true, bool AllowCloserThanVanilla = false) : INetMessage<PlantingPrefsMessage>
+    bool StopAtOtherTerrain = true, bool AllowCloserThanVanilla = false, uint MaxPlantsWide = 0) : INetMessage<PlantingPrefsMessage>
 {
     public static readonly PlantingPrefsMessage Defaults = From(new PlantingSettings());
 
     public static PlantingPrefsMessage From(PlantingSettings s) => new(s.AreaPlanting, (byte)s.PlantingMode,
         (byte)Math.Clamp(s.GridWidth, AreaPlanner.MinSide, AreaPlanner.MaxSide), (byte)Math.Clamp(s.GridLength, AreaPlanner.MinSide, AreaPlanner.MaxSide),
-        (byte)Math.Clamp(s.RowLength, AreaPlanner.MinRow, AreaPlanner.MaxRow), (byte)Math.Clamp(s.MaxPlants, AreaPlanner.MinPlants, AreaPlanner.MaxPlantsLimit),
+        (byte)Math.Clamp(s.RowLength, AreaPlanner.MinRow, AreaPlanner.MaxRow), (byte)Math.Clamp(s.MaxPlants, AreaPlanner.MinPlants, byte.MaxValue),
         (float)AreaPlanner.ClampSpacing(s.CropSpacing), (float)AreaPlanner.ClampSpacing(s.TreeSpacing), s.SameSoilOnly, s.SnapToRows, s.PlantFromLinkedChests,
-        s.PlantFromBaseStorage, s.SeedlingToasts, s.StopAtOtherTerrain, s.AllowCloserThanVanilla);
+        s.PlantFromBaseStorage, s.SeedlingToasts, s.StopAtOtherTerrain, s.AllowCloserThanVanilla,
+        (uint)Math.Clamp(s.MaxPlants, AreaPlanner.MinPlants, AreaPlanner.MaxPlantsLimit));
+
+    /// <summary>Max Plants: the wide value (1.5.7, up to 500), else the byte an older game sent.</summary>
+    public int MaxPlantsValue => MaxPlantsWide > 0 ? (int)Math.Min(MaxPlantsWide, (uint)AreaPlanner.MaxPlantsLimit) : MaxPlants;
 
     public PlantingPattern PatternFor(string seedling) => new(Enum.IsDefined((PlantingMode)Mode) ? (PlantingMode)Mode : PlantingMode.Grid, GridWidth,
-        GridLength, RowLength, MaxPlants, AreaPlanner.ClampSpacing(AreaPlanner.IsTree(seedling) ? TreeSpacing : CropSpacing), SameSoilOnly, SnapToRows)
+        GridLength, RowLength, MaxPlantsValue, AreaPlanner.ClampSpacing(AreaPlanner.IsTree(seedling) ? TreeSpacing : CropSpacing), SameSoilOnly, SnapToRows)
     {
         StopAtOtherTerrain = StopAtOtherTerrain,
         AllowCloserThanVanilla = AllowCloserThanVanilla,
     };
 
     public void Encode(NetWriter w) => w.Bool(Enabled).Byte(Mode).Byte(GridWidth).Byte(GridLength).Byte(RowLength).Byte(MaxPlants).Single(CropSpacing)
-        .Single(TreeSpacing).Bool(SameSoilOnly).Bool(SnapToRows).Bool(FromLinkedChests).Bool(FromBaseStorage).Bool(SeedlingToasts).Bool(StopAtOtherTerrain).Bool(AllowCloserThanVanilla);
+        .Single(TreeSpacing).Bool(SameSoilOnly).Bool(SnapToRows).Bool(FromLinkedChests).Bool(FromBaseStorage).Bool(SeedlingToasts).Bool(StopAtOtherTerrain).Bool(AllowCloserThanVanilla).UInt32(MaxPlantsWide);
 
-    // 1.4.10 added FromBaseStorage, 1.4.12 SeedlingToasts, 1.5.3 StopAtOtherTerrain, 1.5.6 AllowCloserThanVanilla, each last, so the channel
+    // 1.4.10 added FromBaseStorage, 1.4.12 SeedlingToasts, 1.5.3 StopAtOtherTerrain, 1.5.6 AllowCloserThanVanilla, 1.5.7 MaxPlantsWide (Max Plants past a byte), each last, so the channel
     // stays v1: an older game's message ends before it (on by default, AllowCloserThanVanilla off).
     public static PlantingPrefsMessage Decode(ref NetReader r) => new(r.Bool(), r.Byte(), r.Byte(), r.Byte(), r.Byte(), r.Byte(), r.Single(), r.Single(),
-        r.Bool(), r.Bool(), r.Bool(), r.End || r.Bool(), r.End || r.Bool(), r.End || r.Bool(), !r.End && r.Bool());
+        r.Bool(), r.Bool(), r.Bool(), r.End || r.Bool(), r.End || r.Bool(), r.End || r.Bool(), !r.End && r.Bool(), r.End ? 0u : r.UInt32());
 }
 
 /// <summary>Player to server: the player pressed place with a seedling at this spot (the building cursor's target, else the crosshair). The server

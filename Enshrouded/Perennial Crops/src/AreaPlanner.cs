@@ -142,7 +142,7 @@ public static class AreaPlanner
     public const int MaxRow = 50;
     public const int DefaultRow = 5;
     public const int MinPlants = 1;
-    public const int MaxPlantsLimit = 100;
+    public const int MaxPlantsLimit = 500;
     public const int DefaultMaxPlants = 25;
     /// <summary>The game refuses a seedling closer than this to a planted crop ("Not enough free space": a ripe crop's collision sphere is about
     /// 0.5 m, a seedling's 0.25 m), so no spot is planted closer, and spacing starts there (1.5.5), unless Allow Closer Than Vanilla (1.5.6).</summary>
@@ -165,7 +165,7 @@ public static class AreaPlanner
     /// <summary>The game's voxels: a seedling placed with the game's snapping stands at a voxel's centre.</summary>
     public const double VoxelSize = 0.5;
     // Fill Plot looks at no more lattice points than this, and shows no more spots beyond Max Plants than this.
-    private const int MaxFillVisits = 2000;
+    private const int MaxFillVisits = 4000;
     private const int MaxCappedShown = 200;
 
     /// <summary>True for an item that plants a crop: its name holds "Seedling" (every seedling item of the game does).</summary>

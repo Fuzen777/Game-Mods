@@ -333,3 +333,13 @@ Fuzen 12 Dec 2026, right after 1.5.5: keep the game's clearance by default, but 
 - **The refused seedling**: with the setting on, a press the game refuses next to a crop (within 0.75 m) is planned with `PlantHand`, so the server plants that seedling itself when our looser rule finds the spot free, as 1.5.2 does at the Snap To Rows spot. `PlantHand` no longer cancels everything when the spot is taken by a crop: the pattern is planted around it (a spot of other terrain still plants nothing).
 - Tests: `EffectiveSpacing`, a row 0.5 m from crops on both sides planted at 0.5 m with the setting on.
 - Not seen in game yet.
+
+## 1.5.7 (not uploaded)
+
+Fuzen 12 Dec 2026: Max Plants up to 500.
+
+- `MaxPlantsLimit` 100 -> 500 (slider, config range). `PlantingPrefsMessage.MaxPlants` is a byte on the wire, so 1.5.7 appends `MaxPlantsWide` (UInt32, the full value; the byte still carries up to 255 for an older server); `MaxPlantsValue` reads the wide one when present (channel still v1).
+- Fill Plot's search: `MaxFillVisits` 2,000 -> 4,000 lattice points (500 plants plus up to 200 shown as capped, with their edges). Reach is still 64 m from the planted spot.
+- Cost: the server's ground query has a per-step budget, and a plan waits at most 60 steps for its answers (then plants what it knows), so a 500-spot plot may come out short on its first press; pressing again plants the rest. Spawning is 25 per step (500 in 20 steps). With linked chests, each seedling past the backpack is one Streamlined Logistics request.
+- Tests: Fill Plot plants 500 on a 30 x 30 m field.
+- Not seen in game yet.
