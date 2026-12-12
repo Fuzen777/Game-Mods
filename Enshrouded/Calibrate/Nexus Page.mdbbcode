@@ -15,12 +15,6 @@ bbcodeFormat: nexus
 
 <div style="text-align: center">
 
-*<span style="font-family: Comic Sans MS">Formerly Better Spells</span>*
-
-</div>
-
-<div style="text-align: center">
-
 > *<span style="font-family: Comic Sans MS">The source code for all my Enshrouded mods is available on [GitHub](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)</span>*
 
 </div>
@@ -35,6 +29,8 @@ Simply press **<span style="color: #3e9974">F3</span>** and explore the tabs. Sp
 
 > ## <span style="font-family: Comic Sans MS">Features</span>
 
+*<span style="color: #7a8291">Sections marked as (Experimental) mean I didn’t test every single setting – since there are a lot. Please report if anything you want to use is misbehaving.</span>*
+
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Settings Windows</span></span>**
 
 - Accessed with **<span style="color: #3e9974">F3</span>** by default ; size and location are remembered. If [Grimoire](https://www.nexusmods.com/enshrouded/mods/415) is installed, it will open next to it. Both are bound to F3 by default so they’ll always open together.
@@ -44,18 +40,21 @@ Simply press **<span style="color: #3e9974">F3</span>** and explore the tabs. Sp
   - **Specials** has one card per weapon type’s special ability
   - **Gems** are categorized by Tier
   - **Skills** are laid out in a list, since there are a *lot* of them. You’ll most likely want to use the dedicated search bar : it searches both the names and the effects so "Critical" will find anything revolving around critical, not just a skill that happens to have that in its name.
-    - This one is still pretty experimental, please report if anything you want to use misbehaves.
   - **Settings** holds the mod’s own options. **Debug Mode** lists why Spell Stats can’t show a number, if you’re curious.
 - Use the ± controls or the mouse wheel to tweak the numbers. Combine them with Shift for 10 steps or Ctrl for 100 steps.
 - Every modified entry is marked by a dot so they’re easy to identify.
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Spell Stats</span></span>**
 
+*<span style="color: #7a8291">This one is still very much a WIP, both on my end and on Kiln’s.</span>*
+
 Picking a spell opens a second window next to the settings with what it actually does : hit, critical hit, crit chance, hits per cast, damage per cast, charge and fire time, and the effects it puts on. Your attributes, gear, skills and settings are all taken into account, against a target with no armor or weakness, so you can see what a tweak does without casting it.
 
 Numbers marked **\~** are Calibrate’s own estimates, where Kiln can’t work them out yet ; hover one to see what it leaves out. It only works in a world you host.
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Spells</span></span>**
+
+*<span style="color: #3e9974">✅ Tested extensively.</span>*
 
 Each spell has multipliers for whatever applies to it : Mana Cost, Cast Time, Damage, Duration, Radius and, for anything you summon, Health. They go down as well as up (×0.1 to ×10 for most, ×50 for Damage).
 
@@ -79,6 +78,8 @@ Some spells get a few extras :
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Arrows</span></span>**
 
+*<span style="color: #3e9974">✅ Tested extensively, except for Flare.</span>*
+
 The **All Arrows** card sets the Damage, Speed and Lifetime of every arrow. Each kind also has its own card (Standard, Cutting, Blunt, Eternal, Poison, Explosive, Shroud, Stun and Flare) with a Damage of its own that stacks with All Arrows’. Changes apply to the next arrows you shoot.
 
 Some kinds get a few extras :
@@ -89,15 +90,17 @@ Some kinds get a few extras :
 - **Eternal** - Mana Cost, the mana each shot drains.
 - **Flare** - Light Duration, how long it keeps things lit.
 
-### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Specials</span></span>**
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Specials (Experimental)</span></span>**
 
-Each weapon type’s special ability has its own card : 1H Weapons, Greatsword, Hammer & Greataxe, Daggers, Bow, Wand, Felling Axe and Pickaxe. **Special Damage** scales the special itself (your weapon’s damage, crits and bonuses still apply on top), and all but the Pickaxe can reach further with **Special Area**.
+Each weapon type’s special ability has its own card : 1H Weapons, Greatsword, Hammer &amp; Greataxe, Daggers, Bow, Wand, Felling Axe and Pickaxe. **Special Damage** scales the special itself (your weapon’s damage, crits and bonuses still apply on top), and all but the Pickaxe can reach further with **Special Area**.
 
 - **1H Weapons** - Blade Speed and Blade Lifetime for the blade the whirlwind throws.
 - **Wand** - Vortex Duration, Vortex Tick Rate and Vortex Radius.
 - **Felling Axe** - useful to cut down whole forests or break items in an outpost without making it a chore. Its Special Area used to be the Felling Axe Special Range of Focus Tweaks (formerly Focus Gain) ; if you had changed it there, Calibrate picks up your value the first time it runs.
 
-###**<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Gems</span></span>**
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Gems (Experimental)</span></span>**
+
+*<span style="color: #7a8291">I only tested a small batch of gems since they aren’t super easy to come by ; report if anything is off.</span>*
 
 All 28 obtainable gems are there. You can change the damage of the ones that deal some, and pretty much every other number a gem has : durations, cooldowns, chances, regeneration, armor…
 
@@ -105,9 +108,7 @@ The summoning gems (Skull, Wretch and Reaper) also let you set the summon’s le
 
 A gem picks up its new values the next time you equip its weapon or switch to it.
 
-*<span style="color: #7a8291">I only tested a small batch of gems since they aren’t super easy to come by ; report if anything is off.</span>*
-
-### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Skills</span></span>**
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Skills (Experimental)</span></span>**
 
 This tab covers what your skill tree gives you : damage bonuses, attributes, auras, critical chance, resistances, armor, mana and stamina gains, healing…
 

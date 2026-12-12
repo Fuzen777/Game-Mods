@@ -17,7 +17,7 @@ bbcodeFormat: nexus
 
 > *<span style="font-family: Comic Sans MS">The source code for all my Enshrouded mods is available on [**GitHub**](https://github.com/Fuzen777/Game-Mods/tree/main/Enshrouded) (MIT)</span>*
 
-> *<span style="font-family: Comic Sans MS"><span style="color: #d9534f">Some features from this mod are best experienced with</span> [Streamlined Logistics](https://www.nexusmods.com/enshrouded/mods/402)<span style="color: #d9534f">.</span></span>*  
+> *<span style="font-family: Comic Sans MS"><span style="color: #3e9974">Some features from this mod are best experienced with</span> [Streamlined Logistics](https://www.nexusmods.com/enshrouded/mods/402)<span style="color: #d9534f">.</span></span>*  
 > *<span style="color: #7a8291"><span style="font-family: Comic Sans MS">It allows you to pull from linked chests for the (re)plant features.</span></span>*
 
 </div>
@@ -50,9 +50,9 @@ The vanilla game makes you harvest every plant one by one, and Area Harvest left
 
 It only works in a world you host.
 
-### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Hit Plants and Fell Trees</span></span>**
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Hit Plants and Fell Trees (Experimental)</span></span>**
 
-*<span style="color: #7a8291">Both are experimental : I haven’t tested them in game yet, so please report if anything misbehaves.</span>*
+*<span style="color: #7a8291">Both are experimental : I haven’t tested them in game yet, so please report if anything misbehaves. Either way, they’re not too useful, but they’re here if you want them.</span>*
 
 - **Hit Plants** (on by default) - harvesting a planted Aloe, cactus, yucca, bush or bamboo with a hit also hits the grown ones of the same kind around it.
 - **Fell Trees** (off by default) - felling a planted tree also fells the grown planted trees of the same kind around it.
