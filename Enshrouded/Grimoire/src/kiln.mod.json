@@ -1,7 +1,7 @@
 {
   "id": "grimoire",
   "name": "Grimoire - Spells and Arrows Slots",
-  "version": "1.5.3",
+  "version": "1.6.0",
   "description": "Spells and arrows kept out of the backpack in slots of their own, equipped and listed in the HUD in your own order. F3 opens the grimoire. Works in single player, hosted co-op and on dedicated servers (the server needs Grimoire too).",
   "authors": [
     "Fuzen777"
@@ -19,7 +19,7 @@
   },
   "changelog": [
     {
-      "version": "1.5.3",
+      "version": "1.6.0",
       "notes": [
         "Zero Backpack Slots - spells and arrows now charge and draw normally with it on. The setting now needs Kiln 0.2.0-dev.32.37 or newer, which fixed it, and is hidden on older Kiln.",
         "Zero Backpack Slots - the HUD list now counts down as you shoot or cast, instead of only updating when you switch."
@@ -27,6 +27,7 @@
     },
     {
       "version": "1.5.1",
+      "date": "2026-12-12",
       "notes": [
         "HUD Lists - the F3 notice no longer always says \"Update Kiln\" when the HUD lists can't show the grimoire: it now names the cause Kiln gives (outdated Kiln, hook conflict, turned off by Kiln, or Send kiln.log) and its tooltip says what to do."
       ]

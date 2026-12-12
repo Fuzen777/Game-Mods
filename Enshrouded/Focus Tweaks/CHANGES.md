@@ -2,6 +2,10 @@
 
 Kiln mod (since 2.0.0) that makes felling axes, pickaxes and weapons give more focus per hit, so their special abilities are ready sooner, can make specials cheaper and gives focus for kills. Source in `src\focus-gain-kiln` (id `focus-gain`), built by `Scripts\Build-Kiln.ps1` (`-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher). Up to 1.0.5 it was a Shroudforge Lua mod (id `tool-focus`, called Tool Focus until 1.0.1); that source stays in `src\tool-focus`, with its test in `tests` and its Vortex zips in `dist`. Nexus page text in `Nexus Page.mdbbcode`.
 
+## 2.4.0
+
+- **Nexus package of 2.3.1** (asked by Fuzen 12 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 2.4.0, everything since the 2.3.0 upload.
+
 ## 2.3.1
 
 - **The game's own focus cues** (Kiln 0.2.0-dev.32.37, kiln#259, our report r48; asked by Fuzen 12 Dec 2026). `GameCues.cs` binds the new APIs in no-inline methods, so an older Kiln falls back to the 2.3.0 path:

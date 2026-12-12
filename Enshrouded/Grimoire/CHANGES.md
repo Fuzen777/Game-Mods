@@ -4,6 +4,10 @@ Kiln mod (C#, id `grimoire`) that keeps spells and arrows out of the backpack in
 
 It was the spellbook of Better Spells (3.3.0-dev.1 to dev.11, 23 and 24 Nov 2026); that history, with what was found in game, is in `..\Better Spells\CHANGES.md`.
 
+## 1.6.0
+
+- **Nexus package of 1.5.3** (asked by Fuzen 12 Dec 2026, after his test: zero-slot charging and the HUD count work): no code change; only the version moved. `Changelog.mdbbcode` covers 1.6.0, everything since the 1.5.1 upload (1.5.2 and 1.5.3), as the end result only.
+
 ## 1.5.3
 
 - **Zero Backpack Slots: the count follows shots and casts** (Fuzen's test of 1.5.2, 12 Dec 2026: zero-slot works, but the HUD count of the equipped arrows only changed at the next switch). Ours: kiln.log shows `game rows []` for every HUD list revision, so the game lists no row for a stack selected in a storage, and `HudRows` falls back to the view's `EquippedCount`; using it up fires no equipment or storage event, so nothing read the view again. A 250 ms timer (`QueueZeroSlotCountCheck`, then `CheckZeroSlotCounts` on the tick thread) compares the count in `ZeroSlotCell` with the view's for players with a storage selection and queues a refresh when they differ, which republishes the HUD rows. The 1.5.2 manifest note is folded into 1.5.3's (1.5.2 was never released). Not seen in game yet.

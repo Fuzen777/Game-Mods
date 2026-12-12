@@ -1,6 +1,13 @@
 ---
 lintDisable: [ MD041 ]
 ---
+## 2.4.0
+
+```
+Focus Bar Ticks - new setting, on by default. While a special costs less than a full bar, your focus bar shows the game's own tick marks at every multiple of the special's cost, so you see how many you can use. Needs Kiln 0.2.0-dev.32.37 or newer.
+Ready Sound and Ready Glow - with Kiln 0.2.0-dev.32.37 or newer they are now the game's own focus-full sound and weapon glow, exactly as at a full bar.
+```
+
 ## 2.3.0
 
 ```

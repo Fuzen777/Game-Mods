@@ -1,6 +1,13 @@
 ---
 lintDisable: [ MD041 ]
 ---
+## 1.6.0
+
+```
+Zero Backpack Slots - spells and arrows now charge and draw normally with it on. The setting now needs Kiln 0.2.0-dev.32.37 or newer, which fixed it, and is hidden on older Kiln.
+Zero Backpack Slots - the HUD list now counts down as you shoot or cast, instead of only updating when you switch.
+```
+
 ## 1.5.1
 
 ```
