@@ -394,3 +394,7 @@ Fuzen 13 Dec 2026: a way to harvest without replanting in Replant mode. Fuzen ch
 - The server needs nothing from the player's settings: a game with the setting off never sends. A server older than 1.6.5 doesn't know the message, so a joined player's hold does nothing there.
 - Window: "Hold to Skip Replant" under Confirm Window, before "Applies in Replant Mode"; "Applies with Seedling Warning On" now sits right under Confirm Window. Hints lowercase "in" and "with" per DESIGN.md ("Applies in Regrow Mode", "Applies with Sync Growth Time On", ...).
 - Not seen in game yet.
+
+## 1.7.0
+
+- **Nexus package of 1.6.5** (asked 13 Dec 2026, after Fuzen saw Hold to Skip Replant work in game): no code change; only the version moved. `Changelog.mdbbcode` and `kiln.mod.json`'s changelog replace the entries of 1.6.1 to 1.6.5 with one 1.7.0 entry, as the end result only (1.6.2's labels after the button rows and its Replanting section are gone with 1.6.3).
