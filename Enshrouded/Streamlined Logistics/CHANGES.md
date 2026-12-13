@@ -7,6 +7,15 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.6.3
+
+- **All Categories pushed out of sight** (user report 13 Dec 2026, shown by Fuzen's screenshot). The screen doesn't scroll and All Categories' region takes the height left under Your Categories, so each own category took a row from it until none was left. Your Categories' table now sits in its own scrolling child (`own-categories`): as tall as its rows (measured at the frame before, `_ownCategoryRowsHeight`), at most 40 % of the height left (at least 150 UI units). The Choose Items panel below it is unchanged.
+- The category file's note showed twice with the tree (once after "Materials are sorted by..."); now once.
+- **Delete confirms in place** (Fuzen 13 Dec 2026): the Edit column keeps Choose Items and Rename where they are while a delete is asked; the third button becomes Confirm Delete, then Cancel (before, Confirm Delete and Cancel replaced all three). Choose Items or Rename also cancels a pending delete.
+
+> [!warning]
+> Not yet seen in game.
+
 ## 1.6.2
 
 - **Unlinked chests renamed at a Quick Stack Station** (user report 13 Dec 2026). A station's deposit reads every chest of its base (`ReadBaseChests`: regular chests, and Magic chests with Receive Quick Stacking on), linked or not, and Auto-Name Chests named any default-named one. `Unnamed` is now set only when the chest is linked (`ChestRules.FindLink`), so Auto-Name renames linked chests only; the station still deposits into the others. G twice and Re-Sort only read linked chests, so nothing changes there. Settings tooltip, config comment and Nexus page say "linked chest".

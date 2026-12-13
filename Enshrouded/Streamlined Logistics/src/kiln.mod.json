@@ -1,7 +1,7 @@
 {
   "id": "streamlined-logistics",
   "name": "Streamlined Logistics",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "description": "All your storage in one place: link chests and see, search, take and store their items from anywhere, favorites first; favorites stay in your backpack; quick deposit sends items to chests named for their category; stations can deposit their output there too. Formerly Remote Chests. Works in a world you host.",
   "authors": [
     "Fuzen777"
@@ -20,6 +20,13 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.6.3",
+      "notes": [
+        "Categories tab - Your Categories scrolls in its own box once it is taller than about 40 % of the space left, so All Categories stays reachable with many categories of your own. The category file's line no longer shows twice.",
+        "Categories tab - Delete asks to confirm in place: Choose Items and Rename stay put, and Delete turns into Confirm Delete followed by Cancel."
+      ]
+    },
     {
       "version": "1.6.2",
       "notes": [

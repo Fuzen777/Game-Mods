@@ -1,3 +1,10 @@
+## 1.6.3
+
+```
+Categories tab - Your Categories scrolls in its own box once it is taller than about 40 % of the space left, so All Categories stays reachable with many categories of your own. The category file's line no longer shows twice.
+Categories tab - Delete asks to confirm in place: Choose Items and Rename stay put, and Delete turns into Confirm Delete followed by Cancel.
+```
+
 ## 1.6.2
 
 ```

@@ -366,6 +366,8 @@ public sealed class StreamlinedLogisticsMod : Mod
     private string _newCategoryName = "";
     private string? _renamingCategory;
     private string _categoryRenameText = "";
+    // The height of the Categories tab's "Your Categories" rows at the last drawing (0: not drawn yet).
+    private float _ownCategoryRowsHeight;
     private string? _deletingCategory;
     // The category whose items are being chosen below the list (since 1.2.8), and that list's search.
     private string? _pickingCategory;
@@ -6447,7 +6449,10 @@ public sealed class StreamlinedLogisticsMod : Mod
         {
             ui.TextDisabled("Materials are sorted by the category file's material categories: " + snapshot.CategoriesNote);
         }
-        ui.TextDisabled(snapshot.CategoriesNote);
+        else
+        {
+            ui.TextDisabled(snapshot.CategoriesNote);
+        }
         if (tree && snapshot.OwnCategories != null)
         {
             DrawOwnCategories(ui, snapshot, snapshot.OwnCategories, snapshot.GroupChoices ?? new[] { CategoryTree.CustomGroup });
@@ -6542,8 +6547,19 @@ public sealed class StreamlinedLogisticsMod : Mod
             ui.TextDisabled("No categories of your own yet.");
             return;
         }
+        // The rows scroll in a region of their own (since 1.6.3): the screen doesn't scroll, so many categories of the player's own
+        // pushed All Categories out of sight. The region is as tall as the rows (measured the frame before), at most about 40 % of
+        // the height left, so All Categories keeps the rest.
+        float maxRowsHeight = Math.Max(ui.Cursor.AvailHeight * 0.4f, 150 * ui.Scale);
+        float rowsHeight = _ownCategoryRowsHeight > 0 ? Math.Min(_ownCategoryRowsHeight, maxRowsHeight) : maxRowsHeight;
+        if (!ui.BeginChild("own-categories", 0, rowsHeight))
+        {
+            ui.EndChild();
+            return;
+        }
         if (!ui.BeginTable("own-category-rows", "Category", "Group", "Items In Linked Chests", "Edit"))
         {
+            ui.EndChild();
             return;
         }
         foreach (OwnCategory category in own)
@@ -6607,27 +6623,17 @@ public sealed class StreamlinedLogisticsMod : Mod
                         _renamingCategory = null;
                     }
                 }
-                else if (_deletingCategory == category.Name)
-                {
-                    if (ui.SmallButton("Confirm Delete"))
-                    {
-                        string name = category.Name;
-                        _deletingCategory = null;
-                        Post(() => DeleteOwnCategory(name));
-                    }
-                    ui.SameLine();
-                    if (ui.SmallButton("Cancel"))
-                    {
-                        _deletingCategory = null;
-                    }
-                }
                 else
                 {
+                    // Delete asks again in place (since 1.6.3): Choose Items and Rename stay where they are, Delete becomes
+                    // Confirm Delete with Cancel after it.
+                    bool deleting = _deletingCategory == category.Name;
                     bool picking = _pickingCategory == category.Name;
                     if (ui.SmallButton(picking ? "Done" : "Choose Items"))
                     {
                         _pickingCategory = picking ? null : category.Name;
                         _pickSearch = "";
+                        _deletingCategory = null;
                     }
                     ui.Tooltip("Shows this category's items, to remove some or add any item of the game.");
                     ui.SameLine();
@@ -6638,16 +6644,36 @@ public sealed class StreamlinedLogisticsMod : Mod
                         _deletingCategory = null;
                     }
                     ui.SameLine();
-                    if (ui.SmallButton("Delete"))
+                    if (deleting)
                     {
-                        _deletingCategory = category.Name;
-                        _renamingCategory = null;
+                        if (ui.SmallButton("Confirm Delete"))
+                        {
+                            string name = category.Name;
+                            _deletingCategory = null;
+                            Post(() => DeleteOwnCategory(name));
+                        }
+                        ui.SameLine();
+                        if (ui.SmallButton("Cancel"))
+                        {
+                            _deletingCategory = null;
+                        }
                     }
-                    ui.Tooltip("Deletes the category. Its items go back to their usual categories.");
+                    else
+                    {
+                        if (ui.SmallButton("Delete"))
+                        {
+                            _deletingCategory = category.Name;
+                            _renamingCategory = null;
+                        }
+                        ui.Tooltip("Deletes the category. Its items go back to their usual categories.");
+                    }
                 }
             }
         }
         ui.EndTable();
+        // The rows' whole height, scrolled or not, plus a little so a region that fits them shows no scroll bar.
+        _ownCategoryRowsHeight = ui.Cursor.Y + 10 * ui.Scale;
+        ui.EndChild();
         OwnCategory? picked = null;
         foreach (OwnCategory category in own)
         {
