@@ -1,16 +1,11 @@
 ---
 lintDisable: [ MD041 ]
 ---
-## 1.3.2
-
-```
-Area Radius - new setting: how far each area light reaches, 12 to 100 m (25 m by default). It used to follow Radius, kept between 24 and 60 m. Raise it with Area Height so a high grid still lights the ground.
-```
-
-## 1.3.1
+## 1.3.3
 
 ```
 Area Height - now goes up to 50 m (was 12 m).
+Area Radius - new setting: how far each area light reaches, 12 to 100 m (25 m by default). It used to follow Radius, kept between 24 and 60 m. Raise it with Area Height so a high grid still lights the ground.
 Height - now goes up to 10 m (was 3 m).
 ```
 

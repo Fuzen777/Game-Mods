@@ -6,14 +6,11 @@ How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-34
 
 `Scripts\Build.ps1` runs the tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\kindle`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
-## 1.3.2 (not uploaded)
+## 1.3.3
+
+Uploaded as one release with the changes of the test builds 1.3.1 and 1.3.2 (never uploaded).
 
 - **Area Radius setting** (Fuzen 13 Dec 2026, instead of growing the radius with Area Height): config key `areaRadiusMeters`, 12 to 100 m, steps of 1 m, default 25 m (what the default Radius gave before), slider after Area Brightness. Up to 1.3.1 the area light used Radius kept between 24 and 60 m, so at Area Height 50 m only Radius 51 to 60 m reached the ground. 12 m is the grid spacing, the least that still blends the lights. Players who had raised Radius see their area light at 25 m until they set Area Radius. 15 config keys, all with a control.
-
-> [!warning]
-> Not yet seen in game.
-
-## 1.3.1 (not uploaded)
 
 - **Area Height up to 50 m** (asked 13 Dec 2026; was 12 m, same 0.5 m steps). Only `MaxAreaHeightMeters` changed. The area light's radius is still the Radius setting kept between 24 and 60 m, so a grid higher than its radius lights nothing on the ground; at 50 m only Radius 51 to 60 m still reaches, faintly.
 - **Height up to 10 m** (asked 13 Dec 2026; was 3 m, same 0.1 m steps). Only `MaxHeightMeters` changed.
