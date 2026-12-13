@@ -9,6 +9,7 @@ How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-34
 ## 1.3.1 (not uploaded)
 
 - **Area Height up to 50 m** (asked 13 Dec 2026; was 12 m, same 0.5 m steps). Only `MaxAreaHeightMeters` changed. The area light's radius is still the Radius setting kept between 24 and 60 m, so a grid higher than its radius lights nothing on the ground; at 50 m only Radius 51 to 60 m still reaches, faintly.
+- **Height up to 10 m** (asked 13 Dec 2026; was 3 m, same 0.1 m steps). Only `MaxHeightMeters` changed.
 
 > [!warning]
 > Not yet seen in game.

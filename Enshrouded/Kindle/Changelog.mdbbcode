@@ -5,6 +5,7 @@ lintDisable: [ MD041 ]
 
 ```
 Area Height - now goes up to 50 m (was 12 m). The area light reaches the ground only while Area Height stays under its radius (your Radius, kept between 24 and 60 m).
+Height - now goes up to 10 m (was 3 m).
 ```
 
 ## 1.3.0

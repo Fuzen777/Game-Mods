@@ -51,7 +51,7 @@ public static class LightRules
 
     // From the character's feet: chest height, a little in front, so the character's own shadow falls behind.
     public const double MinHeightMeters = 0.0;
-    public const double MaxHeightMeters = 3.0;
+    public const double MaxHeightMeters = 10.0;
     public const double DefaultHeightMeters = 1.4;
     /// <summary>Height and Forward move in 10 cm steps.</summary>
     public const double PositionStepMeters = 0.1;

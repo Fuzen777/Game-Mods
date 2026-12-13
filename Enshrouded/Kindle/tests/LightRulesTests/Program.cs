@@ -35,7 +35,7 @@ Check(badColor == new LightLook(20f, 40f, 0xf7, 0x99, 0x5c, 2f, -1f, 0f, 80f), "
 
 // Values outside their ranges take the nearest allowed one.
 LightLook tooMuch = LightRules.Look(1000, 1000, "#000000", 1000, 1000, 1000, 1000);
-Check(tooMuch == new LightLook(50f, 100f, 0, 0, 0, 3f, 2f, 5f, 300f), "values above their ranges become the maximums");
+Check(tooMuch == new LightLook(50f, 100f, 0, 0, 0, 10f, 2f, 5f, 300f), "values above their ranges become the maximums");
 LightLook tooLittle = LightRules.Look(-1000, -1000, "#000000", -1000, -1000, -1000, -1000);
 Check(tooLittle == new LightLook(0f, 1f, 0, 0, 0, 0f, -2f, 0f, 10f), "values below their ranges become the minimums");
 LightLook notNumbers = LightRules.Look(double.NaN, double.NaN, null, double.NaN, double.NaN, double.NaN, double.NaN);
