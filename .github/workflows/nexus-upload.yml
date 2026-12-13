@@ -1,0 +1,88 @@
+name: Upload to Nexus Mods
+
+# When a mod release is published (Enshrouded\Scripts\New-KilnRelease.ps1 makes them), uploads its zip to
+# Nexus Mods as a new version of the mod's file there, archives the previous version, sets the mod page's
+# version and adds the release notes as that version's changelog.
+# Only mods listed in .github/nexus-files.json are uploaded ("<game>/<slug>": name, modId, fileId, from the
+# file's Advanced box on Nexus); other releases are skipped. Needs the NEXUSMODS_API_KEY repository secret.
+# The Nexus changelog is additive: when retrying a run that already added it, untick "changelog".
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to upload, e.g. enshrouded/kindle/v1.4.0
+        required: true
+      changelog:
+        description: Add the release notes as the Nexus changelog
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - name: Find the mod and its zip
+        id: mod
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          WITH_CHANGELOG: ${{ github.event_name == 'release' || inputs.changelog }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^(.+)/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::notice::$TAG is not a mod release tag; nothing uploaded."
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          key="${BASH_REMATCH[1]}"; version="${BASH_REMATCH[2]}"; slug="${key##*/}"
+          entry=$(jq -c --arg k "$key" '.[$k] // empty' .github/nexus-files.json)
+          if [ -z "$entry" ]; then
+            echo "::notice::$key is not in .github/nexus-files.json; nothing uploaded."
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          name=$(jq -r .name <<< "$entry")
+          zip="$name $version.zip"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$slug-$version.zip" --output "$zip"
+          {
+            echo "skip=false"
+            echo "version=$version"
+            echo "name=$name"
+            echo "zip=$zip"
+            echo "mod_id=$(jq -r .modId <<< "$entry")"
+            echo "file_id=$(jq -r .fileId <<< "$entry")"
+            delimiter="CHANGELOG_$(openssl rand -hex 8)"
+            echo "changelog<<$delimiter"
+            if [ "$WITH_CHANGELOG" = "true" ]; then gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body; fi
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
+          echo "Uploading $zip ($(sha256sum "$zip" | cut -d' ' -f1)) to Nexus file $(jq -r .fileId <<< "$entry")"
+
+      - name: Upload to Nexus Mods
+        if: steps.mod.outputs.skip == 'false'
+        # Nexus-Mods/upload-action v1.0.0-beta.11
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          file_id: ${{ steps.mod.outputs.file_id }}
+          mod_id: ${{ steps.mod.outputs.mod_id }}
+          filename: ${{ steps.mod.outputs.zip }}
+          display_name: ${{ steps.mod.outputs.name }}
+          version: ${{ steps.mod.outputs.version }}
+          category: main
+          archive_existing_version: true
+          update_mod_version: true
+          changelog: ${{ steps.mod.outputs.changelog }}
