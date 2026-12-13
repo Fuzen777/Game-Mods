@@ -385,3 +385,12 @@ Fuzen 13 Dec 2026, after a player asked for a key to toggle Auto Replant.
 - A key whose value comes from the server changes nothing and says "<Name>: Set By The Server".
 - Nexus page: both keys added to the Area Planting paragraph's list of unbound keys.
 - Not seen in game yet.
+
+## 1.6.5 (not uploaded)
+
+Fuzen 13 Dec 2026: a way to harvest without replanting in Replant mode. Fuzen checked in the game that holding Interact (E, Y on a pad) on a crop harvests nothing (the harvest is on a tap), so the hold is free; the fallback was "hold Sneak while harvesting".
+
+- **Hold to Skip Replant** (`holdToSkipReplant`, player's own, `perennial-crops-client.json`, on): `src/HoldToSkip.cs`. The player's game times `GameInput.IsHeld(GameAction.Interact)` on its client tick (`HoldToSkipMilliseconds` 500, once per hold, re-armed on release; only with Mode Replant as the game sees it) and sends `Crosshair`'s hit: the host's own straight to the tick thread, a joined game a `SkipReplantMessage` (entity, x, y, z) on `perennial-crops:planting`, registered last (ids unchanged, channel still v1). The server ignores a joined game's entity id (its client world's) and finds the nearest planted ripe stage with a seedling and produce within 1 m of the point (the host's crosshair entity first); it must be within 6 m of the player. It then harvests it as the player's own hand harvest (`_reinjected` + `Gameplay.Inject.Loot`, the Seedling Warning re-inject path, so Seedling Warning is not asked and area harvest runs), with a skip mark on that crop and, from its loot, on every crop its area harvest queues. A marked loot skips `WatchReplant`; marks expire after 10 s. The held crop's loot shows a "Harvested Without Replanting" notice (`Notices.Show`, Info, 3 s).
+- The server needs nothing from the player's settings: a game with the setting off never sends. A server older than 1.6.5 doesn't know the message, so a joined player's hold does nothing there.
+- Window: "Hold to Skip Replant" under Confirm Window, before "Applies in Replant Mode"; "Applies with Seedling Warning On" now sits right under Confirm Window. Hints lowercase "in" and "with" per DESIGN.md ("Applies in Regrow Mode", "Applies with Sync Growth Time On", ...).
+- Not seen in game yet.

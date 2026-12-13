@@ -261,7 +261,9 @@ public sealed partial class PerennialCropsMod
             _plantingChannel = Network.Channel(PlantingChannelName, "1", required: false)
                 .Register<PlantingPrefsMessage>(OnPlantingPrefs, NetDirection.ToServer)
                 .Register<PlantingFacingMessage>(OnPlantingFacing, NetDirection.ToServer)
-                .Register<PlantAroundMessage>(OnPlantAroundMessage, NetDirection.ToServer);
+                .Register<PlantAroundMessage>(OnPlantAroundMessage, NetDirection.ToServer)
+                // 1.6.5, registered last so the ids before it stay the same.
+                .Register<SkipReplantMessage>(OnSkipReplantMessage, NetDirection.ToServer);
             Network.ServerReady += OnPlantingServerReady;
         }
         catch (Exception error) when (error is KilnUnavailableException or InvalidOperationException)
@@ -1139,6 +1141,7 @@ public sealed partial class PerennialCropsMod
                 _sentPrefs = prefs;
             }
         }
+        StepHoldToSkip(settings);
         ItemId? held = GameInput.Available ? GameInput.HeldItem : null;
         string? seedling = held is ItemId id ? NameOf(id) : null;
         if (!settings.AreaPlanting || !AreaPlanner.IsSeedling(seedling))

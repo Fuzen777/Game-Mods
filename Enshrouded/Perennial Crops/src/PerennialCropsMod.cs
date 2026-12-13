@@ -368,7 +368,10 @@ public sealed partial class PerennialCropsMod : Mod
         // Every loot counts for wild plants, injected ones too: Kiln Auto Loot and other area harvest mods loot through Gameplay.Inject, and in 1.2.1
         // those wild plants were left regrowing.
         bool wildLoot = Lifecycle.IsServerRunning && WatchWild(e.Host, e.Injected || e.BypassInteraction ? "injected loot" : "loot", accepted: false);
-        if (Lifecycle.IsServerRunning)
+        // Hold to Skip Replant (1.6.5): the held crop and what its area harvest sends are not replanted.
+        bool skipTrigger = IsSkipTrigger(e.Host);
+        bool skipReplant = Lifecycle.IsServerRunning && TakeSkipMark(e.Host, e.Guest);
+        if (Lifecycle.IsServerRunning && !skipReplant)
         {
             // Every loot of a planted ripe crop, hand or injected (area harvest, Kiln Auto Loot): replanted once the game removed it.
             WatchReplant(e.Host, e.Guest);
@@ -415,7 +418,7 @@ public sealed partial class PerennialCropsMod : Mod
         {
             return;
         }
-        QueueAround(e.Guest, e.Host, crop, settings, e.LootAll);
+        QueueAround(e.Guest, e.Host, crop, settings, e.LootAll, skipTrigger);
         SendPending();
     }
 
@@ -490,7 +493,7 @@ public sealed partial class PerennialCropsMod : Mod
         StepAreaPlanting();
     }
 
-    private void QueueAround(EntityId player, EntityId trigger, EntityInfo triggerCrop, HarvestSettings settings, bool lootAll)
+    private void QueueAround(EntityId player, EntityId trigger, EntityInfo triggerCrop, HarvestSettings settings, bool lootAll, bool skipReplant = false)
     {
         long now = Environment.TickCount64;
         foreach (uint id in _queuedAt.Where(entry => now - entry.Value > QueuedForgetMilliseconds).Select(entry => entry.Key).ToList())
@@ -501,6 +504,10 @@ public sealed partial class PerennialCropsMod : Mod
         foreach ((EntityId crop, uint offer) in found)
         {
             _queuedAt[crop.Value] = now;
+            if (skipReplant)
+            {
+                _skipReplant[crop.Value] = now;
+            }
             _pending.Enqueue((player, crop, offer, lootAll));
         }
         int queued = found.Count;
@@ -1178,18 +1185,23 @@ public sealed partial class PerennialCropsMod : Mod
         Toggle(ui, _crops, "hideWhileRegrowing", "Hide While Regrowing", crops.HideWhileRegrowing, "A harvested crop hides its ripe model until it has produce again.");
         if (!regrow)
         {
-            ui.TextDisabled("Applies In Regrow Mode");
+            ui.TextDisabled("Applies in Regrow Mode");
         }
         Toggle(ui, _harvest, "seedlingWarning", "Seedling Warning", harvest.SeedlingWarning, "Harvesting a crop by hand when you lack the seedlings to replant all it would take (area harvest included) is refused once with a warning. Harvest it again to go ahead.");
         Slider(ui, _harvest, "confirmSeconds", "Confirm Window", harvest.ConfirmSeconds, HarvestSettings.MinConfirmSeconds, HarvestSettings.MaxConfirmSeconds, 1f, "%.0f s",
             v => (int)Math.Round(v), "How long after a Seedling Warning harvesting the same crop again goes ahead.");
+        if (replant && !harvest.SeedlingWarning)
+        {
+            ui.TextDisabled("Applies with Seedling Warning On");
+        }
+        if (_planting?.Value is PlantingSettings ownPlanting)
+        {
+            Toggle(ui, _planting, "holdToSkipReplant", "Hold to Skip Replant", ownPlanting.HoldToSkipReplant,
+                "Hold Interact on a ripe crop to harvest it, and the ones Area Harvest takes, without replanting.");
+        }
         if (!replant)
         {
-            ui.TextDisabled("Applies In Replant Mode");
-        }
-        else if (!harvest.SeedlingWarning)
-        {
-            ui.TextDisabled("Applies With Seedling Warning On");
+            ui.TextDisabled("Applies in Replant Mode");
         }
         // Growth applies in every mode: after the mode-specific rows (1.6.3).
         bool sync = crops.SyncGrowthTime;
@@ -1197,7 +1209,7 @@ public sealed partial class PerennialCropsMod : Mod
         TimeSlider(ui, _crops, "growthSeconds", "Growth Time", crops.GrowthSeconds, "From planting to ripe, before soil and world growth speed.");
         if (!sync)
         {
-            ui.TextDisabled("Applies With Sync Growth Time On");
+            ui.TextDisabled("Applies with Sync Growth Time On");
         }
         bool differs = _bootCrops != null && !SameCrops(_bootCrops, crops);
         if (serverCrops && (_serverCropsDiffer || differs))
@@ -1270,19 +1282,19 @@ public sealed partial class PerennialCropsMod : Mod
             v => (int)Math.Round(v), "Spots along the way you look, the planted seedling in the middle.");
         if (current != PlantingMode.Grid)
         {
-            ui.TextDisabled("Applies In Grid Mode");
+            ui.TextDisabled("Applies in Grid Mode");
         }
         Slider(ui, _planting, "rowLength", "Row Length", planting.RowLength, AreaPlanner.MinRow, AreaPlanner.MaxRow, 1f, "%.0f",
             v => (int)Math.Round(v), "Spots in the row, the planted seedling first.");
         if (current != PlantingMode.Row)
         {
-            ui.TextDisabled("Applies In Row Mode");
+            ui.TextDisabled("Applies in Row Mode");
         }
         Slider(ui, _planting, "maxPlants", "Max Plants", planting.MaxPlants, AreaPlanner.MinPlants, AreaPlanner.MaxPlantsLimit, 1f, "%.0f",
             v => (int)Math.Round(v), "The most seedlings Fill Plot plants at once.");
         if (current != PlantingMode.FillPlot)
         {
-            ui.TextDisabled("Applies In Fill Plot Mode");
+            ui.TextDisabled("Applies in Fill Plot Mode");
         }
         Slider(ui, _planting, "cropSpacing", "Crop Spacing", (float)AreaPlanner.ClampSpacing(planting.CropSpacing), (float)AreaPlanner.MinSpacing,
             (float)AreaPlanner.MaxSpacing, (float)AreaPlanner.SpacingStep, "%.2f m", v => AreaPlanner.ClampSpacing(v), "Distance between planted crops.");
@@ -1298,7 +1310,7 @@ public sealed partial class PerennialCropsMod : Mod
         Toggle(ui, _planting, "stopAtOtherTerrain", "Stop at Other Terrain", planting.StopAtOtherTerrain, "Grid and Row stop where the ground changes (other soil, rock, a drop), so only the field you aim at is planted, not one beyond it.");
         if (current == PlantingMode.FillPlot)
         {
-            ui.TextDisabled("Applies In Grid and Row Modes");
+            ui.TextDisabled("Applies in Grid and Row Modes");
         }
         Toggle(ui, _planting, "snapToRows", "Snap To Rows", planting.SnapToRows, "Aiming next to a planted crop lines the pattern, and the seedling you plant, up with its rows.");
         Toggle(ui, _planting, "showPreview", "Show Preview", planting.ShowPreview, "Marks the spots on the ground while you hold a seedling: green planted, yellow beyond your seedlings, red blocked.");

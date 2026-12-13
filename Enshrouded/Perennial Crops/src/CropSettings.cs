@@ -131,6 +131,10 @@ public sealed class PlantingSettings
     [ConfigKey("seedlingToasts")]
     [Comment("Seedling Toasts. After Replant mode or Area Planting uses your seedlings, a notification says which, how many, and how many you have left.")]
     public bool SeedlingToasts { get; set; } = true;
+
+    [ConfigKey("holdToSkipReplant")]
+    [Comment("Hold to Skip Replant. In Replant mode, hold Interact on a ripe crop to harvest it, and the ones Area Harvest takes, without replanting.")]
+    public bool HoldToSkipReplant { get; set; } = true;
 }
 
 /// <summary>The area harvest settings: kiln config perennial-crops-server.json, used by the world's server (a dedicated server, or the game that

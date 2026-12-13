@@ -278,6 +278,7 @@ public sealed partial class PerennialCropsMod
         _confirmUntil.Clear();
         _seedlingChecks.Clear();
         _reinjected.Clear();
+        ForgetSkipMarks();
         _replantLines = 0;
         _replanted = 0;
         _traceLines = 0;
@@ -626,6 +627,7 @@ public sealed partial class PerennialCropsMod
         SyncCropWatch();
         long now = Environment.TickCount64;
         StepSeedlingChecks(now);
+        StepSkipMarks(now);
         if (_replantWatch.Count == 0)
         {
             return;
