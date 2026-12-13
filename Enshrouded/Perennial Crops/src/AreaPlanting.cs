@@ -1050,7 +1050,7 @@ public sealed partial class PerennialCropsMod
         Hud.Toast($"Planting Mode: {ModeLabel(next)}", ToastKind.Info, 2);
     }
 
-    /// <summary>Toggle Auto Replant (1.6.4): Mode Replant &lt;-&gt; Off. Never from or to Regrow, which needs a restart.</summary>
+    /// <summary>Toggle Auto Replant (1.6.4): Mode Replant &lt;-&gt; Off. Never from or to Regrow, which the key isn't about.</summary>
     private void ToggleAutoReplant()
     {
         if (_crops?.Value is not CropSettings settings)
@@ -1069,8 +1069,8 @@ public sealed partial class PerennialCropsMod
         }
         CropMode next = settings.Mode == CropMode.Replant ? CropMode.Off : CropMode.Replant;
         Change(_crops, "mode", next);
-        // The game started in Regrow: crops stay perennial until a restart, so neither Replant nor Off does anything yet.
-        string restart = _bootCrops?.Mode == CropMode.Regrow ? " (After A Restart)" : "";
+        // A crop plan from before 1.7.1 that started in Regrow: crops stay perennial until a restart.
+        string restart = !_modeLive && _bootCrops?.Mode == CropMode.Regrow ? " (After A Restart)" : "";
         Hud.Toast($"Auto Replant: {(next == CropMode.Replant ? "Replant" : "Off")}{restart}", ToastKind.Info, 2);
     }
 

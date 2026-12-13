@@ -115,6 +115,9 @@ Check(HarvestRules.DecideWild(false, null, true, 5_000, 5_000) == WildDecision.U
 Check(HarvestRules.DecideWild(false, null, false, 300, null) == WildDecision.Wait && HarvestRules.DecideWild(false, false, true, 300, null) == WildDecision.Remove,
     "unknown on the first step, wild on the next: removed");
 Check(HarvestRules.DecideWild(true, null, false, 0, null) == WildDecision.Gone, "gone already: nothing to do");
+Check(HarvestRules.DecideWild(false, true, true, 0, 0, removePlanted: true) == WildDecision.Remove, "1.7.1: planted and emptied in Replant or Off: removed");
+Check(HarvestRules.DecideWild(false, true, false, 100, 100, removePlanted: true) == WildDecision.Wait, "1.7.1: planted, produce not gone yet: wait");
+Check(HarvestRules.DecideWild(false, true, false, 10_000, null, removePlanted: true) == WildDecision.NotLooted, "1.7.1: planted, still full after 10 s: left alone");
 Check(!HarvestRules.AreaTakes(false) && HarvestRules.AreaTakes(true) && HarvestRules.AreaTakes(null), "area harvest: never a wild plant, planted or unknown taken");
 
 // Plants harvested with a hit: the 19 felled or chopped, 13 of them trees. Never the perennials (their ripe stage has a MiningNode next to the refill).
@@ -244,7 +247,15 @@ Check(!oneShot.Seedlings.ContainsKey("T6_Plant_Growth_Banana") && !oneShot.Seedl
 Check(oneShot.Seedlings.ContainsKey("T7_Plant_Growth_Artichoke"), "the artichoke (one-shot, random harvest) is replanted");
 Check(oneShot.Seedlings.GetValueOrDefault("T1_Plant_Growth_Corn") == "T1_Seedling_Grain_Corn", "corn is planted by T1_Seedling_Grain_Corn");
 Check(oneShot.Seedlings.Values.All(i => i.Contains("Seedling", StringComparison.Ordinal)), "every replant item is a seedling");
-Check(plan.Seedlings.Count == 0, "Crops Regrow on: no seedling lookup");
+// 1.7.1: the Regrow plan is the plan of every Mode, so it lists the same seedlings (the made perennials and the artichoke), and the refilling
+// ripe stages for Regrowth Time while playing.
+Check(plan.Seedlings.Count == 40 && plan.Seedlings.All(s => oneShot.Seedlings.GetValueOrDefault(s.Key) == s.Value),
+    $"1.7.1: the Regrow plan lists the same 40 replant seedlings (got {plan.Seedlings.Count})");
+Check(!plan.Seedlings.ContainsKey("T6_Plant_Growth_Banana"), "1.7.1: no replant seedling for a game perennial in the Regrow plan");
+Check(plan.RefillWaits.Count == plan.MadePerennial + plan.AlreadyPerennial, $"1.7.1: a wait time for every refilling ripe stage (got {plan.RefillWaits.Count})");
+Check(plan.RefillWaits.Count(w => w.GameSeconds is double g && g > 0) == plan.AlreadyPerennial, "1.7.1: the game's perennials keep their own regrowth for Replant and Off");
+Check(plan.RefillWaits.Where(w => w.GameSeconds == null).Select(w => w.TemplateName).OrderBy(n => n).SequenceEqual(plan.MadePerennialStages.OrderBy(n => n)),
+    "1.7.1: the made perennials have no game regrowth");
 CropPlan untouched = CropPlanner.Plan(Read, null, 600, true, regrow: false);
 Check(untouched.Patches.Count == 0, $"Crops Regrow and Sync Growth Time off: no template patched (got {untouched.Patches.Count})");
 

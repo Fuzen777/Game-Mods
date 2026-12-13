@@ -52,15 +52,16 @@ public static class HarvestRules
     /// <summary>
     /// One step of watching a plant of a ripe stage this mod made perennial, after something looted it (a hand loot, another mod's injected loot,
     /// an auto loot): <paramref name="planted"/> is Kiln's answer now (null: can't tell), <paramref name="empty"/> whether its produce has left,
-    /// <paramref name="sinceAcceptedMs"/> the time since the game accepted a loot of it (null: no answer seen).
+    /// <paramref name="sinceAcceptedMs"/> the time since the game accepted a loot of it (null: no answer seen). <paramref name="removePlanted"/>
+    /// (1.7.1, Mode Replant or Off when it was looted): a planted one is removed like a wild one, as the game's DestroyOnLoot does with a one-shot crop.
     /// </summary>
-    public static WildDecision DecideWild(bool gone, bool? planted, bool empty, long sinceWatchMs, long? sinceAcceptedMs)
+    public static WildDecision DecideWild(bool gone, bool? planted, bool empty, long sinceWatchMs, long? sinceAcceptedMs, bool removePlanted = false)
     {
         if (gone)
         {
             return WildDecision.Gone;
         }
-        if (planted == true)
+        if (planted == true && !removePlanted)
         {
             return WildDecision.Planted;
         }
@@ -101,7 +102,7 @@ public enum WildDecision
 {
     /// <summary>Ask again next step.</summary>
     Wait,
-    /// <summary>Wild and looted: remove it, as the game's DestroyOnLoot did.</summary>
+    /// <summary>Wild and looted (or planted and looted outside Regrow mode): remove it, as the game's DestroyOnLoot did.</summary>
     Remove,
     /// <summary>A planted crop: it refills; stop watching.</summary>
     Planted,

@@ -40,12 +40,20 @@ public sealed class TemplatePatch
 /// once the world's content is ready.</summary>
 public sealed record ItemAssignment(Guid Template, string TemplateName, int Slot, Guid Item);
 
+/// <summary>A ripe stage that refills, for the running mod's Regrowth Time (1.7.1: set through Kiln's game data, so it applies at once).
+/// <paramref name="GameSeconds"/>: the game's own regrowth of one of its perennials (kept outside Regrow mode); null for a crop this mod made
+/// perennial.</summary>
+public sealed record RefillWait(Guid Template, string TemplateName, double? GameSeconds);
+
 /// <summary>Everything the mod changes, and a line per growth root saying what and why.</summary>
 public sealed class CropPlan
 {
     public List<TemplatePatch> Patches { get; } = new List<TemplatePatch>();
 
     public List<ItemAssignment> Items { get; } = new List<ItemAssignment>();
+
+    /// <summary>Every refilling ripe stage the plan changed, with the game's own regrowth for its perennials (Regrow plans only).</summary>
+    public List<RefillWait> RefillWaits { get; } = new List<RefillWait>();
 
     public List<string> Report { get; } = new List<string>();
 
@@ -68,7 +76,8 @@ public sealed class CropPlan
     /// <summary>The ripe stages of <see cref="HitRoots"/>, by template name: true for a tree (felled), false for a plant or bush.</summary>
     public SortedDictionary<string, bool> HitStages { get; } = new SortedDictionary<string, bool>(StringComparer.Ordinal);
 
-    /// <summary>With Crops Regrow off: the seedling item that plants each growth root (root template name to the item's name), for Auto Replant.
+    /// <summary>The seedling item that plants each growth root used up when harvested in Replant mode (root template name to the item's name): the
+    /// crops left one-shot, and since 1.7.1 the crops made perennial too, which the running mod removes after a harvest outside Regrow mode.
     /// Found through the items' placedEntity, among the items whose name holds "Seedling".</summary>
     public SortedDictionary<string, string> Seedlings { get; } = new SortedDictionary<string, string>(StringComparer.Ordinal);
 
@@ -275,6 +284,7 @@ public static class CropPlanner
                 stagePatch.Set["InteractionLootRefill.waitTime.value"] = Nanoseconds(regrowthSeconds);
                 AddEmptyToggle(stagePatch, chest, invertToggle);
                 plan.Patches.Add(stagePatch);
+                plan.RefillWaits.Add(new RefillWait(stage.ResourceId, stageName, NativeSeconds(nativeRefill.Value, "waitTime")));
                 plan.AlreadyPerennial++;
                 plan.PerennialStages.Add(stageName);
                 plan.Report.Add($"PLANT {rootName}: {timing}; already perennial ({stageName}), regrowth {Seconds(regrowthSeconds)} (game: {Seconds(NativeSeconds(nativeRefill.Value, "waitTime"))})");
@@ -345,6 +355,7 @@ public static class CropPlanner
             plan.MadePerennial++;
             plan.PerennialStages.Add(stageName);
             plan.MadePerennialStages.Add(stageName);
+            plan.RefillWaits.Add(new RefillWait(stage.ResourceId, stageName, null));
             // A stage with no offer of its own (cabbage: hit for its drops) gets the one-shot crops' harvest verb.
             uint ownVerb = VerbOf(stage.Value) is uint verb && verb != 0 ? verb : HarvestVerb;
             if (ownVerb != VerbOf(hazelnut.Value))
@@ -361,19 +372,18 @@ public static class CropPlanner
             plan.PlantedBy.TryAdd(seedling.Value, seedling.Key);
         }
         plan.Report.Add($"area planting: {plan.PlantedBy.Count} seedling items plant a growth root");
-        if (!regrow)
+        // Since 1.7.1 for every plan: the crops made perennial are used up outside Regrow mode too (the running mod removes them).
+        var madeStages = new HashSet<string>(plan.MadePerennialStages, StringComparer.Ordinal);
+        foreach (KeyValuePair<string, string> seedling in seedlingItems)
         {
-            foreach (KeyValuePair<string, string> seedling in seedlingItems)
+            // Only crops used up when harvested: a game perennial (banana) or a felled tree keeps its root, so a seedling paid for it would
+            // only come back to the backpack (1.5.0: harvested bananas sent their seedlings from the chests to the hotbar).
+            if (ripeStageOf.TryGetValue(seedling.Key, out string? ripe) && (oneShotStages.Contains(ripe) || madeStages.Contains(ripe)))
             {
-                // Only crops used up when harvested: a game perennial (banana) or a felled tree keeps its root, so a seedling paid for it would
-                // only come back to the backpack (1.5.0: harvested bananas sent their seedlings from the chests to the hotbar).
-                if (ripeStageOf.TryGetValue(seedling.Key, out string? ripe) && oneShotStages.Contains(ripe))
-                {
-                    plan.Seedlings[seedling.Key] = seedling.Value;
-                }
+                plan.Seedlings[seedling.Key] = seedling.Value;
             }
-            plan.Report.Add($"auto replant: {plan.Seedlings.Count} of {plan.GrowthRoots} planted growth roots have a seedling item");
         }
+        plan.Report.Add($"auto replant: {plan.Seedlings.Count} of {plan.GrowthRoots} planted growth roots have a seedling item");
         return plan;
     }
 

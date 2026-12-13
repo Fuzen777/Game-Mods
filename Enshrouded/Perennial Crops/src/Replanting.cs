@@ -8,8 +8,9 @@ using Kiln;
 namespace PerennialCrops;
 
 /// <summary>
-/// Auto Replant (Crops Regrow off): a planted crop's ripe stage is destroyed by the game when it is looted (by hand, by area harvest, by Kiln Auto
-/// Loot or any other injected loot), and the game's growth program then removes the crop's root on its own schedule (0.4 to 4 s seen). Kiln's
+/// Auto Replant (Mode Replant): a planted crop's ripe stage is destroyed when it is looted (by hand, by area harvest, by Kiln Auto Loot or any
+/// other injected loot): by the game for a one-shot crop, whose growth program then removes the crop's root on its own schedule (0.4 to 4 s seen),
+/// and since 1.7.1 by this mod for a crop it made perennial (stage and root, LiveMode.cs). Kiln's
 /// CropStageEvent says when a crop ripens: the mod notes its ripe stage, root, template, place and facing then, so a loot whose stage is already
 /// gone still finds them. At the loot it notes who looted and takes one of the crop's seedlings at once: from that player's backpack, else (Replant
 /// From Linked Chests) from Streamlined Logistics' linked chests. As soon as the ripe stage is gone it removes the root itself instead of waiting
@@ -149,8 +150,8 @@ public sealed partial class PerennialCropsMod
         _countItemResult = Context.Messages.On(CountItemResultMethod, OnCountItemResult);
         if (_seedlings.Count == 0)
         {
-            Log.Info(_bootCrops == null || _bootCrops.Mode == CropMode.Regrow
-                ? "auto replant can't run: Mode was Regrow when the game started, so harvested crops regrow and no seedling is used"
+            Log.Info(!_modeLive && (_bootCrops == null || _bootCrops.Mode == CropMode.Regrow)
+                ? "auto replant can't run: Mode was Regrow when the game started (crop plan from before 1.7.1), so harvested crops regrow and no seedling is used"
                 : "auto replant can't run: the crop plan lists no crop with a seedling");
             return;
         }
@@ -217,7 +218,7 @@ public sealed partial class PerennialCropsMod
     {
         if (_seedlings.Count == 0)
         {
-            return "off (no crop with a seedling: Mode was Regrow at start)";
+            return "off (no crop with a seedling in the crop plan)";
         }
         if (!ReplantMode)
         {
@@ -545,7 +546,7 @@ public sealed partial class PerennialCropsMod
         {
             return;
         }
-        string? off = _seedlings.Count == 0 ? "Mode was Regrow at start, the crop regrows"
+        string? off = _seedlings.Count == 0 ? "no crop with a seedling in the crop plan"
             : settings == null ? "the harvest settings are not loaded"
             : !ReplantMode ? $"Mode is {_crops?.Value.Mode}"
             : player.Value == 0 ? "no player looted it"

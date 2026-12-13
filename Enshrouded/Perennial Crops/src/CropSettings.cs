@@ -2,8 +2,8 @@ using Kiln;
 
 namespace PerennialCrops;
 
-/// <summary>The crop settings: kiln config perennial-crops.json in the profile's config folder. They shape the game's data before it starts, so a
-/// change applies at the next start of the game. A player who joins needs the server's values: they are [Synced], so a joined Kiln game sees them
+/// <summary>The crop settings: kiln config perennial-crops.json in the profile's config folder. Most shape the game's data before it starts, so a
+/// change applies at the next start of the game; Mode and Regrowth Time apply at once (1.7.1). A player who joins needs the server's values: they are [Synced], so a joined Kiln game sees them
 /// (read-only), and the settings window warns when they differ from the ones this game started with.</summary>
 public sealed class CropSettings
 {
@@ -17,10 +17,10 @@ public sealed class CropSettings
     [RequiresRestart]
     public bool Enabled { get; set; } = true;
 
-    // Not [RequiresRestart]: only a switch to or from Regrow waits for a restart (the window says so); Replant and Off switch while playing.
+    // Not [RequiresRestart] (1.7.1): the crops start perennial in every Mode and the running mod removes a harvested one outside Regrow.
     [Synced]
     [ConfigKey("mode")]
-    [Comment("Mode. What happens to a planted crop when it is harvested. Regrow: it stays and produces again after Regrowth Time, no seedling used. Replant: it is used up and a seedling is planted in its spot for you. Off: it is used up, as in the game. A switch to or from Regrow applies at the next start of the game.")]
+    [Comment("Mode. What happens to a planted crop when it is harvested. Regrow: it stays and produces again after Regrowth Time, no seedling used. Replant: it is used up and a seedling is planted in its spot for you. Off: it is used up, as in the game. Applies at once.")]
     public CropMode Mode { get; set; } = CropMode.Regrow;
 
     [Synced]
@@ -38,14 +38,14 @@ public sealed class CropSettings
 
     [Synced]
     [ConfigKey("regrowthSeconds")]
-    [Comment("Regrowth Time (s). In Regrow mode, how long a harvested crop takes to produce again. Applies at the next start of the game.")]
+    // Not [RequiresRestart] (1.7.1): set on the ripe stages through Kiln's game data while playing.
+    [Comment("Regrowth Time (s). In Regrow mode, how long a harvested crop takes to produce again. Applies at once.")]
     [Range(MinSeconds, MaxSeconds)]
-    [RequiresRestart]
     public int RegrowthSeconds { get; set; } = DefaultSeconds;
 
     [Synced]
     [ConfigKey("hideWhileRegrowing")]
-    [Comment("Hide While Regrowing. In Regrow mode, a harvested crop hides its ripe model until it has produce again. Applies at the next start of the game.")]
+    [Comment("Hide While Regrowing. A harvested crop hides its ripe model until it has produce again (in Replant and Off, only the game's own perennials regrow). Applies at the next start of the game.")]
     [RequiresRestart]
     public bool HideWhileRegrowing { get; set; } = true;
 }

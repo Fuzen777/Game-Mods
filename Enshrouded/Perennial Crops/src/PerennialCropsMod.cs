@@ -119,7 +119,9 @@ public sealed partial class PerennialCropsMod : Mod
         CropPlan plan;
         try
         {
-            plan = CropPlanner.Plan(read, growth, settings.RegrowthSeconds, settings.HideWhileRegrowing, settings.Mode == CropMode.Regrow);
+            // Since 1.7.1 every Mode boots with the crops perennial: outside Regrow the running mod removes a harvested one (LiveMode.cs), so Mode
+            // switches while playing.
+            plan = CropPlanner.Plan(read, growth, settings.RegrowthSeconds, settings.HideWhileRegrowing, regrow: true);
         }
         catch (InvalidOperationException e)
         {
@@ -168,14 +170,14 @@ public sealed partial class PerennialCropsMod : Mod
             HitStages = new Dictionary<string, bool>(plan.HitStages, StringComparer.Ordinal),
             Seedlings = new Dictionary<string, string>(plan.Seedlings, StringComparer.Ordinal),
             PlantedBy = new Dictionary<string, string>(plan.PlantedBy, StringComparer.Ordinal),
+            AlwaysPerennial = true,
+            RefillWaits = new List<RefillWait>(plan.RefillWaits),
         }));
         foreach (string line in plan.Report)
         {
             Log.Info(line);
         }
-        string regrowth = settings.Mode == CropMode.Regrow
-            ? $"Mode Regrow, regrowth {settings.RegrowthSeconds} s, hide while regrowing {(settings.HideWhileRegrowing ? "on" : "off")}"
-            : $"Mode {settings.Mode} (crops are used up when harvested; Replant and Off switch while playing)";
+        string regrowth = $"Mode {settings.Mode} (switches while playing), regrowth {settings.RegrowthSeconds} s, hide while regrowing {(settings.HideWhileRegrowing ? "on" : "off")}";
         Log.Info($"{plan.Summary}; growth {(growth is double g ? g + " s for every plant" : "the game's own")}, {regrowth}; {plan.Patches.Count} templates patched");
     }
 
@@ -216,20 +218,28 @@ public sealed partial class PerennialCropsMod : Mod
         _ownVerbs = new Dictionary<string, uint>(plan.OwnVerbs ?? new Dictionary<string, uint>(), StringComparer.Ordinal);
         _hitRoots = new Dictionary<string, string>(plan.HitRoots ?? new Dictionary<string, string>(), StringComparer.Ordinal);
         _hitStages = new Dictionary<string, bool>(plan.HitStages ?? new Dictionary<string, bool>(), StringComparer.Ordinal);
+        StartLiveMode(plan);
         StartAreaHarvest();
         StartReplanting(plan.Seedlings);
         StartAreaPlanting(plan.PlantedBy);
-        if (plan.Items == null || plan.Items.Count == 0)
+        List<ItemRecord> items = plan.Items ?? new List<ItemRecord>();
+        if (items.Count == 0 && _refillWaits.Count == 0)
         {
             return;
         }
         if (!Content.Available || !Content.GameDataAvailable)
         {
-            Log.Error("kiln.content or kiln.gamedata is not available: perennial crops would refill the hazelnut's or banana's produce");
+            Log.Error("kiln.content or kiln.gamedata is not available: perennial crops would refill the hazelnut's or banana's produce, and Regrowth Time waits for a restart");
             return;
         }
-        List<ItemRecord> items = plan.Items;
-        Content.OnReady(_ => SetRefillItems(items));
+        Content.OnReady(_ =>
+        {
+            if (items.Count > 0)
+            {
+                SetRefillItems(items);
+            }
+            RefillWaitsReady();
+        });
     }
 
     public override void OnUnload()
@@ -494,6 +504,7 @@ public sealed partial class PerennialCropsMod : Mod
         SendPending();
         SendHits();
         StepWildWatch();
+        StepRefillWaits();
         ScanWildVerbs();
         StepReplant();
         StepAreaPlanting();
@@ -737,7 +748,8 @@ public sealed partial class PerennialCropsMod : Mod
             return false;
         }
         long now = Environment.TickCount64;
-        _wildWatch[entity.Value] = new WildWatch(entity, template, via, now) { AcceptedAt = accepted ? now : null };
+        // The Mode at the loot decides (1.7.1): a planted crop looted in Replant or Off is removed as a one-shot crop.
+        _wildWatch[entity.Value] = new WildWatch(entity, template, via, now) { AcceptedAt = accepted ? now : null, RemovePlanted = RemovesAfterHarvest };
         return true;
     }
 
@@ -758,7 +770,8 @@ public sealed partial class PerennialCropsMod : Mod
                 watch.LastAnswer = planted;
             }
             bool empty = !gone && Ecs.Available && Ecs.TryGet(watch.Plant, out Ecs.InventoryEmptyState inventory) && inventory.isEmpty;
-            WildDecision decision = HarvestRules.DecideWild(gone, planted, empty, now - watch.Since, watch.AcceptedAt is long at ? now - at : (long?)null);
+            WildDecision decision = HarvestRules.DecideWild(gone, planted, empty, now - watch.Since, watch.AcceptedAt is long at ? now - at : (long?)null,
+                watch.RemovePlanted);
             if (decision == WildDecision.Wait)
             {
                 continue;
@@ -778,7 +791,10 @@ public sealed partial class PerennialCropsMod : Mod
                     WildLine(watch, $"Kiln couldn't tell planted from wild for {seconds:0.0} s: left alone (it refills)", warn: true);
                     break;
                 case WildDecision.NotLooted:
-                    WildLine(watch, $"wild, but its produce never left in {seconds:0.0} s: left alone");
+                    WildLine(watch, $"{(watch.LastAnswer == true ? "planted" : "wild")}, but its produce never left in {seconds:0.0} s: left alone");
+                    break;
+                case WildDecision.Remove when watch.LastAnswer == true:
+                    RemoveHarvested(watch, empty, seconds);
                     break;
                 case WildDecision.Remove:
                     try
@@ -987,6 +1003,9 @@ public sealed partial class PerennialCropsMod : Mod
         public long? AcceptedAt { get; set; }
 
         public bool? LastAnswer { get; set; }
+
+        /// <summary>Looted in Replant or Off mode (1.7.1): a planted one is removed too.</summary>
+        public bool RemovePlanted { get; init; }
     }
 
     // ---- area harvest of plants harvested with a hit -----------------------------------------------------------------------
@@ -1235,7 +1254,7 @@ public sealed partial class PerennialCropsMod : Mod
 
         // A crop change waiting for a restart, at the top of the window over both columns (1.7.0). Kiln can't change a mod window's title
         // while it is open (UiWindow.Retitle is Kiln's own), which would have been the place.
-        bool differs = _bootCrops != null && !SameCrops(_bootCrops, crops);
+        bool differs = _bootCrops != null && !SameCrops(_bootCrops, crops, _modeLive);
         if (_crops?.ServerValues.Count > 0 && (_serverCropsDiffer || differs))
         {
             ui.Text(new Color(255, 190, 80, 255), "Server Uses Other Crop Settings");
@@ -1244,7 +1263,9 @@ public sealed partial class PerennialCropsMod : Mod
         else if (differs)
         {
             ui.Text(new Color(255, 190, 80, 255), "Restart the Game to Apply Some Changes");
-            ui.Tooltip("Mode to or from Regrow, Sync Growth Time, Growth Time, Regrowth Time and Hide While Regrowing apply at the next start of the game.");
+            ui.Tooltip(_modeLive
+                ? "Sync Growth Time, Growth Time and Hide While Regrowing apply at the next start of the game."
+                : "Mode to or from Regrow, Sync Growth Time, Growth Time, Regrowth Time and Hide While Regrowing apply at the next start of the game.");
         }
 
         // Two columns since 1.4.6: the crop, harvest and replanting settings on the left, Area Planting on the right. Each column scrolls on its
@@ -1284,7 +1305,7 @@ public sealed partial class PerennialCropsMod : Mod
         int cropMode = Choice(ui, _crops, "mode", null, (int)crops.Mode, CropModeLabels,
             "What happens to a planted crop when you harvest it.\nRegrow: it stays and produces again after Regrowth Time. No seedling used.\n"
             + "Replant: it is used up, and one of its seedlings is planted in its spot for you.\nOff: it is used up, as in the game.\n"
-            + "Switching to or from Regrow needs a restart. Area harvest works in every mode.");
+            + "Switching applies at once. Area harvest works in every mode.");
         if (cropMode != (int)crops.Mode)
         {
             Change(_crops, "mode", (CropMode)cropMode);
@@ -1738,13 +1759,18 @@ public sealed partial class PerennialCropsMod : Mod
         }
     }
 
-    /// <summary>Same crop changes in the game: Replant and Off share one (crops used up), only Regrow differs, so a switch between those two
-    /// needs no restart.</summary>
-    private static bool SameCrops(CropSettings a, CropSettings b)
+    /// <summary>Same crop changes in the game. <paramref name="modeLive"/> (a 1.7.1 plan): Mode and Regrowth Time switch while playing, and Hide
+    /// While Regrowing applies in every Mode. Otherwise (a plan from before 1.7.1, still running after a reload): Replant and Off share one
+    /// (crops used up), only Regrow differs.</summary>
+    private static bool SameCrops(CropSettings a, CropSettings b, bool modeLive)
     {
+        bool same = a.Enabled == b.Enabled && a.SyncGrowthTime == b.SyncGrowthTime && (!a.SyncGrowthTime || a.GrowthSeconds == b.GrowthSeconds);
+        if (modeLive)
+        {
+            return same && a.HideWhileRegrowing == b.HideWhileRegrowing;
+        }
         bool regrow = a.Mode == CropMode.Regrow;
-        return a.Enabled == b.Enabled && regrow == (b.Mode == CropMode.Regrow) && a.SyncGrowthTime == b.SyncGrowthTime
-            && (!a.SyncGrowthTime || a.GrowthSeconds == b.GrowthSeconds)
+        return same && regrow == (b.Mode == CropMode.Regrow)
             && (!regrow || a.RegrowthSeconds == b.RegrowthSeconds && a.HideWhileRegrowing == b.HideWhileRegrowing);
     }
 
@@ -1786,5 +1812,11 @@ public sealed partial class PerennialCropsMod : Mod
 
         /// <summary>Their own verbs before the copy (null in a plan from 1.2.2 or older).</summary>
         public Dictionary<string, uint>? OwnVerbs { get; init; }
+
+        /// <summary>1.7.1: the crops were made perennial whatever Mode said, so Mode switches while playing (false in an older plan).</summary>
+        public bool AlwaysPerennial { get; init; }
+
+        /// <summary>1.7.1: the refilling ripe stages, for Regrowth Time while playing (null in an older plan).</summary>
+        public List<RefillWait>? RefillWaits { get; init; }
     }
 }
