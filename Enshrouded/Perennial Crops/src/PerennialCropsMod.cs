@@ -1163,8 +1163,8 @@ public sealed partial class PerennialCropsMod : Mod
         {
             ServerNote(ui);
         }
-        Toggle(ui, _crops, "enabled", "Mod Enabled", crops.Enabled, "Off: every crop is the game's own again and area harvest is off.");
-        int cropMode = Choice(ui, _crops, "mode", "Mode", (int)crops.Mode, CropModeLabels,
+        // Mod Enabled is left to Kiln's menu (1.6.3): turning the mod off there does the same.
+        int cropMode = Choice(ui, _crops, "mode", null, (int)crops.Mode, CropModeLabels,
             "What happens to a planted crop when you harvest it.\nRegrow: it stays and produces again after Regrowth Time. No seedling used.\n"
             + "Replant: it is used up, and one of its seedlings is planted in its spot for you.\nOff: it is used up, as in the game.\n"
             + "Switching to or from Regrow needs a restart. Area harvest works in every mode.");
@@ -1174,13 +1174,6 @@ public sealed partial class PerennialCropsMod : Mod
         }
         bool regrow = (CropMode)cropMode == CropMode.Regrow;
         bool replant = (CropMode)cropMode == CropMode.Replant;
-        bool sync = crops.SyncGrowthTime;
-        Toggle(ui, _crops, "syncGrowthTime", "Sync Growth Time", sync, "Every planted crop and tree takes Growth Time to ripen. Off: each keeps the game's own growth time.");
-        TimeSlider(ui, _crops, "growthSeconds", "Growth Time", crops.GrowthSeconds, "From planting to ripe, before soil and world growth speed.");
-        if (!sync)
-        {
-            ui.TextDisabled("Applies With Sync Growth Time On");
-        }
         TimeSlider(ui, _crops, "regrowthSeconds", "Regrowth Time", crops.RegrowthSeconds, "How long a harvested crop takes to produce again.");
         Toggle(ui, _crops, "hideWhileRegrowing", "Hide While Regrowing", crops.HideWhileRegrowing, "A harvested crop hides its ripe model until it has produce again.");
         if (!regrow)
@@ -1198,6 +1191,14 @@ public sealed partial class PerennialCropsMod : Mod
         {
             ui.TextDisabled("Applies With Seedling Warning On");
         }
+        // Growth applies in every mode: after the mode-specific rows (1.6.3).
+        bool sync = crops.SyncGrowthTime;
+        Toggle(ui, _crops, "syncGrowthTime", "Sync Growth Time", sync, "Every planted crop and tree takes Growth Time to ripen. Off: each keeps the game's own growth time.");
+        TimeSlider(ui, _crops, "growthSeconds", "Growth Time", crops.GrowthSeconds, "From planting to ripe, before soil and world growth speed.");
+        if (!sync)
+        {
+            ui.TextDisabled("Applies With Sync Growth Time On");
+        }
         bool differs = _bootCrops != null && !SameCrops(_bootCrops, crops);
         if (serverCrops && (_serverCropsDiffer || differs))
         {
@@ -1209,14 +1210,14 @@ public sealed partial class PerennialCropsMod : Mod
             ui.Text(new Color(255, 190, 80, 255), "Restart The Game To Apply");
         }
 
-        ui.SectionDivider("Harvest");
+        ui.SectionDivider("Area Harvest");
         if (serverHarvest)
         {
             ServerNote(ui);
         }
         // One control for Area Harvest and Harvest Any Crop (1.6.2): both keys stay in the file, Off keeps Harvest Any Crop as it was.
         int areaHarvest = !harvest.AreaHarvest ? 0 : harvest.HarvestAnyCrop ? 2 : 1;
-        int pickedHarvest = Choice(ui, _harvest, "areaHarvest", "Area Harvest", areaHarvest, AreaHarvestLabels,
+        int pickedHarvest = Choice(ui, _harvest, "areaHarvest", null, areaHarvest, AreaHarvestLabels,
             "Harvesting a planted crop by hand also harvests the ripe ones around it.\nSame Kind: only crops of the kind you harvested.\nAny Crop: every ripe planted crop around.");
         if (pickedHarvest != areaHarvest)
         {
@@ -1246,11 +1247,11 @@ public sealed partial class PerennialCropsMod : Mod
     /// <summary>Area Planting: the player's own settings (each player's game keeps its own).</summary>
     private void DrawPlanting(UiDraw ui, PlantingSettings planting)
     {
-        ui.SectionDivider("Planting");
+        ui.SectionDivider("Area Planting");
         // One control for Area Planting and its Mode (1.6.2): both keys stay in the file, so Off keeps the pattern and Toggle Area Planting brings it back.
         int mode = Math.Clamp((int)planting.PlantingMode, 0, PlantingModeLabels.Length - 1);
         int areaPlanting = planting.AreaPlanting ? mode + 1 : 0;
-        int pickedPlanting = Choice(ui, _planting, "areaPlanting", "Area Planting", areaPlanting, AreaPlantingLabels,
+        int pickedPlanting = Choice(ui, _planting, "areaPlanting", null, areaPlanting, AreaPlantingLabels,
             "Planting a seedling by hand also plants the spots around it.\nGrid: Grid Width x Grid Length around the seedling.\nRow: Row Length the way you look.\n"
             + "Fill Plot: the connected spots of the same soil, up to Max Plants.");
         if (pickedPlanting != areaPlanting)
@@ -1306,7 +1307,7 @@ public sealed partial class PerennialCropsMod : Mod
         ui.SectionDivider("Seedlings");
         // One control for both sources (1.6.2): Linked Chests includes Base Storage.
         int sources = planting.PlantFromLinkedChests ? 2 : planting.PlantFromBaseStorage ? 1 : 0;
-        int pickedSources = Choice(ui, _planting, "plantFromLinkedChests", "Sources", sources, SeedlingSourceLabels,
+        int pickedSources = Choice(ui, _planting, "plantFromLinkedChests", null, sources, SeedlingSourceLabels,
             "Where Replant mode and Area Planting look for seedlings once your backpack runs out.\nOff: your backpack only.\n"
             + "Base Storage: then the storage of the base you harvest or plant in.\nLinked Chests: then your Streamlined Logistics linked chests, then base storage.");
         if (pickedSources != sources)
@@ -1314,6 +1315,7 @@ public sealed partial class PerennialCropsMod : Mod
             Change(_planting, "plantFromLinkedChests", pickedSources == 2);
             Change(_planting, "plantFromBaseStorage", pickedSources != 0);
         }
+        ui.TextDisabled("Sources After Your Backpack");
         Toggle(ui, _planting, "seedlingToasts", "Seedling Toasts", planting.SeedlingToasts, "After Replant mode or Area Planting uses your seedlings, a notification says which, how many, and how many you have left.");
     }
 
@@ -1329,7 +1331,7 @@ public sealed partial class PerennialCropsMod : Mod
 
     /// <summary>A multi-state switch: every choice in view as a row of buttons, the chosen one in the game's gold-trimmed stone, then the label.
     /// Returns the index picked this frame, else <paramref name="current"/>; the caller writes the keys behind it.</summary>
-    private static int Choice(UiDraw ui, ConfigFile? file, string key, string label, int current, string[] labels, string tip)
+    private static int Choice(UiDraw ui, ConfigFile? file, string key, string? label, int current, string[] labels, string tip)
     {
         bool disabled = file?.IsFromServer(key) == true;
         int picked = current;
@@ -1349,9 +1351,13 @@ public sealed partial class PerennialCropsMod : Mod
             }
             ui.Tooltip(tip);
         }
-        ui.SameLine(0f, 10f * scale);
-        ui.Text(label);
-        ui.Tooltip(tip);
+        // No label where the section's header already says what the choice is (1.6.3).
+        if (!string.IsNullOrEmpty(label))
+        {
+            ui.SameLine(0f, 10f * scale);
+            ui.Text(label);
+            ui.Tooltip(tip);
+        }
         return picked;
     }
 
@@ -1360,17 +1366,36 @@ public sealed partial class PerennialCropsMod : Mod
     private void TimeSlider(UiDraw ui, ConfigFile? file, string key, string label, int current, string tip)
     {
         float value = Shown(key, current);
-        bool changed = ui.ValueSlider(label, ref value, TimeScale, 1f, "%.0f s", OptionsFor(file, key));
+        bool changed = ui.ValueSlider($"##{key}", ref value, TimeScale, 1f, "%.0f s", SliderOptionsFor(file, key));
         Commit(ui, file, key, changed, value, v => (int)Math.Round(v));
         ui.Tooltip(tip);
+        SliderLabel(ui, label, tip);
     }
 
     private void Slider(UiDraw ui, ConfigFile? file, string key, string label, float current, float min, float max, float step, string format,
         Func<float, object> convert, string tip)
     {
         float value = Shown(key, current);
-        bool changed = ui.ValueSlider(label, ref value, min, max, step, format, OptionsFor(file, key));
+        bool changed = ui.ValueSlider($"##{key}", ref value, min, max, step, format, SliderOptionsFor(file, key));
         Commit(ui, file, key, changed, value, convert);
+        ui.Tooltip(tip);
+        SliderLabel(ui, label, tip);
+    }
+
+    // Sliders draw their name after the value, like the switches (1.6.3), at one width so every track starts and every name sits at
+    // the same x. The width (UI units) covers the whole slider: Kiln gives the track what the padding and the widest value text
+    // ("86400 s", about 71 units) leave, about 125 units here (its own is 142); wider pushes Harvest Area Size past the column's edge.
+    private const float SliderWidth = 225f;
+    private static readonly UiWidgetOptions SliderCompact = new() { Compact = true, Width = SliderWidth };
+    private static readonly UiWidgetOptions SliderCompactDisabled = new() { Compact = true, Disabled = true, Width = SliderWidth };
+
+    private static UiWidgetOptions SliderOptionsFor(ConfigFile? file, string key) =>
+        file?.IsFromServer(key) == true ? SliderCompactDisabled : SliderCompact;
+
+    private static void SliderLabel(UiDraw ui, string label, string tip)
+    {
+        ui.SameLine(0f, 10f * Math.Max(ui.Scale, 0.01f));
+        ui.Text(label);
         ui.Tooltip(tip);
     }
 

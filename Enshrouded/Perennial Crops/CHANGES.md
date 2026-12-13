@@ -363,3 +363,14 @@ Fuzen 13 Dec 2026, after a Nexus player found Crops Regrow and Auto Replant conf
 - **Linked Chests includes Base Storage**: `PlantingPrefsMessage.From` sends FromBaseStorage = base || linked.
 - Left out: Growth Time with a "Game Default" step and Seedling Warning with an "Off" step on Confirm Window. Kiln's `ValueSlider` always shows a number (format needs one float conversion), so the lowest step would read "0 s".
 - Not seen in game yet.
+
+## 1.6.3 (not uploaded)
+
+Fuzen 13 Dec 2026, window review of 1.6.2 (labels after the button rows overflowed the column).
+
+- `Choice` takes a null label: Mode, Area Harvest, Area Planting and Sources draw no label; the sections are now Crops, Area Harvest, Area Planting, Seedlings, and Sources gets a muted "Sources After Your Backpack" line under it.
+- Mod Enabled left out of the window (still a config key and in Kiln's menu).
+- Crops order: Mode, then the Regrow rows (Regrowth Time, Hide While Regrowing, hint), the Replant rows (Seedling Warning, Confirm Window, hint), then Sync Growth Time and Growth Time.
+- Sliders (`TimeSlider`, `Slider`) draw an id-only label (`##key`) at `SliderWidth` (225 UI units, the whole slider: Kiln fits the track to what padding and the widest value text leave, about 125 units for "86400 s"), then the name after it like the switches, so tracks and names line up. 300 would push Harvest Area Size (about 162 units) past the column edge. `Commit` still reads `ui.LastWidget` right after the slider.
+- Kept "Stop at Other Terrain" and "Applies In Grid and Row Modes": the shared DESIGN.md keeps minor words (at, and) lowercase.
+- Not seen in game yet.
