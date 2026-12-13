@@ -7,6 +7,13 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.6.2
+
+- **Unlinked chests renamed at a Quick Stack Station** (user report 13 Dec 2026). A station's deposit reads every chest of its base (`ReadBaseChests`: regular chests, and Magic chests with Receive Quick Stacking on), linked or not, and Auto-Name Chests named any default-named one. `Unnamed` is now set only when the chest is linked (`ChestRules.FindLink`), so Auto-Name renames linked chests only; the station still deposits into the others. G twice and Re-Sort only read linked chests, so nothing changes there. Settings tooltip, config comment and Nexus page say "linked chest".
+
+> [!warning]
+> Not yet seen in game.
+
 ## 1.6.1
 
 - **Auto Salvage missed loot** (Fuzen 12-13 Dec 2026, first suspected Reward Overhaul's affixes). kiln.log 13 Dec 04:32-04:37 (Kiln 32.38): 9 imprinted pieces salvaged fine, then pieces "never found in the slot it was reported in" and takes refused with `SlotChanged` "the game would have taken from other slots; nothing taken" (kiln-items engine.cpp run_take rolls back when the game's remove touches another slot), while another mod (likely loot-leveler) took and gave arrow stacks several times a second; its own refused takes went through when sent again. Reward Overhaul only stores instance data and is not involved.

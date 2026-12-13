@@ -3348,7 +3348,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         SettingSlider(ui, "stationDepositSeconds", "Station Deposit Interval (s)", settings.StationDepositSeconds, ChestRules.MinStationDepositSeconds, ChestRules.MaxStationDepositSeconds,
             "How often Station Auto Deposit empties the stations.");
         SettingChoice(ui, "autoNameChests", "Auto-Name Chests", settings.AutoNameChests, ChestRules.AutoNameChoices,
-            "When Quick Deposit or Re-Sort finds no chest named for an item with room, the closest chest that still has its default name is named for it.\nChildren: its sub-category (Weapons). Parent: its group (Gear).");
+            "When Quick Deposit or Re-Sort finds no chest named for an item with room, the closest linked chest that still has its default name is named for it.\nChildren: its sub-category (Weapons). Parent: its group (Gear).");
         DrawRules(ui, salvage: false);
         ui.Separator("Salvage");
         SettingToggle(ui, "autoSalvage", "Auto Salvage", settings.AutoSalvage,
@@ -5283,7 +5283,9 @@ public sealed class StreamlinedLogisticsMod : Mod
                 Entity = container,
                 Label = name ?? (kind == ChestKind.Magic ? "Magic Chest" : "Chest"),
                 NameCategories = HandMadeBitsOfChestName(name),
-                Unnamed = name == null && Items.ContainerNamesAvailable,
+                // Auto-Name Chests names linked chests only (since 1.6.2): a Quick Stack Station also fills the base's unlinked
+                // chests, which keep their default name.
+                Unnamed = name == null && Items.ContainerNamesAvailable && ChestRules.FindLink(_state.Links, ToChestPosition(position)) >= 0,
                 SectionRanks = TreeSectionRanksOfChestName(name),
                 IsCatchAll = ChestRules.IsCatchAllName(name),
                 DistanceMeters = playerPlaced ? position.DistanceTo(playerPosition) : 0,

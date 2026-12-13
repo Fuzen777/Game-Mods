@@ -61,7 +61,7 @@ This is what all the sorting runs on : name a chest after a category (*Weapons
 - A specific name wins over a general one : *Weapons* fills before *Gear*, and *Gear* takes over once *Weapons* is full.
 - A chest named *All* takes whatever no other chest asks for.
 - A name starting with **--** keeps the mod out of that chest entirely.
-- **Auto-Name Chests** (optional) - when nothing has room for an item, the closest chest that still has its default name gets named for it.
+- **Auto-Name Chests** (optional) - when nothing has room for an item, the closest linked chest that still has its default name gets named for it.
 - The **Categories** tab shows which categories have a chest and how much room is left ; click one to light up its chests in the world. You can also create your own categories there and pick their items with **Choose Items**, from any item of the game, even ones you don’t have yet.
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Quick Deposit</span></span>**
@@ -103,7 +103,7 @@ Your backpack and the current base’s chests are always used first, and each of
 
 1. Load a world you host (single-player counts) and press **<span style="color: #3e9974">F2</span>**.
 2. In the **Chests** tab, tick the chests you want or press **Link Nearby Chests**. **Link Chest** in a chest’s own screen works too. Linking moves nothing. Only Magic Chests are offered by default ; **Link Regular Chests** in the settings adds the others.
-3. Name your chests from that same tab, or turn on **Auto-Name Chests** and leave a few unnamed ones around.
+3. Name your chests from that same tab, or turn on **Auto-Name Chests** and leave a few unnamed linked ones around.
 4. Press **Re-Sort Chests** once. From then on, Quick Deposit keeps everything in place.
 
 The key can be changed in the Keys tab of Kiln’s menu (**Open Streamlined Logistics**).
