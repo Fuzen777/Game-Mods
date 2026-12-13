@@ -186,6 +186,11 @@ public sealed class HarvestSettings
     public bool ProtectGrowingCrops { get; set; } = true;
 
     [Synced]
+    [ConfigKey("stopAtOtherTerrain")]
+    [Comment("Stop at Other Terrain. Area harvest stops where the ground changes (other soil, rock, a drop), so only the field you harvest in is taken, not one beyond it.")]
+    public bool StopAtOtherTerrain { get; set; } = true;
+
+    [Synced]
     [ConfigKey("areaSizeMeters")]
     [Comment("Harvest Area Size (m). Side length of the square around the crop you harvest.")]
     [Range(HarvestRules.MinAreaMeters, HarvestRules.MaxAreaMeters, 1)]

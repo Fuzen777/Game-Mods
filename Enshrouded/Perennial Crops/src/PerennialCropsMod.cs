@@ -237,6 +237,7 @@ public sealed partial class PerennialCropsMod : Mod
         _queuedAt.Clear();
         _hitPending.Clear();
         _hitAt.Clear();
+        _terrainJobs.Clear();
         _wildWatch.Clear();
         StopReplanting();
         ForgetReplants();
@@ -472,6 +473,7 @@ public sealed partial class PerennialCropsMod : Mod
         _queuedAt.Clear();
         _hitPending.Clear();
         _hitAt.Clear();
+        _terrainJobs.Clear();
         _wildWatch.Clear();
         _wildLines = 0;
         _verbSettled.Clear();
@@ -485,6 +487,7 @@ public sealed partial class PerennialCropsMod : Mod
 
     private void OnTick(in TickInfo _)
     {
+        StepTerrainJobs();
         SendPending();
         SendHits();
         StepWildWatch();
@@ -500,31 +503,50 @@ public sealed partial class PerennialCropsMod : Mod
         {
             _queuedAt.Remove(id);
         }
-        List<(EntityId Crop, uint Offer)> found = FindAround(trigger, triggerCrop, settings, out int regrowing, out int notOffered);
-        foreach ((EntityId crop, uint offer) in found)
+        List<(EntityId Crop, uint Offer, Point3 At)> found = FindAround(trigger, triggerCrop, settings, out int regrowing, out int notOffered);
+        foreach ((EntityId crop, uint _, Point3 _) in found)
         {
+            // Claimed while Stop at Other Terrain reads the ground, so another harvest close by doesn't send them twice.
             _queuedAt[crop.Value] = now;
-            if (skipReplant)
-            {
-                _skipReplant[crop.Value] = now;
-            }
-            _pending.Enqueue((player, crop, offer, lootAll));
         }
-        int queued = found.Count;
-        if (_harvestLines < MaxDiagnosticLines && (queued > 0 || regrowing > 0 || notOffered > 0))
+        WithinTerrain(settings, triggerCrop.Position, found.Select(f => f.At).ToList(), HarvestTerrain.CropLinkMeters, kept =>
         {
-            _harvestLines++;
-            string which = settings.HarvestAnyCrop ? "ripe crop(s)" : "ripe crop(s) of the same kind";
-            double areaMeters = HarvestRules.AreaMeters(settings.AreaSizeMeters);
-            Log.Info($"player {player.Value} harvested {triggerCrop.TemplateName}: {queued} more {which} in the {areaMeters:0.#} m square sent for harvest ({regrowing} regrowing, {notOffered} with no harvest offered)");
-        }
+            long at = Environment.TickCount64;
+            var keep = kept == null ? null : new HashSet<int>(kept);
+            int queued = 0;
+            for (int i = 0; i < found.Count; i++)
+            {
+                (EntityId crop, uint offer, Point3 _) = found[i];
+                if (keep != null && !keep.Contains(i))
+                {
+                    _queuedAt.Remove(crop.Value);
+                    continue;
+                }
+                queued++;
+                _queuedAt[crop.Value] = at;
+                if (skipReplant)
+                {
+                    _skipReplant[crop.Value] = at;
+                }
+                _pending.Enqueue((player, crop, offer, lootAll));
+            }
+            int beyond = found.Count - queued;
+            if (_harvestLines < MaxDiagnosticLines && (queued > 0 || regrowing > 0 || notOffered > 0 || beyond > 0))
+            {
+                _harvestLines++;
+                string which = settings.HarvestAnyCrop ? "ripe crop(s)" : "ripe crop(s) of the same kind";
+                double areaMeters = HarvestRules.AreaMeters(settings.AreaSizeMeters);
+                Log.Info($"player {player.Value} harvested {triggerCrop.TemplateName}: {queued} more {which} in the {areaMeters:0.#} m square sent for harvest ({regrowing} regrowing, {notOffered} with no harvest offered, {beyond} beyond other terrain)");
+            }
+            SendPending();
+        });
     }
 
     /// <summary>The ripe planted crops around a harvested one that area harvest takes (not already queued), with their loot offers. Changes
     /// nothing: Seedling Warning counts them before the harvest happens.</summary>
-    private List<(EntityId Crop, uint Offer)> FindAround(EntityId trigger, EntityInfo triggerCrop, HarvestSettings settings, out int regrowing, out int notOffered)
+    private List<(EntityId Crop, uint Offer, Point3 At)> FindAround(EntityId trigger, EntityInfo triggerCrop, HarvestSettings settings, out int regrowing, out int notOffered)
     {
-        var takes = new List<(EntityId Crop, uint Offer)>();
+        var takes = new List<(EntityId Crop, uint Offer, Point3 At)>();
         regrowing = 0;
         notOffered = 0;
         double areaMeters = HarvestRules.AreaMeters(settings.AreaSizeMeters);
@@ -561,9 +583,68 @@ public sealed partial class PerennialCropsMod : Mod
                 regrowing++;
                 continue;
             }
-            takes.Add((candidate, offer.offerId));
+            takes.Add((candidate, offer.offerId, ToPoint(crop.Position)));
         }
         return takes;
+    }
+
+    // ---- Stop at Other Terrain (1.7.0) ----------------------------------------------------------------------------------------
+
+    // How many steps area harvest may wait for the ground query's budget before it takes the whole square, as before the setting.
+    private const int TerrainSteps = 60;
+
+    private sealed class TerrainJob(Point3 origin, IReadOnlyList<Point3> crops, double link, Action<IReadOnlyList<int>?> done)
+    {
+        public Point3 Origin { get; } = origin;
+        public IReadOnlyList<Point3> Crops { get; } = crops;
+        public double Link { get; } = link;
+        public Action<IReadOnlyList<int>?> Done { get; } = done;
+        public int Steps { get; set; }
+    }
+
+    private readonly List<TerrainJob> _terrainJobs = new List<TerrainJob>();
+
+    private static Point3 ToPoint(WorldPosition p) => new Point3(p.X, p.Y, p.Z);
+
+    /// <summary>Calls <paramref name="done"/> with the indexes of <paramref name="crops"/> reached from <paramref name="origin"/> without crossing
+    /// other terrain, now or over the next steps (the ground query has a budget per step); with null (every crop) when Stop at Other Terrain is
+    /// off, the ground can't be read, or it isn't read in time.</summary>
+    private void WithinTerrain(HarvestSettings settings, WorldPosition origin, IReadOnlyList<Point3> crops, double link, Action<IReadOnlyList<int>?> done)
+    {
+        if (!settings.StopAtOtherTerrain || crops.Count == 0 || !Capabilities.Is("queries.ground"))
+        {
+            done(null);
+            return;
+        }
+        var job = new TerrainJob(ToPoint(origin), crops, link, done);
+        if (!StepTerrain(job))
+        {
+            _terrainJobs.Add(job);
+        }
+    }
+
+    /// <summary>True once the job is done (its callback called).</summary>
+    private bool StepTerrain(TerrainJob job)
+    {
+        TerrainAnswer answer = HarvestTerrain.Reachable(job.Origin, job.Crops, job.Link, new ServerPlantingWorld(this, ""));
+        if (answer.Pending && ++job.Steps < TerrainSteps)
+        {
+            return false;
+        }
+        if (answer.Pending)
+        {
+            Log.Info($"area harvest: the ground wasn't read in time, so stop at other terrain didn't apply ({job.Crops.Count} crop(s) around)");
+        }
+        job.Done(answer.Pending || answer.Unjudged ? null : answer.Reached);
+        return true;
+    }
+
+    private void StepTerrainJobs()
+    {
+        if (_terrainJobs.Count > 0)
+        {
+            _terrainJobs.RemoveAll(StepTerrain);
+        }
     }
 
     private void SendPending()
@@ -982,7 +1063,7 @@ public sealed partial class PerennialCropsMod : Mod
         {
             return;
         }
-        var plants = new List<(EntityId Root, string Stage)>();
+        var plants = new List<(EntityId Root, Point3 At)>();
         bool planted = false;
         foreach (EntityId candidate in found.Entities)
         {
@@ -1006,7 +1087,7 @@ public sealed partial class PerennialCropsMod : Mod
             if (target.TemplateName == stage && !_hitAt.ContainsKey(target.Target.Value)
                 && HarvestRules.TakesHit(harvestedInfo.TemplateName, stage, _hitStages, settings.HarvestAnyCrop, settings.FellTrees))
             {
-                plants.Add((candidate, stage));
+                plants.Add((candidate, ToPoint(info.Position)));
             }
         }
         if (!planted)
@@ -1014,16 +1095,26 @@ public sealed partial class PerennialCropsMod : Mod
             // A wild plant of the same kind: area harvest is for planted ones only.
             return;
         }
-        foreach ((EntityId root, string _) in plants)
+        double link = _hitStages.TryGetValue(harvestedInfo.TemplateName!, out bool tree) && tree ? HarvestTerrain.TreeLinkMeters : HarvestTerrain.CropLinkMeters;
+        WithinTerrain(settings, center, plants.Select(p => p.At).ToList(), link, kept =>
         {
-            _hitPending.Enqueue((player, root));
-        }
-        if (_hitLines < MaxDiagnosticLines)
-        {
-            _hitLines++;
-            string which = settings.HarvestAnyCrop ? "ripe planted plant(s)" : "ripe planted plant(s) of the same kind";
-            Log.Info($"player {player.Value} harvested {harvestedInfo.TemplateName}: {plants.Count} more {which} in the {areaMeters:0.#} m square sent for a harvesting hit");
-        }
+            var keep = kept == null ? null : new HashSet<int>(kept);
+            int sent = 0;
+            for (int i = 0; i < plants.Count; i++)
+            {
+                if (keep == null || keep.Contains(i))
+                {
+                    sent++;
+                    _hitPending.Enqueue((player, plants[i].Root));
+                }
+            }
+            if (_hitLines < MaxDiagnosticLines)
+            {
+                _hitLines++;
+                string which = settings.HarvestAnyCrop ? "ripe planted plant(s)" : "ripe planted plant(s) of the same kind";
+                Log.Info($"player {player.Value} harvested {harvestedInfo.TemplateName}: {sent} more {which} in the {areaMeters:0.#} m square sent for a harvesting hit ({plants.Count - sent} beyond other terrain)");
+            }
+        });
     }
 
     private void SendHits()
@@ -1232,6 +1323,7 @@ public sealed partial class PerennialCropsMod : Mod
         Toggle(ui, _harvest, "hitPlants", "Hit Plants (Experimental)", harvest.HitPlants, "Harvesting a planted Aloe, cactus, yucca, bush or bamboo with a hit also hits the ripe ones around it.");
         Toggle(ui, _harvest, "fellTrees", "Fell Trees (Experimental)", harvest.FellTrees, "Felling a planted tree also fells the grown planted trees around it.");
         Toggle(ui, _harvest, "protectGrowingCrops", "Protect Growing Crops", harvest.ProtectGrowingCrops, "Other mods (Kiln Auto Loot, area harvest mods) can't harvest a planted crop before it is ripe, which would destroy it. Your own hand harvest still can.");
+        Toggle(ui, _harvest, "stopAtOtherTerrain", "Stop at Other Terrain", harvest.StopAtOtherTerrain, "Area harvest stops where the ground changes (other soil, rock, a drop), so only the field you harvest in is taken, not one beyond it.", inactive: !harvest.AreaHarvest);
         Slider(ui, _harvest, "areaSizeMeters", "Harvest Area Size", (float)HarvestRules.AreaMeters(harvest.AreaSizeMeters),
             (float)HarvestRules.MinAreaMeters, (float)HarvestRules.MaxAreaMeters, 1f, "%.0f m", v => (double)v, "Side length of the square around the crop you harvest.");
 

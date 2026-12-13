@@ -52,6 +52,7 @@ These settings are read when the game starts, so a change applies at the next st
 The vanilla game makes you harvest every plant one by one, and Area Harvest left out a fair share of crops (trees, mushrooms…), so Perennial Crops has its own. Harvest one crop by hand and the ripe ones of the same kind around it get harvested too, in a 30 m square by default.
 
 - **Area Harvest** - Same Kind (default), Any Crop to take every ripe crop in the square whatever its kind, or Off.
+- **Stop at Other Terrain** (on by default) - stops where the ground changes, so only the field you harvest in is taken.
 - **Harvest Area Size** - from 1 to 100 m.
 
 It only works in a world you host.

@@ -422,7 +422,15 @@ public sealed partial class PerennialCropsMod
         {
             return Array.Empty<EntityId>();
         }
-        return FindAround(trigger, crop, settings, out _, out _).Select(found => found.Crop);
+        List<(EntityId Crop, uint Offer, Point3 At)> found = FindAround(trigger, crop, settings, out _, out _);
+        if (!settings.StopAtOtherTerrain || found.Count == 0 || !Capabilities.Is("queries.ground"))
+        {
+            return found.Select(f => f.Crop);
+        }
+        // Counted now, before the harvest: what the ground query can't answer this step counts (a warning too many rather than one missed).
+        TerrainAnswer answer = HarvestTerrain.Reachable(ToPoint(crop.Position), found.Select(f => f.At).ToList(), HarvestTerrain.CropLinkMeters,
+            new ServerPlantingWorld(this, ""));
+        return answer.Pending || answer.Unjudged ? found.Select(f => f.Crop) : answer.Reached.Select(i => found[i].Crop);
     }
 
     /// <summary>Streamlined Logistics' count: "id;count,count,..." (linked chests, in the order asked).</summary>

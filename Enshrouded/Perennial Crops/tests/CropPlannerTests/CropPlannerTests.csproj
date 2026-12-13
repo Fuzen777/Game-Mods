@@ -13,6 +13,7 @@
     <Compile Include="..\..\src\CropPlanner.cs" Link="CropPlanner.cs" />
     <Compile Include="..\..\src\HarvestRules.cs" Link="HarvestRules.cs" />
     <Compile Include="..\..\src\AreaPlanner.cs" Link="AreaPlanner.cs" />
+    <Compile Include="..\..\src\HarvestTerrain.cs" Link="HarvestTerrain.cs" />
     <None Include="snapshot_reader.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

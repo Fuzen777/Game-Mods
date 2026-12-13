@@ -367,6 +367,36 @@ foreach (int budget in new[] { int.MaxValue, 20 })
     Check(bedPlan.Spots.All(s => InBed(s.Position)), $"fill plot: nothing on the stone border{how}");
 }
 
+// Stop at Other Terrain for area harvest: two fields of crops 1 m apart, split by a 2 m rock strip, then a field with a 1.5 m step; only the crops
+// reached from the harvested one count, also when the ground query answers only 20 spots a step.
+var harvested = new Point3(100.25, 50, 200.25);
+List<Point3> FieldCrops(IEnumerable<double> xs, IEnumerable<double> zs, Func<double, double> height) =>
+    xs.SelectMany(x => zs.Select(z => new Point3(x, height(x), z))).Where(c => c.X != harvested.X || c.Z != harvested.Z).ToList();
+double[] fieldXs = { 98.25, 99.25, 100.25, 101.25, 102.25 };
+var splitCrops = FieldCrops(fieldXs, new[] { 198.25, 199.25, 200.25, 201.25, 202.25, 205.25, 206.25, 207.25 }, _ => 50);
+foreach (int budget in new[] { int.MaxValue, 20 })
+{
+    var rockStrip = new FakeWorld(_ => 50, p => p.Z > 203.0 && p.Z < 205.0 ? 3u : 41u) { Budget = budget };
+    TerrainAnswer split;
+    int steps = 0;
+    do
+    {
+        rockStrip.NextStep();
+        split = HarvestTerrain.Reachable(harvested, splitCrops, HarvestTerrain.CropLinkMeters, rockStrip);
+    }
+    while (split.Pending && ++steps < 200);
+    string how = budget == int.MaxValue ? "" : $" (20 rays a step, {steps + 1} steps)";
+    Check(!split.Pending && split.Reached.Count == 24 && split.Reached.All(i => splitCrops[i].Z < 203.0),
+        $"harvest stop at other terrain: only the field harvested in, not the one beyond the rock{how} (got {split.Reached.Count})");
+}
+var stepCrops = FieldCrops(new[] { 98.25, 99.25, 100.25, 101.25, 102.25, 103.25, 104.25 }, new[] { 199.25, 200.25, 201.25 }, x => x > 103.0 ? 51.5 : 50);
+TerrainAnswer stepped = HarvestTerrain.Reachable(harvested, stepCrops, HarvestTerrain.CropLinkMeters, new FakeWorld(p => p.X > 103.0 ? 51.5 : 50, _ => 41u));
+Check(stepped.Reached.Count == 14 && stepped.Reached.All(i => stepCrops[i].X < 103.0), $"harvest stop at other terrain: a 1.5 m step ends the field (got {stepped.Reached.Count})");
+var gentle = HarvestTerrain.Reachable(harvested, stepCrops, HarvestTerrain.CropLinkMeters, new FakeWorld(p => 50 + (p.X - 98) * 0.3, _ => 41u));
+Check(gentle.Reached.Count == stepCrops.Count, "harvest stop at other terrain: a field on a slope stays one field");
+var noGround = HarvestTerrain.Reachable(harvested, splitCrops, HarvestTerrain.CropLinkMeters, new FakeWorld(_ => 80, _ => 41u));
+Check(noGround.Unjudged && noGround.Reached.Count == splitCrops.Count, "harvest stop at other terrain: no ground under the harvested crop, every crop counts");
+
 // Seedling counts: a base storage chest Streamlined Logistics also counted as linked counts once.
 var linkedIds = SeedlingCount.ParseIds("1252, 1300");
 Check(linkedIds!.SetEquals(new uint[] { 1252, 1300 }) && SeedlingCount.ParseIds(null) == null && SeedlingCount.ParseIds("")!.Count == 0, "count-item's chest ids");
