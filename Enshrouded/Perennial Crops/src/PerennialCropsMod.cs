@@ -1461,6 +1461,7 @@ public sealed partial class PerennialCropsMod : Mod
         }
         Toggle(ui, _planting, "sameSoilOnly", "Same Soil Only", planting.SameSoilOnly, "Plants only on the soil the seedling you planted stands on.");
         Toggle(ui, _planting, "snapToRows", "Snap To Rows", planting.SnapToRows, "Aiming next to a planted crop lines the pattern, and the seedling you plant, up with its rows.");
+        Toggle(ui, _planting, "naturalPlanting", "Natural Planting", planting.NaturalPlanting, "Each plant is nudged a little off the grid, like planting by hand. The rows stay roughly aligned.");
         Toggle(ui, _planting, "showPreview", "Show Preview", planting.ShowPreview, "Marks the spots on the ground while you hold a seedling: green planted, yellow beyond your seedlings, red blocked.");
         bool grid = plantingOn && current == PlantingMode.Grid;
         bool row = plantingOn && current == PlantingMode.Row;

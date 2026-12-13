@@ -487,6 +487,40 @@ Check(PlantingConflicts.Find(id => id == "embervale-cultivation" ? "" : null) ==
 Check(PlantingConflicts.Mods.Select(m => m.Id).SequenceEqual(new[] { "embervale-cultivation", "multi-planter" }), "conflicts: the two known ids");
 Check(PlantingConflicts.Label("Embervale Cultivation") == "Area Planting Off: Embervale Cultivation Loaded", "conflicts: the toast");
 
+// 1.7.4: Natural Planting. Each spot but the planted one moves off the lattice by up to 20% of the spacing (less near the clearance), the same
+// way every time for the same lattice point, before it is judged; off, the layout is unchanged.
+var naturalPattern = pattern with { GridWidth = 7, GridLength = 7, NaturalPlanting = true };
+PlantingPlan naturalA = AreaPlanner.Plan(hand, naturalPattern, open, flat);
+PlantingPlan naturalB = AreaPlanner.Plan(new Point3(100.1, 50, 200.4), naturalPattern, open, new FakeWorld(_ => 50, _ => 41u));
+Check(naturalA.Spots.Select(s => s.Position).SequenceEqual(naturalB.Spots.Select(s => s.Position)), "natural planting: the same spots for the same lattice (preview and server agree, no shimmer within a voxel)");
+PlantingPlan latticeOnly = AreaPlanner.Plan(hand, naturalPattern with { NaturalPlanting = false }, open, flat);
+Check(latticeOnly.Spots.Select(s => s.Position).SequenceEqual(AreaPlanner.Plan(hand, pattern with { GridWidth = 7, GridLength = 7 }, open, flat).Spots.Select(s => s.Position))
+      && latticeOnly.Spots.All(s => Math.Abs((s.Position.X - hand.X) % 1.0) < 1e-9 && Math.Abs((s.Position.Z - hand.Z) % 1.0) < 1e-9), "natural planting off: the lattice as before");
+double naturalLimit = AreaPlanner.NaturalOffsetLimit(1.0, 0.75);
+Check(Math.Abs(naturalLimit - 0.125) < 1e-12 && AreaPlanner.NaturalOffsetLimit(4.0, 0.75) == 0.8 && AreaPlanner.NaturalOffsetLimit(0.75, 0.75) == 0
+      && AreaPlanner.NaturalOffsetLimit(1.0, 2.0) == 0, "natural planting: 20% of the spacing, less near the clearance, none at it");
+var latticeAll = latticeOnly.Spots.Select(s => s.Position).ToList();
+var movedAll = naturalA.Spots.Select(s => s.Position).ToList();
+Check(naturalA.Spots.Count == 48 && naturalA.ToPlant.Count() == 48, $"natural planting: every spot still planted on flat ground (got {naturalA.ToPlant.Count()})");
+var naturalSet = naturalA.Spots.Select(s => s.Position).Append(naturalA.Hand).ToList();
+double closest = naturalSet.SelectMany((p, i) => naturalSet.Skip(i + 1).Select(q => p.HorizontalDistance(q))).Min();
+Check(closest >= 0.75 - 1e-9, $"natural planting: no two plants closer than the game's clearance (closest {closest:0.###} m)");
+Check(naturalA.Spots.All(s => latticeAll.Any(l => l.HorizontalDistance(s.Position) <= naturalLimit + 1e-9)) && naturalA.Spots.Count(s => !latticeAll.Contains(s.Position)) > 40,
+    "natural planting: each spot within its limit of a lattice point, nearly all moved");
+PlantingPlan naturalTrees = AreaPlanner.Plan(hand, naturalPattern with { Spacing = 4.0 }, open, flat);
+Check(naturalTrees.Spots.Any(s => Math.Abs(s.Position.X - hand.X) % 4.0 > 0.2) && naturalTrees.Spots.All(s => naturalTrees.Spots.All(o => o == s || o.Position.HorizontalDistance(s.Position) >= 4.0 * 0.6 - 1e-9)),
+    "natural planting: trees move up to 0.8 m, never closer than 60% of their spacing");
+Check(AreaPlanner.Plan(hand, naturalPattern with { Spacing = 0.75 }, open, flat).Spots.Select(s => s.Position).SequenceEqual(AreaPlanner.Plan(hand, pattern with { GridWidth = 7, GridLength = 7, Spacing = 0.75 }, open, flat).Spots.Select(s => s.Position)),
+    "natural planting at the minimum spacing: no room, nothing moves");
+PlantingPlan naturalBush = AreaPlanner.Plan(hand, naturalPattern with { Spacing = 1.0, Footprint = 1.0 }, open, flat);
+Check(naturalBush.Spots.Select(s => s.Position).SequenceEqual(AreaPlanner.Plan(hand, pattern with { GridWidth = 7, GridLength = 7, Footprint = 1.0 }, open, flat).Spots.Select(s => s.Position)),
+    "natural planting: a 1 m bush at 1 m spacing has no room to move");
+Check(naturalA.Hand == latticeOnly.Hand && naturalA.HandState == SpotState.Plant, "natural planting: the seedling planted by hand never moves");
+var naturalBed = new FakeWorld(_ => 50, p => InBed(p) ? 41u : InBorder(p) ? 7u : 3u);
+PlantingPlan naturalFill = AreaPlanner.Plan(bedHand, bedPattern with { NaturalPlanting = true }, open, naturalBed);
+Check(naturalFill.ToPlant.All(s => InBed(s.Position)) && naturalFill.ToPlant.Count() >= 85 && naturalFill.Spots.All(s => s.State != SpotState.Plant || InBed(s.Position)),
+    $"natural planting with Fill Plot: moved spots are judged where they land, none on the border (got {naturalFill.ToPlant.Count()})");
+
 // Seedling counts: a base storage chest Streamlined Logistics also counted as linked counts once.
 var linkedIds = SeedlingCount.ParseIds("1252, 1300");
 Check(linkedIds!.SetEquals(new uint[] { 1252, 1300 }) && SeedlingCount.ParseIds(null) == null && SeedlingCount.ParseIds("")!.Count == 0, "count-item's chest ids");

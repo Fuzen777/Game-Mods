@@ -14,7 +14,7 @@ namespace PerennialCrops;
 /// <summary>Player to server: the player's Area Planting settings (sent when they change and when the game joins a server).</summary>
 internal sealed record PlantingPrefsMessage(bool Enabled, byte Mode, byte GridWidth, byte GridLength, byte RowLength, byte MaxPlants, float CropSpacing,
     float TreeSpacing, bool SameSoilOnly, bool SnapToRows, bool FromLinkedChests, bool FromBaseStorage = true, bool SeedlingToasts = true,
-    bool StopAtOtherTerrain = true, bool AllowCloserThanVanilla = false, uint MaxPlantsWide = 0) : INetMessage<PlantingPrefsMessage>
+    bool StopAtOtherTerrain = true, bool AllowCloserThanVanilla = false, uint MaxPlantsWide = 0, bool NaturalPlanting = false) : INetMessage<PlantingPrefsMessage>
 {
     public static readonly PlantingPrefsMessage Defaults = From(new PlantingSettings());
 
@@ -24,7 +24,7 @@ internal sealed record PlantingPrefsMessage(bool Enabled, byte Mode, byte GridWi
         (float)AreaPlanner.ClampSpacing(s.CropSpacing), (float)AreaPlanner.ClampSpacing(s.TreeSpacing), s.SameSoilOnly, s.SnapToRows, s.PlantFromLinkedChests,
         // Seedling Sources (1.6.2): Linked Chests includes Base Storage.
         s.PlantFromBaseStorage || s.PlantFromLinkedChests, s.SeedlingToasts, s.StopAtOtherTerrain, s.AllowCloserThanVanilla,
-        (uint)Math.Clamp(s.MaxPlants, AreaPlanner.MinPlants, AreaPlanner.MaxPlantsLimit));
+        (uint)Math.Clamp(s.MaxPlants, AreaPlanner.MinPlants, AreaPlanner.MaxPlantsLimit), s.NaturalPlanting);
 
     /// <summary>Max Plants: the wide value (1.5.7, up to 500), else the byte an older game sent.</summary>
     public int MaxPlantsValue => MaxPlantsWide > 0 ? (int)Math.Min(MaxPlantsWide, (uint)AreaPlanner.MaxPlantsLimit) : MaxPlants;
@@ -36,15 +36,17 @@ internal sealed record PlantingPrefsMessage(bool Enabled, byte Mode, byte GridWi
         StopAtOtherTerrain = StopAtOtherTerrain,
         AllowCloserThanVanilla = AllowCloserThanVanilla,
         Footprint = footprint,
+        NaturalPlanting = NaturalPlanting,
     };
 
     public void Encode(NetWriter w) => w.Bool(Enabled).Byte(Mode).Byte(GridWidth).Byte(GridLength).Byte(RowLength).Byte(MaxPlants).Single(CropSpacing)
-        .Single(TreeSpacing).Bool(SameSoilOnly).Bool(SnapToRows).Bool(FromLinkedChests).Bool(FromBaseStorage).Bool(SeedlingToasts).Bool(StopAtOtherTerrain).Bool(AllowCloserThanVanilla).UInt32(MaxPlantsWide);
+        .Single(TreeSpacing).Bool(SameSoilOnly).Bool(SnapToRows).Bool(FromLinkedChests).Bool(FromBaseStorage).Bool(SeedlingToasts).Bool(StopAtOtherTerrain).Bool(AllowCloserThanVanilla).UInt32(MaxPlantsWide)
+        .Bool(NaturalPlanting);
 
-    // 1.4.10 added FromBaseStorage, 1.4.12 SeedlingToasts, 1.5.3 StopAtOtherTerrain, 1.5.6 AllowCloserThanVanilla, 1.5.7 MaxPlantsWide (Max Plants past a byte), each last, so the channel
-    // stays v1: an older game's message ends before it (on by default, AllowCloserThanVanilla off).
+    // 1.4.10 added FromBaseStorage, 1.4.12 SeedlingToasts, 1.5.3 StopAtOtherTerrain, 1.5.6 AllowCloserThanVanilla, 1.5.7 MaxPlantsWide (Max Plants past a byte), 1.7.4 NaturalPlanting,
+    // each last, so the channel stays v1: an older game's message ends before it (on by default; AllowCloserThanVanilla and NaturalPlanting off).
     public static PlantingPrefsMessage Decode(ref NetReader r) => new(r.Bool(), r.Byte(), r.Byte(), r.Byte(), r.Byte(), r.Byte(), r.Single(), r.Single(),
-        r.Bool(), r.Bool(), r.Bool(), r.End || r.Bool(), r.End || r.Bool(), r.End || r.Bool(), !r.End && r.Bool(), r.End ? 0u : r.UInt32());
+        r.Bool(), r.Bool(), r.Bool(), r.End || r.Bool(), r.End || r.Bool(), r.End || r.Bool(), !r.End && r.Bool(), r.End ? 0u : r.UInt32(), !r.End && r.Bool());
 }
 
 /// <summary>Player to server: the player pressed place with a seedling at this spot (the building cursor's target, else the crosshair). The server

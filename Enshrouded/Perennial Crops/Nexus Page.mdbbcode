@@ -76,6 +76,7 @@ Planting a whole field one seedling at a time gets old fast. Plant one by hand a
 - **Sources** - where seedlings come from once your backpack runs out : Linked Chests (then base storage), Base Storage only, or Off for your backpack only.
 - **Crop Spacing** and **Tree Spacing** - 1 m between crops, 4 m between tree saplings so they have room to grow. A plant that needs more room than that, like a berry bush or a yucca, gets the room the game gives it when you plant it by hand.
 - **Snap To Rows** - aim next to a crop you already planted and everything lines up with its rows, the seedling in your hand included.
+- **Natural Planting** (off by default) - each plant gets nudged a little off the grid, like planting by hand. The rows still roughly line up, they just stop looking like they were laid out with a ruler.
 - **Show Preview** - while you hold a seedling, its spots show on the ground : green gets planted, yellow is more than the seedlings you have, red is blocked.
 
 Uneven beds work too : each seedling sits on the ground at its own spot, and spots that are already planted, more than a metre up or down, on a slope too steep for a seedling, or on other soil get skipped. **Toggle Area Planting**, **Next Planting Mode**, **Toggle Auto Replant** and **Toggle Area Harvest** have no key by default ; you can bind them in the Keys tab of Kiln’s menu.
