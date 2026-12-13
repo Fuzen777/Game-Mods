@@ -456,3 +456,13 @@ Fuzen 13 Dec 2026: a Natural Planting toggle, each crop on the grid at a random 
 - Tests: same spots for the same lattice (two aims in one voxel), off leaves the lattice unchanged, the limit math, every spot within its limit and nearly all moved, no two plants closer than 0.75 m in a 7 x 7 grid, trees at 4 m, no movement at the minimum spacing or for a 1 m bush at 1 m, the planted spot never moves, Fill Plot judges moved spots where they land.
 - Nexus page: a Natural Planting line in Area Planting.
 - Not seen in game yet.
+
+## 1.7.5
+
+Fuzen 14 Dec 2026: in live Mode (1.7.1 and later), harvesting the game's own perennial trees (banana, coconut and the like) made them look like they regrow instead of just being harvested as in the game.
+
+- **Cause**: since 1.7.1 `OnBoot` plans with `regrow: true` in every Mode, so the boot patch on the game's 5 perennial ripe stages (`..._PlayerPlanted_Refill`: 4 components copied for Hide While Regrowing, plus `InteractionLootRefill.waitTime` = Regrowth Time) was staged in Replant and Off too (1.7.1 noted it as a known change). A harvested banana or coconut tree then hid its ripe model, the whole tree, until it refilled, and came back as if it had regrown. kiln.log of 14 Dec, Mode Replant: the hazelnut, date palm, banana, coconut and coffee stages each patched with the empty toggle and a 600 s wait; the mod never removed or replanted one (no remove line for them), so the hiding was the only change left.
+- **Fix** (`CropPlanner.Plan`): a ripe stage that already has its own `InteractionLootRefill` gets no template patch at all, in any Mode. It stays in `PerennialStages` (area harvest takes it, as before) and in `RefillWaits`, so `StepRefillWaits` still sets Regrowth Time on it while playing in Regrow mode and the game's own regrowth in Replant and Off.
+- **Changed in Regrow mode**: the game's perennials no longer hide while regrowing (the hide toggle is a boot patch and can't follow a live Mode). Hide While Regrowing applies to the 39 crops this mod makes perennial; its config comment says so.
+- 108 boot templates become 103.
+- Tests: no patch on any of the 5 game perennials, each still in `PerennialStages` and `RefillWaits`.

@@ -280,14 +280,14 @@ public static class CropPlanner
             }
             if (nativeRefill != null)
             {
-                var stagePatch = new TemplatePatch(KeyFor("refill", stageName), stage.ResourceId, stageName);
-                stagePatch.Set["InteractionLootRefill.waitTime.value"] = Nanoseconds(regrowthSeconds);
-                AddEmptyToggle(stagePatch, chest, invertToggle);
-                plan.Patches.Add(stagePatch);
+                // 1.7.5: no boot patch on the game's own perennials. Mode is live since 1.7.1, so a boot patch applied in every Mode: Hide While
+                // Regrowing hid a harvested banana or coconut tree in Replant and Off, which looked like the tree regrowing. Their regrowth time
+                // is set while playing only (Regrowth Time in Regrow mode, the game's own otherwise), and they never hide.
                 plan.RefillWaits.Add(new RefillWait(stage.ResourceId, stageName, NativeSeconds(nativeRefill.Value, "waitTime")));
                 plan.AlreadyPerennial++;
                 plan.PerennialStages.Add(stageName);
-                plan.Report.Add($"PLANT {rootName}: {timing}; already perennial ({stageName}), regrowth {Seconds(regrowthSeconds)} (game: {Seconds(NativeSeconds(nativeRefill.Value, "waitTime"))})");
+                plan.Report.Add($"PLANT {rootName}: {timing}; already perennial ({stageName}), left to the game; regrowth {Seconds(regrowthSeconds)} in Regrow mode, "
+                    + $"the game's {Seconds(NativeSeconds(nativeRefill.Value, "waitTime"))} otherwise (set while playing)");
                 continue;
             }
             if (Component(stage.Value, "DestroyOnLoot") == null)

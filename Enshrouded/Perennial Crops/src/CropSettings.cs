@@ -45,7 +45,7 @@ public sealed class CropSettings
 
     [Synced]
     [ConfigKey("hideWhileRegrowing")]
-    [Comment("Hide While Regrowing. A harvested crop hides its ripe model until it has produce again (in Replant and Off, only the game's own perennials regrow). Applies at the next start of the game.")]
+    [Comment("Hide While Regrowing. A harvested crop hides its ripe model until it has produce again, in Regrow mode. The game's own perennials (banana, coconut, coffee, date palm, hazelnut) never hide. Applies at the next start of the game.")]
     [RequiresRestart]
     public bool HideWhileRegrowing { get; set; } = true;
 }

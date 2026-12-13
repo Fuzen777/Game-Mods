@@ -170,11 +170,17 @@ Check(ItemsOf(cabbage.TemplateName).Count == 1 && ItemsOf(cabbage.TemplateName)[
 // Red mushrooms give 1 to 2: the refill gives the highest.
 Check(Equals(Stage("T1_Plant_Growth_Mushroom_2_harvest").Set.GetValueOrDefault("InteractionLootRefill.items[0].maxCount"), 2L), "red mushrooms: 2 per regrowth");
 
-// The game's own perennials only get the regrowth time (and the hiding), nothing copied over their refill.
-TemplatePatch coffee = Stage("Scatter_Loot_Wetland_Coffeetree_d_fruits_harvest_Playerplanted_Refill");
-Check(!coffee.CopyComponents.ContainsKey("InteractionLootRefill") && Equals(coffee.Set.GetValueOrDefault("InteractionLootRefill.waitTime.value"), 600_000_000_000L),
-    "coffee: its own refill, at the regrowth time");
-Check(ItemsOf(coffee.TemplateName).Count == 0, "coffee: its produce untouched");
+// 1.7.5: the game's own perennials get no boot patch (no hiding, no wait time): Mode is live, so a boot patch applied in Replant and Off too.
+string[] gamePerennials =
+{
+    "Scatter_Loot_Wetland_Coffeetree_d_fruits_harvest_Playerplanted_Refill", "Scatter_Loot_Wetland_Above_Bananaplant_01_e_fruits_harvest_PlayerPlanted_Refill",
+    "Scatter_Loot_Wetland_Above_Coconutpalm_01_e_fruits_harvest_PlayerPlanted_Refill", "Scatter_Loot_Desert_Above_Datepalm_01_e_fruits_harvest_PlayerPlanted_Refill",
+    "Scatter_Loot_DeepWoods_Hazelnut_d_nuts_harvest_Playerplanted_Refill",
+};
+Check(gamePerennials.All(name => plan.Patches.All(p => p.TemplateName != name)), "the game's perennials: no template patch");
+Check(gamePerennials.All(name => plan.PerennialStages.Contains(name) && plan.RefillWaits.Any(w => w.TemplateName == name)),
+    "the game's perennials: still taken by area harvest, regrowth time set while playing");
+Check(ItemsOf(gamePerennials[0]).Count == 0, "coffee: its produce untouched");
 
 // Growth: strawberry has three stages of factor 1, so 600 s is 200 s per stage, with no random stretch.
 TemplatePatch strawberry = plan.Patches.Single(p => p.TemplateName == "T2_Plant_Growth_Strawberry");
