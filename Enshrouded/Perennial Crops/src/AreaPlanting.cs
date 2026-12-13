@@ -127,6 +127,8 @@ public sealed partial class PerennialCropsMod
     // Player's half (the game's main thread; the host's preview plans on the tick thread and hands its plan over).
     private KeyBinding? _plantingToggleKey;
     private KeyBinding? _plantingModeKey;
+    private KeyBinding? _autoReplantKey;
+    private KeyBinding? _areaHarvestKey;
     private WorldFaceBatch? _previewFaces;
     private PreviewPlan? _shownPreview;
     private volatile PreviewPlan? _previewPlan;
@@ -273,6 +275,8 @@ public sealed partial class PerennialCropsMod
             {
                 _plantingToggleKey = KeyBindings.Register("perennial-crops.area-planting", "none", ToggleAreaPlanting, "Toggle Area Planting", Context.Info.Name);
                 _plantingModeKey = KeyBindings.Register("perennial-crops.planting-mode", "none", NextPlantingMode, "Next Planting Mode", Context.Info.Name);
+                _autoReplantKey = KeyBindings.Register("perennial-crops.auto-replant", "none", ToggleAutoReplant, "Toggle Auto Replant", Context.Info.Name);
+                _areaHarvestKey = KeyBindings.Register("perennial-crops.area-harvest", "none", ToggleAreaHarvest, "Toggle Area Harvest", Context.Info.Name);
             }
         }
         Log.Info($"area planting: {_plantedBy.Count} seedling items plant a growth root");
@@ -296,6 +300,10 @@ public sealed partial class PerennialCropsMod
         _plantingToggleKey = null;
         _plantingModeKey?.Dispose();
         _plantingModeKey = null;
+        _autoReplantKey?.Dispose();
+        _autoReplantKey = null;
+        _areaHarvestKey?.Dispose();
+        _areaHarvestKey = null;
         EndSnapCursor();
         _previewFaces?.Dispose();
         _previewFaces = null;
@@ -1038,6 +1046,47 @@ public sealed partial class PerennialCropsMod
         PlantingMode next = (PlantingMode)(((int)settings.PlantingMode + 1) % 3);
         Change(_planting, "plantingMode", next);
         Hud.Toast($"Planting Mode: {ModeLabel(next)}", ToastKind.Info, 2);
+    }
+
+    /// <summary>Toggle Auto Replant (1.6.4): Mode Replant &lt;-&gt; Off. Never from or to Regrow, which needs a restart.</summary>
+    private void ToggleAutoReplant()
+    {
+        if (_crops?.Value is not CropSettings settings)
+        {
+            return;
+        }
+        if (_crops.IsFromServer("mode"))
+        {
+            Hud.Toast("Auto Replant: Set By The Server", ToastKind.Info, 2);
+            return;
+        }
+        if (settings.Mode == CropMode.Regrow)
+        {
+            Hud.Toast("Auto Replant: Mode Is Regrow", ToastKind.Info, 2);
+            return;
+        }
+        CropMode next = settings.Mode == CropMode.Replant ? CropMode.Off : CropMode.Replant;
+        Change(_crops, "mode", next);
+        // The game started in Regrow: crops stay perennial until a restart, so neither Replant nor Off does anything yet.
+        string restart = _bootCrops?.Mode == CropMode.Regrow ? " (After A Restart)" : "";
+        Hud.Toast($"Auto Replant: {(next == CropMode.Replant ? "Replant" : "Off")}{restart}", ToastKind.Info, 2);
+    }
+
+    /// <summary>Toggle Area Harvest (1.6.4): on &lt;-&gt; off, keeping Same Kind or Any Crop.</summary>
+    private void ToggleAreaHarvest()
+    {
+        if (_harvest?.Value is not HarvestSettings settings)
+        {
+            return;
+        }
+        if (_harvest.IsFromServer("areaHarvest"))
+        {
+            Hud.Toast("Area Harvest: Set By The Server", ToastKind.Info, 2);
+            return;
+        }
+        bool on = !settings.AreaHarvest;
+        Change(_harvest, "areaHarvest", on);
+        Hud.Toast(!on ? "Area Harvest: Off" : settings.HarvestAnyCrop ? "Area Harvest: Any Crop" : "Area Harvest: Same Kind", ToastKind.Info, 2);
     }
 
     private static string ModeLabel(PlantingMode mode) => mode switch

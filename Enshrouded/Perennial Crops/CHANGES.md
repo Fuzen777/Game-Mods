@@ -374,3 +374,14 @@ Fuzen 13 Dec 2026, window review of 1.6.2 (labels after the button rows overflow
 - Sliders (`TimeSlider`, `Slider`) draw an id-only label (`##key`) at `SliderWidth` (225 UI units, the whole slider: Kiln fits the track to what padding and the widest value text leave, about 125 units for "86400 s"), then the name after it like the switches, so tracks and names line up. 300 would push Harvest Area Size (about 162 units) past the column edge. `Commit` still reads `ui.LastWidget` right after the slider.
 - Kept "Stop at Other Terrain" and "Applies In Grid and Row Modes": the shared DESIGN.md keeps minor words (at, and) lowercase.
 - Not seen in game yet.
+
+## 1.6.4 (not uploaded)
+
+Fuzen 13 Dec 2026, after a player asked for a key to toggle Auto Replant.
+
+- **Toggle Auto Replant** (`perennial-crops.auto-replant`) and **Toggle Area Harvest** (`perennial-crops.area-harvest`), unbound (`none`), registered with Toggle Area Planting and Next Planting Mode (client with UI only). Each shows a `Hud.Toast` like those two.
+- Toggle Auto Replant switches `mode` Replant <-> Off. In Regrow it changes nothing ("Auto Replant: Mode Is Regrow"): leaving Regrow needs a restart, so the key never does it. When the game started in Regrow (`_bootCrops`) and Mode was already moved to Replant or Off, it still toggles and the toast adds " (After A Restart)".
+- Toggle Area Harvest switches `areaHarvest`, keeping `harvestAnyCrop`; the toast says Same Kind, Any Crop or Off.
+- A key whose value comes from the server changes nothing and says "<Name>: Set By The Server".
+- Nexus page: both keys added to the Area Planting paragraph's list of unbound keys.
+- Not seen in game yet.

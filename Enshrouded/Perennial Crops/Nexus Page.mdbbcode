@@ -76,7 +76,7 @@ Planting a whole field one seedling at a time gets old fast. Plant one by hand a
 - **Snap To Rows** - aim next to a crop you already planted and everything lines up with its rows, the seedling in your hand included.
 - **Show Preview** - while you hold a seedling, its spots show on the ground : green gets planted, yellow is more than the seedlings you have, red is blocked.
 
-Uneven beds work too : each seedling sits on the ground at its own spot, and spots that are already planted, more than a metre up or down, or on other soil get skipped. **Toggle Area Planting** and **Next Planting Mode** have no key by default ; you can bind them in the Keys tab of Kiln’s menu.
+Uneven beds work too : each seedling sits on the ground at its own spot, and spots that are already planted, more than a metre up or down, or on other soil get skipped. **Toggle Area Planting**, **Next Planting Mode**, **Toggle Auto Replant** and **Toggle Area Harvest** have no key by default ; you can bind them in the Keys tab of Kiln’s menu.
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Settings</span></span>**
 
