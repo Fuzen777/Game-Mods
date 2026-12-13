@@ -1155,7 +1155,7 @@ public sealed partial class PerennialCropsMod
             Point3 snapped = AreaPlanner.Snap(new Point3(aimed.X, aimed.Y, aimed.Z), preview.Plan.Crops, preview.Plan.Spacing, out bool onRows);
             if (onRows)
             {
-                SnapCursorTo(snapped);
+                SnapCursorTo(snapped, hit.VoxelMaterial);
             }
             else
             {
@@ -1398,8 +1398,12 @@ public sealed partial class PerennialCropsMod
         }
     }
 
-    /// <summary>Points the game's building cursor at the snapped spot, so the seedling planted by hand lands on the rows too.</summary>
-    private void SnapCursorTo(Point3 spot)
+    /// <summary>Points the game's building cursor at the snapped spot, so the seedling planted by hand lands on the rows too. Since 1.6.1 the soil
+    /// the crosshair is on goes with it (Kiln 0.2.0-dev.32.38, kiln#263, our report r50), so the game checks the seedling's allowed soils there
+    /// instead of refusing it as "Terrain material unsuited"; the snapped spot is at most half a spacing away, on the same field. On an older
+    /// Kiln, or with the crosshair on a crop (no voxel), the target carries no soil, and the server's plant at a refused press (1.5.2) stays as
+    /// the backstop.</summary>
+    private void SnapCursorTo(Point3 spot, byte? soil)
     {
         if (!BuildCursor.Available)
         {
@@ -1429,13 +1433,39 @@ public sealed partial class PerennialCropsMod
         }
         try
         {
-            _snapCursor.SetTarget(new WorldPosition(spot.X, spot.Y, spot.Z), Vector3.UnitY);
+            WorldPosition target = new WorldPosition(spot.X, spot.Y, spot.Z);
+            if (soil == null || !_cursorTakesSoil || !TargetWithSoil(_snapCursor, target, soil))
+            {
+                _snapCursor.SetTarget(target, Vector3.UnitY);
+            }
         }
         catch (ArgumentOutOfRangeException error)
         {
             Log.Debug($"snap to rows: {error.Message}");
         }
     }
+
+    // False once the running Kiln turned out to lack BuildCursorSession.SetTargetWithMaterial (older than 0.2.0-dev.32.38).
+    private bool _cursorTakesSoil = true;
+
+    private bool TargetWithSoil(BuildCursorSession cursor, WorldPosition target, byte? soil)
+    {
+        try
+        {
+            SetTargetWithSoil(cursor, target, soil);
+            return true;
+        }
+        catch (Exception error) when (error is MissingMemberException or TypeLoadException)
+        {
+            _cursorTakesSoil = false;
+            Log.Info("snap to rows: this Kiln can't tell the building cursor the soil (0.2.0-dev.32.38 or newer can); the server plants refused seedlings");
+            return false;
+        }
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void SetTargetWithSoil(BuildCursorSession cursor, WorldPosition target, byte? soil) =>
+        cursor.SetTargetWithMaterial(target, Vector3.UnitY, soil);
 
     private void ClearSnapTarget()
     {

@@ -347,3 +347,7 @@ Fuzen 12 Dec 2026: Max Plants up to 500.
 ## 1.6.0
 
 - **Nexus package of 1.5.7** (asked 12 Dec 2026): no code change; only the version moved. `kiln.mod.json`'s changelog and `Changelog.mdbbcode` replace the entries of 1.5.1 to 1.5.7 with one 1.6.0 entry, as the end result only: 1.5.5's 0.75 m spacing floor and 1.5.6's setting read as one change, 1.5.3's move of Plant From Linked Chests is gone with 1.5.4's single Seedlings pair, and the 50 and 500 limits share a line. Not uploaded or released yet: still to be tested.
+
+## 1.6.1 (not uploaded)
+
+- **Snap To Rows tells the cursor the soil** (Kiln 0.2.0-dev.32.38, kiln#263, our report r50; asked by Fuzen 13 Dec 2026). `SnapCursorTo` now passes the crosshair's voxel material to `BuildCursorSession.SetTargetWithMaterial`, so the game checks the seedling's allowed soils at the snapped spot instead of refusing it as "Terrain material unsuited" (the spot is at most half a spacing from the crosshair, on the same field). Bound in a no-inline method: on an older Kiln it logs once and falls back to `SetTarget`. With the crosshair on a crop (no voxel) the target still carries no soil. The server's plant at a refused press (1.5.2) stays as the backstop. Not seen in game yet.

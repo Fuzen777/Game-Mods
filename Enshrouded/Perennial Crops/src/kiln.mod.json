@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included, and planting a seedling plants the spots around it. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -25,6 +25,12 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.6.1",
+      "notes": [
+        "Snap To Rows - with Kiln 0.2.0-dev.32.38 or newer, the seedling you place at the snapped spot is planted by the game itself, like any seedling you place by hand."
+      ]
+    },
     {
       "version": "1.6.0",
       "date": "2026-12-12",
