@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using PerennialCrops;
@@ -407,6 +408,79 @@ var gentle = HarvestTerrain.Reachable(harvested, stepCrops, HarvestTerrain.CropL
 Check(gentle.Reached.Count == stepCrops.Count, "harvest stop at other terrain: a field on a slope stays one field");
 var noGround = HarvestTerrain.Reachable(harvested, splitCrops, HarvestTerrain.CropLinkMeters, new FakeWorld(_ => 80, _ => 41u));
 Check(noGround.Unjudged && noGround.Reached.Count == splitCrops.Count, "harvest stop at other terrain: no ground under the harvested crop, every crop counts");
+
+// 1.7.2: the slope check. A spot that found ground within a metre is still too steep when the ground 0.22 m east or north of it rises or falls
+// more than 0.16 m (about 36 degrees); a gentle slope stays plantable, and the probes wait for the ray budget like the spots.
+var steepEdge = new FakeWorld(p => p.X > 101.3 ? 50 + (p.X - 101.3) * 2.0 : 50, _ => 41u);
+PlantingPlan edged = AreaPlanner.Plan(hand, pattern with { GridWidth = 5 }, open, steepEdge);
+Check(edged.Spots.Where(s => Math.Abs(s.Position.X - 101.25) < 1e-9).All(s => s.State == SpotState.TooSteep)
+      && edged.Spots.Where(s => s.Position.X < 101).All(s => s.State == SpotState.Plant),
+    $"slope check: the column at the foot of a 63 degree bank is too steep, the flat bed plantable (got {string.Join(", ", edged.Spots.Select(s => s.State))})");
+var gentleBed = new FakeWorld(p => 50 + (p.X - 100.25) * 0.6, _ => 41u);
+Check(AreaPlanner.Plan(hand, pattern, open, gentleBed).Spots.All(s => s.State == SpotState.Plant), "slope check: a 31 degree slope (0.13 m over 0.22 m) stays plantable");
+var cliff = new FakeWorld(p => p.Z > 200.4 && p.Z < 200.6 ? 80 : 50, _ => 41u);
+PlantingPlan nearCliff = AreaPlanner.Plan(hand, pattern, open, cliff);
+Check(nearCliff.Spots.Where(s => Math.Abs(s.Position.Z - 200.25) < 1e-9).All(s => s.State == SpotState.TooSteep),
+    "slope check: a probe that finds no ground (a drop or a wall) makes the spot too steep");
+Check(!nearCliff.HandOccupied && nearCliff.HandState == SpotState.Plant, "slope check: never on the planted spot itself (the game placed it)");
+var slopeBudget = new FakeWorld(p => p.X > 101.3 ? 50 + (p.X - 101.3) * 2.0 : 50, _ => 41u) { Budget = 4 };
+PlantingPlan budgeted;
+int slopeSteps = 0;
+do
+{
+    slopeBudget.NextStep();
+    budgeted = AreaPlanner.Plan(hand, pattern with { GridWidth = 5 }, open, slopeBudget);
+}
+while (budgeted.Pending && ++slopeSteps < 60);
+Check(!budgeted.Pending && slopeSteps > 3 && budgeted.Spots.Select(s => s.State).SequenceEqual(edged.Spots.Select(s => s.State)),
+    $"slope check: 4 rays a step, the probes wait like the spots and end with the same plan ({slopeSteps + 1} steps)");
+
+// 1.7.2: spacing per seedling. The footprint is the placement blocker sphere's reach (radius plus horizontal offset), from Kiln's game data (a
+// sphere's shape a bare number) or the dump's shape ({radius}), rounded up to 0.25 m; Allow Closer Than Vanilla keeps the setting as is.
+JsonNode kilnBerry = JsonNode.Parse("""
+{"path": "equipment.placementColliders", "type": "BlobArray", "value": [
+  {"dataArray": []},
+  {"dataArray": [
+    {"flags": {"isA": ["PlacementBlocker"]}, "offset": {"x": 0, "y": 0, "z": 0}, "enabled": true, "shape": 1.0},
+    {"flags": {"isA": ["Combat", "Interaction"]}, "offset": {"x": -0.0147, "y": 0.1027, "z": 0.014}, "enabled": true, "shape": {"radius": 0.55, "length": 0.9}}]}]}
+""")!;
+Check(PlantingFootprint.Of(PlantingFootprint.Read(kilnBerry)) == 1.0, "footprint: the berry bush's 1 m blocker sphere (Kiln's bare number), not its capsule");
+JsonNode dumpTree = JsonNode.Parse("""
+[{"dataArray": [
+  {"$type": "keen::ecs::SphereColliderData", "value": {"flags": {"isA": ["PlacementBlocker"], "checkAgainst": []}, "offset": {"x": 0.3, "y": 1.0, "z": 0.4}, "enabled": true, "shape": {"radius": 1.5}}},
+  {"$type": "keen::ecs::CapsuleColliderData", "value": {"flags": {"isA": ["Combat"], "checkAgainst": []}, "offset": {"x": 0, "y": 0.1, "z": 0}, "enabled": true, "shape": {"radius": 0.35, "length": 1.3}}}]}]
+""")!;
+List<ColliderReach> treeColliders = PlantingFootprint.Read(dumpTree);
+Check(treeColliders.Count == 2 && treeColliders.Count(c => c.Blocker) == 1 && Math.Abs(treeColliders.First(c => c.Blocker).Reach - 2.0) < 1e-9,
+    "footprint: the dump's form, a 1.5 m sphere 0.5 m off centre reaches 2 m (its height doesn't count)");
+Check(PlantingFootprint.Of(treeColliders) == 2.0, "footprint: the tree sapling needs 2 m");
+JsonNode bamboo = JsonNode.Parse("""
+[{"dataArray": [
+  {"flags": {"isA": ["Combat", "Sight"]}, "offset": {"x": 0, "z": 0}, "shape": {"radius": 0.69, "length": 30.2}},
+  {"flags": {"isA": ["Solid", "Combat"]}, "offset": {"x": 0, "z": 0}, "shape": {"halfSize": {"x": 0.4, "y": 2.0, "z": 1.1}}},
+  {"flags": {"isA": ["PlacementBlocker"]}, "offset": {"x": 0, "z": 0}, "enabled": false, "shape": 3.0}]}]
+""")!;
+Check(PlantingFootprint.Of(PlantingFootprint.Read(bamboo)) == 1.25, "footprint: no enabled blocker (bamboo): the largest collider counts, a box by its larger horizontal half");
+Check(PlantingFootprint.Of(PlantingFootprint.Read(JsonNode.Parse("[]"))) == 0 && PlantingFootprint.Of(PlantingFootprint.Read(null)) == 0, "footprint: none without colliders");
+Check(PlantingFootprint.Round(0.5953679084777832) == 0.75 && PlantingFootprint.Round(0.75) == 0.75 && PlantingFootprint.Round(2.01) == 2.25, "footprint: rounded up to 0.25 m");
+Check(PlantingFootprint.OfBounds(-1.1, -0.5, 1.1, 0.5) == 1.25 && PlantingFootprint.OfBounds(0, 0, 0, 0) == 0, "footprint from the placement box: half its larger side");
+Check(AreaPlanner.EffectiveSpacing(1.0, false, 2.25) == 2.25 && AreaPlanner.EffectiveSpacing(3.0, false, 2.25) == 3.0 && AreaPlanner.EffectiveSpacing(0.5, false, 0.5) == 0.75,
+    "effective spacing: the largest of the setting, the footprint and the game's clearance");
+Check(AreaPlanner.EffectiveSpacing(1.0, true, 2.25) == 1.0 && AreaPlanner.OccupiedRadius(1.0, true, 2.25) == 0.75, "Allow Closer Than Vanilla: the setting as is, footprint ignored");
+Check(AreaPlanner.OccupiedRadius(1.0, false, 1.0) == 1.0 && AreaPlanner.OccupiedRadius(1.0, false, 0.5) == 0.75, "clearance: the footprint when larger than the game's");
+PlantingPlan berryGrid = AreaPlanner.Plan(hand, pattern with { Spacing = 0.75, Footprint = 1.0 }, open, flat);
+Check(Math.Abs(berryGrid.Spacing - 1.0) < 1e-9 && berryGrid.Spots.All(s => Math.Abs(Math.Abs(s.Position.X - hand.X) % 1.0) < 1e-9),
+    $"a 1 m bush at crop spacing 0.75: planted 1 m apart (got {berryGrid.Spacing})");
+var nextToBush = new FakeWorld(_ => 50, _ => 41u, new Point3(101.15, 50, 200.25));
+Check(AreaPlanner.Plan(hand, pattern with { Footprint = 1.0, SnapToRows = false }, open, nextToBush).HandState == SpotState.Occupied
+      && AreaPlanner.Plan(hand, pattern with { SnapToRows = false }, open, nextToBush).HandState == SpotState.Plant, "a crop 0.9 m away: taken for a 1 m bush, free for a 0.75 m crop");
+
+// 1.7.2: other grid-planting mods turn Area Planting off while loaded; the first loaded one is named, by Kiln's name when it has one.
+Check(PlantingConflicts.Find(_ => null) == null, "conflicts: none loaded");
+Check(PlantingConflicts.Find(id => id == "multi-planter" ? "Planting QoL" : null) == "Planting QoL", "conflicts: Multi Planter loaded, Kiln's name shown");
+Check(PlantingConflicts.Find(id => id == "embervale-cultivation" ? "" : null) == "Embervale Cultivation", "conflicts: Embervale Cultivation loaded without a name");
+Check(PlantingConflicts.Mods.Select(m => m.Id).SequenceEqual(new[] { "embervale-cultivation", "multi-planter" }), "conflicts: the two known ids");
+Check(PlantingConflicts.Label("Embervale Cultivation") == "Area Planting Off: Embervale Cultivation Loaded", "conflicts: the toast");
 
 // Seedling counts: a base storage chest Streamlined Logistics also counted as linked counts once.
 var linkedIds = SeedlingCount.ParseIds("1252, 1300");

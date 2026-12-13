@@ -101,6 +101,10 @@ public sealed record PlantingPattern(PlantingMode Mode, int GridWidth, int GridL
     /// <summary>Spots as close to crops as the spacing allows (down to 0.5 m), closer than the game lets a seedling be placed by hand; the server
     /// plants such a seedling itself when the game refuses it. Off: the game's clearance (<see cref="AreaPlanner.CropClearance"/>).</summary>
     public bool AllowCloserThanVanilla { get; init; }
+
+    /// <summary>The room the seedling itself needs around it (its placement blocker's reach, <see cref="PlantingFootprint"/>), 0 when not known.
+    /// Without Allow Closer Than Vanilla, spacing and clearance are at least this (1.7.2).</summary>
+    public double Footprint { get; init; }
 }
 
 /// <summary>What the planner needs to know besides the pattern: where the player looks, the soils the seedling takes, how many seedlings they have
@@ -153,6 +157,11 @@ public static class AreaPlanner
     public const double SpacingStep = 0.25;
     public const double DefaultCropSpacing = 1.0;
     public const double DefaultTreeSpacing = 4.0;
+    /// <summary>The slope check (1.7.2): the ground is probed this far east and north of a spot, and the spot is too steep when either probe
+    /// rises or falls more than <see cref="SlopeRise"/> (about 36 degrees). The seedlings' data names no slope limit in numbers (floorAngle "Wide",
+    /// and a deprecated maxTiltAngle of 20).</summary>
+    public const double SlopeProbe = 0.22;
+    public const double SlopeRise = 0.16;
     /// <summary>The seedlings' own limit (minVerticalRelativeHeight -1, maxVerticalRelativeHeight 1).</summary>
     public const double HeightLimit = 1.0;
     /// <summary>No spot farther than this from the planted spot (the crops are spawned, so the game's 8 m reach from the player doesn't apply).</summary>
@@ -181,12 +190,17 @@ public static class AreaPlanner
         double.IsFinite(meters) ? Math.Clamp(Math.Round(meters / SpacingStep) * SpacingStep, MinSpacing, MaxSpacing) : DefaultCropSpacing;
 
     /// <summary>A spot closer than this to a planted crop is taken: the game's own clearance, whatever the spacing; with Allow Closer Than
-    /// Vanilla, three quarters of the spacing (at most the game's clearance), so crops can stand as close as the spacing.</summary>
-    public static double OccupiedRadius(double spacing, bool allowCloser = false) => allowCloser ? Math.Min(CropClearance, spacing * 0.75) : CropClearance;
+    /// Vanilla, three quarters of the spacing (at most the game's clearance), so crops can stand as close as the spacing.
+    /// Without it, the seedling's own footprint when larger (1.7.2): the game refuses it that close to a crop.</summary>
+    public static double OccupiedRadius(double spacing, bool allowCloser = false, double footprint = 0) =>
+        allowCloser ? Math.Min(CropClearance, spacing * 0.75) : Math.Max(CropClearance, Footprint(footprint));
 
-    /// <summary>The spacing the pattern uses: the setting, at least <see cref="CropClearance"/> unless closer than vanilla is allowed.</summary>
-    public static double EffectiveSpacing(double meters, bool allowCloser) =>
-        allowCloser ? ClampSpacing(meters) : Math.Max(ClampSpacing(meters), CropClearance);
+    /// <summary>The spacing the pattern uses: the setting, at least <see cref="CropClearance"/> and the seedling's footprint unless closer than
+    /// vanilla is allowed (then the setting as is).</summary>
+    public static double EffectiveSpacing(double meters, bool allowCloser, double footprint = 0) =>
+        allowCloser ? ClampSpacing(meters) : Math.Max(Math.Max(ClampSpacing(meters), CropClearance), Footprint(footprint));
+
+    private static double Footprint(double footprint) => double.IsFinite(footprint) ? Math.Clamp(footprint, 0, MaxSpacing) : 0;
 
     /// <summary>The centre of the voxel column a point stands in (x and z; y kept).</summary>
     public static Point3 VoxelCentre(Point3 p) =>
@@ -273,7 +287,7 @@ public static class AreaPlanner
     /// it stands on, so every spot is sampled at a voxel's centre.</summary>
     public static PlantingPlan Plan(Point3 aim, PlantingPattern pattern, PlantingContext context, IPlantingWorld world)
     {
-        double spacing = EffectiveSpacing(pattern.Spacing, pattern.AllowCloserThanVanilla);
+        double spacing = EffectiveSpacing(pattern.Spacing, pattern.AllowCloserThanVanilla, pattern.Footprint);
         double extent = spacing * (Math.Max(Math.Max(pattern.GridWidth, pattern.GridLength), pattern.RowLength) + 2);
         if (pattern.Mode == PlantingMode.FillPlot)
         {
@@ -304,7 +318,7 @@ public static class AreaPlanner
         }
         (int fx, int fz) = Forward(context.HeadingDegrees);
         (int rx, int rz) = (fz, -fx);
-        double occupied = OccupiedRadius(spacing, pattern.AllowCloserThanVanilla);
+        double occupied = OccupiedRadius(spacing, pattern.AllowCloserThanVanilla, pattern.Footprint);
 
         Point3 At(int across, int along) =>
             new Point3(hand.X + (rx * across + fx * along) * spacing, hand.Y, hand.Z + (rz * across + fz * along) * spacing);
@@ -355,7 +369,37 @@ public static class AreaPlanner
             {
                 return SpotState.Occupied;
             }
+            if (world.Knows && !isHand)
+            {
+                // The slope check (1.7.2): crops are spawned, so the game never checks the ground's steepness at these spots. Last, after the
+                // checks that need no ray, so a spot already left costs no probe.
+                SpotState slope = Slope(spot);
+                if (slope != SpotState.Plant)
+                {
+                    return slope;
+                }
+            }
             return world.Knows && world.Refused(spot) ? SpotState.Refused : SpotState.Plant;
+        }
+
+        // The ground a little east and north of a spot that found ground: too steep when either rises or falls more than SlopeRise, or has no
+        // ground (an edge). Not known yet: pending, asked again next step like the spot itself (the probes go through the same ray budget).
+        SpotState Slope(Point3 spot)
+        {
+            foreach ((double dx, double dz) in new[] { (SlopeProbe, 0.0), (0.0, SlopeProbe) })
+            {
+                GroundProbe probe = world.Ground(spot.X + dx, spot.Z + dz, hand.Y + GroundAbove, GroundDepth);
+                if (!probe.Known)
+                {
+                    pending = true;
+                    return SpotState.Pending;
+                }
+                if (probe.Hit is not GroundHit g || Math.Abs(g.Y - spot.Y) > SlopeRise)
+                {
+                    return SpotState.TooSteep;
+                }
+            }
+            return SpotState.Plant;
         }
 
         Point3 handSpot = hand;

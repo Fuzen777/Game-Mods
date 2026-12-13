@@ -14,6 +14,8 @@
     <Compile Include="..\..\src\HarvestRules.cs" Link="HarvestRules.cs" />
     <Compile Include="..\..\src\AreaPlanner.cs" Link="AreaPlanner.cs" />
     <Compile Include="..\..\src\HarvestTerrain.cs" Link="HarvestTerrain.cs" />
+    <Compile Include="..\..\src\PlantingFootprint.cs" Link="PlantingFootprint.cs" />
+    <Compile Include="..\..\src\PlantingConflicts.cs" Link="PlantingConflicts.cs" />
     <None Include="snapshot_reader.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

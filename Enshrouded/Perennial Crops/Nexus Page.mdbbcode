@@ -74,11 +74,11 @@ Planting a whole field one seedling at a time gets old fast. Plant one by hand a
 
 - **Area Planting** - Grid (3 × 3 by default), Row (5 by default, the way you look), Fill Plot, which fills the whole bed of the same soil, up to 25 seedlings, or Off.
 - **Sources** - where seedlings come from once your backpack runs out : Linked Chests (then base storage), Base Storage only, or Off for your backpack only.
-- **Crop Spacing** and **Tree Spacing** - 1 m between crops, 4 m between tree saplings so they have room to grow.
+- **Crop Spacing** and **Tree Spacing** - 1 m between crops, 4 m between tree saplings so they have room to grow. A plant that needs more room than that, like a berry bush or a yucca, gets the room the game gives it when you plant it by hand.
 - **Snap To Rows** - aim next to a crop you already planted and everything lines up with its rows, the seedling in your hand included.
 - **Show Preview** - while you hold a seedling, its spots show on the ground : green gets planted, yellow is more than the seedlings you have, red is blocked.
 
-Uneven beds work too : each seedling sits on the ground at its own spot, and spots that are already planted, more than a metre up or down, or on other soil get skipped. **Toggle Area Planting**, **Next Planting Mode**, **Toggle Auto Replant** and **Toggle Area Harvest** have no key by default ; you can bind them in the Keys tab of Kiln’s menu.
+Uneven beds work too : each seedling sits on the ground at its own spot, and spots that are already planted, more than a metre up or down, on a slope too steep for a seedling, or on other soil get skipped. **Toggle Area Planting**, **Next Planting Mode**, **Toggle Auto Replant** and **Toggle Area Harvest** have no key by default ; you can bind them in the Keys tab of Kiln’s menu.
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Settings</span></span>**
 
@@ -103,6 +103,8 @@ Coming from Eternal Harvest : turn it off first. Its ripe crops in your save c
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Compatibility</span></span>**
 
 Every player joining your world needs Kiln and this mod. Area harvest, Hit Plants and Fell Trees only run in a world you host. Area Planting works for everyone in your world, each with their own settings, but the preview of a player who joins you can’t tell which spots are blocked.
+
+Area Planting turns itself off while Embervale Cultivation or Planting QoL is loaded : they plant their own grids, and with both on, every seedling they place would get a grid of its own.
 
 On a dedicated server, the mod goes on the server and on every player’s game. The server’s Harvest and Crop settings apply to everyone, so the Shift+F6 window shows them greyed out. Crop settings are read when the game starts, so set yours to the same values as the server’s and restart your game, or crops can look wrong on your side.
 

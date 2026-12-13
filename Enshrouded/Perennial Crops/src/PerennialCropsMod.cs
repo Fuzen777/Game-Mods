@@ -1378,6 +1378,12 @@ public sealed partial class PerennialCropsMod : Mod
     {
         _sliderLabelWidth = WidestLabel(ui, "Grid Width", "Grid Length", "Row Length", "Max Plants", "Crop Spacing", "Tree Spacing");
         ui.SectionDivider("Area Planting");
+        if (PlantingConflict() is string other)
+        {
+            // 1.7.2: another grid-planting mod is loaded, so Area Planting stays off whatever is picked below.
+            ui.Text(new Color(255, 190, 80, 255), PlantingConflicts.Label(other));
+            ui.Tooltip($"{other} plants its own patterns through the game's placement, which would set off Area Planting at every spot it plants. Area Planting stays off while it is loaded.");
+        }
         // One control for Area Planting and its Mode (1.6.2): both keys stay in the file, so Off keeps the pattern and Toggle Area Planting brings it back.
         int mode = Math.Clamp((int)planting.PlantingMode, 0, PlantingModeLabels.Length - 1);
         int areaPlanting = planting.AreaPlanting ? mode + 1 : 0;
@@ -1405,6 +1411,12 @@ public sealed partial class PerennialCropsMod : Mod
                                                   || AreaPlanner.ClampSpacing(planting.TreeSpacing) < AreaPlanner.CropClearance))
         {
             ui.TextDisabled("Spacing Below 0.75 m Uses 0.75 m");
+        }
+        if (!planting.AllowCloserThanVanilla && HeldSeedlingNeeds(planting) is double needs)
+        {
+            // 1.7.2: the held seedling needs more room than its spacing (its placement blocker), so its spacing is that.
+            ui.TextDisabled(string.Create(CultureInfo.InvariantCulture, $"Held Seedling Needs {needs:0.##} m"));
+            ui.Tooltip("The game keeps this much room around this seedling, so Area Planting spaces it at least this far apart.");
         }
         Toggle(ui, _planting, "sameSoilOnly", "Same Soil Only", planting.SameSoilOnly, "Plants only on the soil the seedling you planted stands on.");
         Toggle(ui, _planting, "snapToRows", "Snap To Rows", planting.SnapToRows, "Aiming next to a planted crop lines the pattern, and the seedling you plant, up with its rows.");
@@ -1440,6 +1452,18 @@ public sealed partial class PerennialCropsMod : Mod
             Change(_planting, "plantFromBaseStorage", pickedSources != 0);
         }
         Toggle(ui, _planting, "seedlingToasts", "Seedling Toasts", planting.SeedlingToasts, "After Replant mode or Area Planting uses your seedlings, a notification says which, how many, and how many you have left.");
+    }
+
+    /// <summary>The room the held seedling needs, when it is more than the spacing set for it (crop or tree) and the game's clearance; else null.</summary>
+    private double? HeldSeedlingNeeds(PlantingSettings planting)
+    {
+        if (!GameInput.Available || GameInput.HeldItem is not ItemId held || NameOf(held) is not string name || !AreaPlanner.IsSeedling(name))
+        {
+            return null;
+        }
+        double footprint = FootprintOf(held);
+        double spacing = AreaPlanner.ClampSpacing(AreaPlanner.IsTree(name) ? planting.TreeSpacing : planting.CropSpacing);
+        return footprint > Math.Max(spacing, AreaPlanner.CropClearance) ? footprint : null;
     }
 
     private void Toggle(UiDraw ui, ConfigFile? file, string key, string label, bool current, string tip, bool inactive = false)

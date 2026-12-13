@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 using Kiln;
 
@@ -28,11 +29,13 @@ internal sealed record PlantingPrefsMessage(bool Enabled, byte Mode, byte GridWi
     /// <summary>Max Plants: the wide value (1.5.7, up to 500), else the byte an older game sent.</summary>
     public int MaxPlantsValue => MaxPlantsWide > 0 ? (int)Math.Min(MaxPlantsWide, (uint)AreaPlanner.MaxPlantsLimit) : MaxPlants;
 
-    public PlantingPattern PatternFor(string seedling) => new(Enum.IsDefined((PlantingMode)Mode) ? (PlantingMode)Mode : PlantingMode.Grid, GridWidth,
+    /// <summary>The pattern for a seedling, with the room it needs (<paramref name="footprint"/>, 0 when not known: 1.7.2).</summary>
+    public PlantingPattern PatternFor(string seedling, double footprint = 0) => new(Enum.IsDefined((PlantingMode)Mode) ? (PlantingMode)Mode : PlantingMode.Grid, GridWidth,
         GridLength, RowLength, MaxPlantsValue, AreaPlanner.ClampSpacing(AreaPlanner.IsTree(seedling) ? TreeSpacing : CropSpacing), SameSoilOnly, SnapToRows)
     {
         StopAtOtherTerrain = StopAtOtherTerrain,
         AllowCloserThanVanilla = AllowCloserThanVanilla,
+        Footprint = footprint,
     };
 
     public void Encode(NetWriter w) => w.Bool(Enabled).Byte(Mode).Byte(GridWidth).Byte(GridLength).Byte(RowLength).Byte(MaxPlants).Single(CropSpacing)
@@ -80,8 +83,10 @@ public sealed partial class PerennialCropsMod
     private const string PlantTag = "perennial-crops-area-plant";
     private const string PlantingChannelName = "perennial-crops:planting";
     private const int SpawnsPerStep = 25;
-    // How many steps a plan may wait for the ground query's budget before it plants what it knows.
-    private const int PlanSteps = 60;
+    // How many steps a plan may wait for the ground query's budget before it plants what it knows (60 until 1.7.2, whose slope check asks
+    // two more rays per spot).
+    private const int PlanSteps = 120;
+    private const long ConflictCheckMilliseconds = 1_000;
     // A refused seedling press: how long to wait for the game's own planting of it, how close a crop counts as the reason, and what counts as the
     // same press seen twice.
     private const long PlantAroundDelayMilliseconds = 400;
@@ -147,6 +152,14 @@ public sealed partial class PerennialCropsMod
     // Each seedling's allowed soils for the aim check (null: not known), read on the tick thread; asked once per item.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, IReadOnlyCollection<uint>?> _allowedSoils = new();
     private readonly HashSet<uint> _soilsAsked = new HashSet<uint>();
+    // Each seedling's footprint for the preview and the window (main thread reads, tick thread writes); missing: not read yet.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, double> _footprints = new();
+    // A conflicting grid-planting mod (1.7.2): the name of the loaded one, checked at most once a second, told once per session.
+    private volatile string? _conflict;
+    private long _conflictCheckedAt = -ConflictCheckMilliseconds;
+    private bool _conflictLogged;
+    private bool _conflictToasted;
+    private readonly HashSet<EntityId> _conflictNoticed = new HashSet<EntityId>();
     private readonly Dictionary<uint, string?> _itemNames = new Dictionary<uint, string?>();
     // Linked chests' count of the held seedling for the host's preview (tick thread).
     private string? _chestCountId;
@@ -160,7 +173,8 @@ public sealed partial class PerennialCropsMod
 
     private sealed record PreviewPlan(PlantingPlan Plan, long At, uint Item);
 
-    private sealed record SeedlingFacts(IReadOnlyCollection<uint>? AllowedSoil);
+    /// <summary>A seedling's allowed soils (null: any) and the room it needs around it (0: not known).</summary>
+    private sealed record SeedlingFacts(IReadOnlyCollection<uint>? AllowedSoil, double Footprint = 0);
 
     /// <summary>A seedling planted by hand, waiting for the world to answer for every spot of its pattern.</summary>
     private sealed class PlantRequest
@@ -321,6 +335,7 @@ public sealed partial class PerennialCropsMod
         _lastTrigger.Clear();
         _seedlingToasts.Clear();
         _groundCache.Clear();
+        _conflictNoticed.Clear();
         _plantAsked.Clear();
         _plantLines = 0;
         _chestCountId = null;
@@ -459,12 +474,23 @@ public sealed partial class PerennialCropsMod
             return known;
         }
         List<uint>? soil = null;
+        List<ColliderReach> colliders = new List<ColliderReach>();
+        string footprintFrom = "no placement colliders";
+        double footprint = 0;
         try
         {
-            if (Content.GameDataAvailable && Content.ItemData.Get(itemId) is GameDataEntry data
-                && data.GetJson("equipment.cursorConfig.allowedVoxels") is JsonNode node && (node["value"] ?? node) is JsonArray array)
+            if (Content.GameDataAvailable && Content.ItemData.Get(itemId) is GameDataEntry data)
             {
-                soil = array.Select(v => v?["soilMaterialId"]?.GetValue<double>()).Where(v => v != null).Select(v => (uint)v!.Value).ToList();
+                if (data.GetJson("equipment.cursorConfig.allowedVoxels") is JsonNode node && (node["value"] ?? node) is JsonArray array)
+                {
+                    soil = array.Select(v => v?["soilMaterialId"]?.GetValue<double>()).Where(v => v != null).Select(v => (uint)v!.Value).ToList();
+                }
+                // The room the seedling needs (1.7.2): its placement blocker's reach.
+                colliders = PlantingFootprint.Read(data.GetJson("equipment.placementColliders"));
+                footprint = PlantingFootprint.Of(colliders);
+                footprintFrom = colliders.Count == 0 ? "no placement colliders"
+                    : colliders.Any(c => c.Blocker) ? $"placement blocker reach {colliders.Where(c => c.Blocker).Max(c => c.Reach):0.##} m"
+                    : $"no placement blocker among {colliders.Count} colliders{(colliders.Any(c => !c.FlagsKnown) ? ", flags not read" : "")}, largest reach {colliders.Max(c => c.Reach):0.##} m";
             }
         }
         catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException
@@ -472,9 +498,26 @@ public sealed partial class PerennialCropsMod
         {
             Log.Debug($"area planting: {name ?? itemId.ToString(CultureInfo.InvariantCulture)}'s placement data not read ({error.Message}); any soil");
         }
-        var facts = new SeedlingFacts(soil is { Count: > 0 } ? soil : null);
+        if (colliders.Count == 0 && name != null && Build.PlacementAvailable)
+        {
+            // No colliders read: the game's placement box, where Kiln can check a placement (the world's side).
+            try
+            {
+                PlacementCheck check = Build.CheckPlacement(name, new WorldPosition(0, 0, 0), Quaternion.Identity);
+                footprint = PlantingFootprint.OfBounds(check.BoundsMin.X, check.BoundsMin.Z, check.BoundsMax.X, check.BoundsMax.Z);
+                footprintFrom = $"no placement colliders, placement box {footprint:0.##} m";
+            }
+            catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException
+                                           || error is BuildException)
+            {
+                footprintFrom = $"no placement colliders, no placement box ({error.Message})";
+            }
+        }
+        var facts = new SeedlingFacts(soil is { Count: > 0 } ? soil : null, footprint);
         _seedlingFacts[itemId] = facts;
-        Log.Info($"area planting: {name ?? itemId.ToString(CultureInfo.InvariantCulture)}: {(facts.AllowedSoil == null ? "soil not known" : facts.AllowedSoil.Count + " soils")}");
+        _footprints[itemId] = footprint;
+        Log.Info($"area planting: {name ?? itemId.ToString(CultureInfo.InvariantCulture)}: {(facts.AllowedSoil == null ? "soil not known" : facts.AllowedSoil.Count + " soils")}, " +
+                 $"needs {(footprint > 0 ? footprint.ToString("0.##", CultureInfo.InvariantCulture) + " m" : "no more than the game's clearance")} ({footprintFrom})");
         return facts;
     }
 
@@ -500,7 +543,7 @@ public sealed partial class PerennialCropsMod
             }
         }
         var context = new PlantingContext(heading, null, soil, available) { GridSnapping = gridSnapping };
-        return AreaPlanner.Plan(at, prefs.PatternFor(item.Name), context, world);
+        return AreaPlanner.Plan(at, prefs.PatternFor(item.Name, facts.Footprint), context, world);
     }
 
     /// <summary>The game placed a prop: a seedling planted by a player plants the spots around it. A seedling the game refused (its spot is
@@ -539,6 +582,12 @@ public sealed partial class PerennialCropsMod
         prefs = PlantingPrefsOf(player);
         if (!prefs.Enabled || !PlantingReady())
         {
+            return false;
+        }
+        if (PlantingConflict() is string other)
+        {
+            // Another grid-planting mod places its seedlings through the game too (1.7.2): planting around them would double every spot.
+            NoticeConflict(player, other);
             return false;
         }
         // Still planting the last one: a seedling planted meanwhile stays alone.
@@ -935,6 +984,51 @@ public sealed partial class PerennialCropsMod
         }
     }
 
+    /// <summary>The name of a loaded mod that plants grid patterns through the game's own placement (<see cref="PlantingConflicts"/>), or null;
+    /// read from Kiln at most once a second, logged once.</summary>
+    private string? PlantingConflict()
+    {
+        long now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _conflictCheckedAt) >= ConflictCheckMilliseconds)
+        {
+            Interlocked.Exchange(ref _conflictCheckedAt, now);
+            string? found = null;
+            try
+            {
+                found = PlantingConflicts.Find(id => Mods.Get(id) is { State: ModState.Loaded } entry ? entry.Name ?? "" : null);
+            }
+            catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException)
+            {
+                found = null;
+            }
+            _conflict = found;
+            if (found != null && !_conflictLogged)
+            {
+                _conflictLogged = true;
+                Log.Info($"area planting off: {found} is loaded and plants its own patterns through the game's placement, which would set off Area Planting at every spot it plants");
+            }
+        }
+        return _conflict;
+    }
+
+    /// <summary>Tells a joined player once a session that the server's Area Planting is off for a conflicting mod (the host's own game shows its
+    /// toast itself).</summary>
+    private void NoticeConflict(EntityId player, string mod)
+    {
+        if (IsLocalPlayer(player) || !_conflictNoticed.Add(player))
+        {
+            return;
+        }
+        try
+        {
+            Notices.Show(player, PlantingConflicts.Label(mod), ToastKind.Warning, 4);
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+        {
+            Log.Debug($"area planting conflict notice not shown: {error.Message}");
+        }
+    }
+
     private void GroundUnknown(string? reason)
     {
         if (!_groundReasonLogged)
@@ -1136,6 +1230,11 @@ public sealed partial class PerennialCropsMod
         if (joined && ServerPlants)
         {
             PlantingPrefsMessage prefs = PlantingPrefsMessage.From(settings);
+            if (PlantingConflict() != null)
+            {
+                // A conflicting mod in this game places its seedlings through the server's placement too: the server plants nothing around them.
+                prefs = prefs with { Enabled = false };
+            }
             if (prefs != _sentPrefs && _plantingChannel!.SendToServer(prefs))
             {
                 _sentPrefs = prefs;
@@ -1148,6 +1247,17 @@ public sealed partial class PerennialCropsMod
         {
             HidePreview();
             EndSnapCursor();
+            return;
+        }
+        if (PlantingConflict() is string other)
+        {
+            HidePreview();
+            EndSnapCursor();
+            if (!_conflictToasted)
+            {
+                _conflictToasted = true;
+                Hud.Toast(PlantingConflicts.Label(other), ToastKind.Warning, 4);
+            }
             return;
         }
         RenderCamera camera = Render.Camera;
@@ -1239,8 +1349,9 @@ public sealed partial class PerennialCropsMod
                     try
                     {
                         // A joined game has no world items: the soils are read from the game's data by the item's id.
-                        _allowedSoils[held.Value] = Items.Available && Items.Get(held) is ItemInfo item ? FactsOf(item).AllowedSoil
-                            : FactsOf(held.Value, NameOf(held)).AllowedSoil;
+                        SeedlingFacts facts = Items.Available && Items.Get(held) is ItemInfo item ? FactsOf(item) : FactsOf(held.Value, NameOf(held));
+                        _footprints[held.Value] = facts.Footprint;
+                        _allowedSoils[held.Value] = facts.AllowedSoil;
                     }
                     catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException)
                     {
@@ -1340,8 +1451,11 @@ public sealed partial class PerennialCropsMod
         }
         // A joined game: the pattern as asked, judged by nothing but reach (the server judges the rest when planting).
         var context = new PlantingContext(heading, null, null, null) { GridSnapping = _localSnapping };
-        _previewPlan = new PreviewPlan(AreaPlanner.Plan(aim, prefs.PatternFor(seedling), context, UnknownWorld.Instance), Environment.TickCount64, held.Value);
+        _previewPlan = new PreviewPlan(AreaPlanner.Plan(aim, prefs.PatternFor(seedling, FootprintOf(held)), context, UnknownWorld.Instance), Environment.TickCount64, held.Value);
     }
+
+    /// <summary>The room a seedling needs, once read from the game's data (0 until then, and when not known).</summary>
+    private double FootprintOf(ItemId item) => _footprints.TryGetValue(item.Value, out double footprint) ? footprint : 0;
 
     /// <summary>The base storage count of an item where the player aims, refreshed every two seconds (it reads every container of the base).</summary>
     private int BaseCountFor(EntityId player, WorldPosition at, ItemId item)
