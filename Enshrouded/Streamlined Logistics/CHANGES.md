@@ -7,6 +7,15 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.6.1
+
+- **Auto Salvage missed loot** (Fuzen 12-13 Dec 2026, first suspected Reward Overhaul's affixes). kiln.log 13 Dec 04:32-04:37 (Kiln 32.38): 9 imprinted pieces salvaged fine, then pieces "never found in the slot it was reported in" and takes refused with `SlotChanged` "the game would have taken from other slots; nothing taken" (kiln-items engine.cpp run_take rolls back when the game's remove touches another slot), while another mod (likely loot-leveler) took and gave arrow stacks several times a second; its own refused takes went through when sent again. Reward Overhaul only stores instance data and is not involved.
+- **Found by its entity:** the candidate keeps the piece's item entity (read in `OnItemPickup` from the reported slot, or at the first read that finds it there). When the reported slot doesn't hold it, every slot is searched for that entity (never by item id, which could be another copy the player owns); kiln.log says `found in X:Y, not in the slot it was reported in`.
+- **Refused takes retried:** a `SlotChanged` take is queued again after 250 ms, up to 5 more times (`SalvageTakeTries`), logged with Kiln's reason; "the game kept it" now names the reason too.
+
+> [!warning]
+> Not yet seen in game.
+
 ## 1.6.0
 
 - **Gem Forge essence and Flame Altar upgrades from linked chests** (Kiln 0.2.0-dev.32.30, kiln#210 / kiln#211, our reports r43 / r44; asked by Fuzen 11 Dec 2026). `SyncCraftSources` now also sets `CraftSourceOptions.Gems` and `.Altar` (by reflection, like `Respec`, so older Kiln still loads it and just skips them). Only with Craft From Linked Chests on, since the options live on the craft sources. The log line lists the opt-ins the installed Kiln knows. Fuzen's test 11 Dec 2026 (Kiln 32.34): Gem Forge essence and Flame Altar upgrade both pay from linked chests.

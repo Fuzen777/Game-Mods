@@ -336,6 +336,10 @@ public sealed class StreamlinedLogisticsMod : Mod
     private const long SalvageRecheckMilliseconds = 250;
     // After this long since the pickup a piece whose level still reads 0 is kept; one whose reads still change is judged as it reads.
     private const long SalvageGiveUpMilliseconds = 15000;
+    // A take Kiln refuses with SlotChanged (1.6.1; kiln.log 13 Dec 2026: "the game would have taken from other slots" while
+    // another mod swapped arrow stacks in the backpack, whose own refused takes went through when sent again) is tried again
+    // after SalvageRecheckMilliseconds, at most this many times in all.
+    private const int SalvageTakeTries = 6;
     private SalvageBalancing? _salvageBalancing;
     // The names a chest can be given from the Chests tab's list (the tree's groups and sub-categories), read while drawing.
     private volatile IReadOnlyList<string> _chestNameChoices = Array.Empty<string>();
@@ -4124,8 +4128,34 @@ public sealed class StreamlinedLogisticsMod : Mod
         }
         if ((_settings?.Value.AutoSalvage ?? false) && !pickup.SlotInventory.IsNone && _salvageQueue.Count < 64)
         {
-            _salvageQueue.Add(new SalvageCandidate(SlotId.Of(pickup.SlotInventory, pickup.SlotIndex).Value, pickup.ItemId, Environment.TickCount64));
+            var candidate = new SalvageCandidate(SlotId.Of(pickup.SlotInventory, pickup.SlotIndex).Value, pickup.ItemId, Environment.TickCount64);
+            candidate.Entity = LandedEntity(pickup, candidate.Slot);
+            _salvageQueue.Add(candidate);
         }
+    }
+
+    // The item entity of the piece in the slot the pickup names, when it is already there (loot from a container may land a step
+    // later; then the first read that finds it in that slot records it). 0 when unknown.
+    private static uint LandedEntity(ItemPickupEvent pickup, ulong slotValue)
+    {
+        try
+        {
+            if (Items.Read(pickup.SlotInventory) is { } contents)
+            {
+                foreach (InventorySlot slot in contents.Slots)
+                {
+                    if (slot.Slot.Value == slotValue && !slot.IsEmpty && slot.Item.Value == pickup.ItemId && !slot.ItemEntity.IsNone)
+                    {
+                        return slot.ItemEntity.Value;
+                    }
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Not readable here: the salvage pass reads the slot itself.
+        }
+        return 0;
     }
 
     // Taking from one of the player's own chests is no loot: a storage chest in a base, or a linked one. A dungeon's or a ruin's
@@ -4148,7 +4178,7 @@ public sealed class StreamlinedLogisticsMod : Mod
     // level and rarity it last read (and since when), so it is salvaged only once they have settled.
     private sealed class SalvageCandidate(ulong slot, uint item, long pickedUpTick)
     {
-        public ulong Slot { get; } = slot;
+        public ulong Slot { get; set; } = slot;
         public uint Item { get; } = item;
         public long PickedUpTick { get; } = pickedUpTick;
         public int Tries { get; set; }
@@ -4156,6 +4186,11 @@ public sealed class StreamlinedLogisticsMod : Mod
         public int Rarity { get; set; } = -1;
         public long StableSinceTick { get; set; }
         public long NextCheckTick { get; set; }
+        // 1.6.1: the piece's own item entity once seen (at the pickup, or in its slot later), so a piece that moved away from the
+        // slot it was reported in is found again by its entity, never by its item id (that could be another copy the player owns).
+        public uint Entity { get; set; }
+        // 1.6.1: takes Kiln refused because the game would have taken from another slot; retried a few steps later.
+        public int TakeTries { get; set; }
     }
 
     // The world's thread, at each step while loot waits: the looted gear that is due is looked at (one task for all of it); the
@@ -4244,6 +4279,38 @@ public sealed class StreamlinedLogisticsMod : Mod
                 {
                     slot = candidate;
                     break;
+                }
+            }
+            // The reported slot holds it: its entity, if not known yet. It doesn't (or holds another piece): with a known entity,
+            // the piece is looked for in every slot by that entity (1.6.1; kiln.log 13 Dec 2026, pieces "never found in the slot
+            // they were reported in" while another mod moved arrow stacks right after the loot).
+            if (slot != null && !slot.IsEmpty && slot.Item.Value == item && !slot.ItemEntity.IsNone)
+            {
+                if (candidateLoot.Entity == 0)
+                {
+                    candidateLoot.Entity = slot.ItemEntity.Value;
+                }
+                else if (slot.ItemEntity.Value != candidateLoot.Entity)
+                {
+                    slot = null;
+                }
+            }
+            if ((slot == null || slot.IsEmpty || slot.Item.Value != item) && candidateLoot.Entity != 0)
+            {
+                InventorySlot? moved = null;
+                foreach (InventorySlot candidate in playerRead.Contents.Slots)
+                {
+                    if (!candidate.IsEmpty && candidate.Item.Value == item && candidate.ItemEntity.Value == candidateLoot.Entity)
+                    {
+                        moved = candidate;
+                        break;
+                    }
+                }
+                if (moved != null)
+                {
+                    Log.Info($"auto salvage: {NameOfItem(item)} found in {moved.Slot.Inventory.Value}:{moved.Slot.Index}, not in the slot it was reported in");
+                    candidateLoot.Slot = moved.Slot.Value;
+                    slot = moved;
                 }
             }
             // Only gear still where it landed, in the backpack (not worn, not in the hotbars), no favorite, a rule's kind.
@@ -4344,9 +4411,18 @@ public sealed class StreamlinedLogisticsMod : Mod
                 Log.Info($"auto salvage: {name}: no room for {count} rune(s)");
                 continue;
             }
-            if ((await Items.TakeSlot(player, slot, false)).Status != ItemsStatus.Done)
+            ItemsResult taken = await Items.TakeSlot(player, slot, false);
+            if (taken.Status != ItemsStatus.Done)
             {
-                Log.Info($"auto salvage: {name}: the game kept it");
+                if (taken.Status == ItemsStatus.SlotChanged && candidateLoot.TakeTries + 1 < SalvageTakeTries)
+                {
+                    candidateLoot.TakeTries++;
+                    candidateLoot.NextCheckTick = Environment.TickCount64 + SalvageRecheckMilliseconds;
+                    _salvageQueue.Add(candidateLoot);
+                    Log.Info($"auto salvage: {name}: refused ({taken.Reason}), trying again ({candidateLoot.TakeTries} of {SalvageTakeTries - 1})");
+                    continue;
+                }
+                Log.Info($"auto salvage: {name}: the game kept it ({taken.Reason})");
                 continue;
             }
             if (count > 0 && (await Items.Give(player, new ItemId(balancing.RuneItem), count, null, GiveOptions.AllOrNothing | GiveOptions.Notify, null)).Status != ItemsStatus.Done)

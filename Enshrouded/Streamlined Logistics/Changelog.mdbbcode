@@ -1,3 +1,9 @@
+## 1.6.1
+
+```
+Auto Salvage - a looted piece that moved away from the slot it landed in is still found and salvaged, and a take the game refuses for a moment is tried again a few times. It missed pieces when another mod rearranged the backpack right after looting.
+```
+
 ## 1.6.0
 
 ```
