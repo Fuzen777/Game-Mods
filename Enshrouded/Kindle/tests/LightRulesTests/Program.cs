@@ -59,9 +59,9 @@ AreaLook softArea = LightRules.Area(defaults, LightRules.DefaultAreaHeightMeters
 Check(Near(softArea.Brightness, 50f / 3f) && softArea.HeightMeters == 6f, "by default the area light is half as bright, 6 m up");
 Check(Near(LightRules.Area(defaults, 6, 300).Brightness, 100f) && LightRules.Area(defaults, 6, 0).Brightness == 0f, "Area Brightness scales from off to three times");
 Check(Near(LightRules.Area(defaults, 6, 1000).Brightness, 100f) && LightRules.Area(defaults, 6, -5).Brightness == 0f, "Area Brightness outside 0 to 300% is kept inside");
-Check(LightRules.Area(defaults, 0, 50).HeightMeters == 1f && LightRules.Area(defaults, 50, 50).HeightMeters == 12f, "Area Height stays between 1 and 12 m");
+Check(LightRules.Area(defaults, 0, 50).HeightMeters == 1f && LightRules.Area(defaults, 80, 50).HeightMeters == 50f, "Area Height stays between 1 and 50 m");
 Check(LightRules.Area(defaults, double.NaN, double.NaN) == softArea, "values that are not numbers give the defaults");
-Check(LightRules.OnStep(6.3, 1, 12, 0.5) == 6.5 && LightRules.OnStep(47, 0, 300, 5) == 45, "Area Height snaps to 0.5 m, Area Brightness to 5%");
+Check(LightRules.OnStep(6.3, 1, 50, 0.5) == 6.5 && LightRules.OnStep(47, 0, 300, 5) == 45, "Area Height snaps to 0.5 m, Area Brightness to 5%");
 
 // The grid: snapped to multiples of 12 m, so it doesn't swim as the player walks.
 Check(LightRules.GridLine(0) == 0 && LightRules.GridLine(5.9) == 0 && LightRules.GridLine(6) == 1 && LightRules.GridLine(17.9) == 1, "positions snap to the nearest 12 m line");

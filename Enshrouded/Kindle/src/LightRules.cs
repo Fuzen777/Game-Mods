@@ -78,7 +78,7 @@ public static class LightRules
     public const int AreaSide = 5;
     public const double AreaSpacingMeters = 12.0;
     public const double MinAreaHeightMeters = 1.0;
-    public const double MaxAreaHeightMeters = 12.0;
+    public const double MaxAreaHeightMeters = 50.0;
     public const double DefaultAreaHeightMeters = 6.0;
     public const double AreaHeightStepMeters = 0.5;
     public const double MinAreaBrightnessPercent = 0.0;

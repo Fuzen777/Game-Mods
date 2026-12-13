@@ -6,6 +6,13 @@ How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-34
 
 `Scripts\Build.ps1` runs the tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\kindle`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
+## 1.3.1 (not uploaded)
+
+- **Area Height up to 50 m** (asked 13 Dec 2026; was 12 m, same 0.5 m steps). Only `MaxAreaHeightMeters` changed. The area light's radius is still the Radius setting kept between 24 and 60 m, so a grid higher than its radius lights nothing on the ground; at 50 m only Radius 51 to 60 m still reaches, faintly.
+
+> [!warning]
+> Not yet seen in game.
+
 ## 1.3.0
 
 - **Nexus package of 1.2.3** (asked 11 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 1.2.1 to 1.2.3, everything since the last upload, as the end result only: patches that changed or fixed another unreleased patch are folded into the change they fixed (asked 11 Dec 2026). Not uploaded or released yet: still to be tested.
