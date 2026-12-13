@@ -186,7 +186,7 @@ public sealed class KindleMod : Mod
         UpdateLight(player, look, now);
         if (settings.AreaLight && look.Brightness > 0f)
         {
-            UpdateArea(player, LightRules.Area(look, settings.AreaHeightMeters, settings.AreaBrightness), now);
+            UpdateArea(player, LightRules.Area(look, settings.AreaHeightMeters, settings.AreaBrightness, settings.AreaRadiusMeters), now);
         }
         else
         {

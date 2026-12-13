@@ -38,7 +38,7 @@ The light only comes back on when you leave if entering is what switched it off.
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Area Light</span></span>**
 
-Off by default. It adds 25 lights on a 12 m grid around you, fixed to the world, so the ground is lit all around and not just where you stand. **Area Height** and **Area Brightness** set how high the grid sits and how bright it is.
+Off by default. It adds 25 lights on a 12 m grid around you, fixed to the world, so the ground is lit all around and not just where you stand. **Area Height**, **Area Brightness** and **Area Radius** set how high the grid sits, how bright it is and how far each light reaches.
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Settings</span></span>**
 

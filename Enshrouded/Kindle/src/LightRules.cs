@@ -85,8 +85,11 @@ public static class LightRules
     public const double MaxAreaBrightnessPercent = 300.0;
     public const double DefaultAreaBrightnessPercent = 50.0;
     public const double AreaBrightnessStepPercent = 5.0;
-    public const double AreaMinRadiusMeters = 24.0;
-    public const double AreaMaxRadiusMeters = 60.0;
+    // Area Radius (1.3.2): its own setting, so a high grid can still reach the ground. 1.3.1 and before used Radius kept between 24 and 60 m.
+    public const double MinAreaRadiusMeters = 12.0;
+    public const double MaxAreaRadiusMeters = 100.0;
+    public const double DefaultAreaRadiusMeters = 25.0;
+    public const double AreaRadiusStepMeters = 1.0;
     /// <summary>The grid is placed again when the player's feet are this much higher or lower than when it was placed.</summary>
     public const double AreaReplaceHeightMeters = 3.0;
 
@@ -105,6 +108,7 @@ public static class LightRules
     public const string AreaLightKey = "areaLight";
     public const string AreaHeightKey = "areaHeightMeters";
     public const string AreaBrightnessKey = "areaBrightness";
+    public const string AreaRadiusKey = "areaRadiusMeters";
     public const string DuskToDawnKey = "duskToDawn";
     public const string OffInShroudKey = "offInShroud";
     public const string OffInBasesKey = "offInBases";
@@ -206,16 +210,16 @@ public static class LightRules
 
     /// <summary>
     /// Each area light, from the character's light: brightness on a curve, 5 x (brightness / torch)² torches a light, because the game's exposure evens
-    /// out bright light (Radiance measured 45 torches a light already looking full), times Area Brightness; radius kept between 24 and 60 m; same color
+    /// out bright light (Radiance measured 45 torches a light already looking full), times Area Brightness; Area Radius; same color
     /// and far fade; Area Height over the player's feet. A value outside its range takes the nearest allowed one.
     /// </summary>
-    public static AreaLook Area(LightLook look, double areaHeightMeters, double areaBrightnessPercent)
+    public static AreaLook Area(LightLook look, double areaHeightMeters, double areaBrightnessPercent, double areaRadiusMeters)
     {
         double torches = look.Brightness / TorchBrightness;
         double share = Limit(areaBrightnessPercent, MinAreaBrightnessPercent, MaxAreaBrightnessPercent, DefaultAreaBrightnessPercent) / 100.0;
         return new AreaLook(
             (float)(5.0 * torches * torches * TorchBrightness * share),
-            Math.Clamp(look.RadiusMeters, (float)AreaMinRadiusMeters, (float)AreaMaxRadiusMeters),
+            Limit(areaRadiusMeters, MinAreaRadiusMeters, MaxAreaRadiusMeters, DefaultAreaRadiusMeters),
             look.Red, look.Green, look.Blue,
             look.FarFadeMeters,
             Limit(areaHeightMeters, MinAreaHeightMeters, MaxAreaHeightMeters, DefaultAreaHeightMeters));

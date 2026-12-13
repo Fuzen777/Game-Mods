@@ -45,7 +45,7 @@ public sealed class LightSettings
     public double FarFadeMeters { get; set; } = LightRules.DefaultFarFadeMeters;
 
     [ConfigKey(LightRules.AreaLightKey)]
-    [Comment("Area Light. Also lights the ground all round: 25 steady lights 12 m apart, fixed to the world, in the light's color, brightness and radius (24 to 60 m).")]
+    [Comment("Area Light. Also lights the ground all round: 25 steady lights 12 m apart, fixed to the world, in the light's color and brightness.")]
     public bool AreaLight { get; set; } = false;
 
     [ConfigKey(LightRules.AreaHeightKey)]
@@ -57,6 +57,11 @@ public sealed class LightSettings
     [Comment("Area Brightness. The area light's brightness, as a share of what Brightness gives it.")]
     [Range(LightRules.MinAreaBrightnessPercent, LightRules.MaxAreaBrightnessPercent, LightRules.AreaBrightnessStepPercent, Unit = "%")]
     public double AreaBrightness { get; set; } = LightRules.DefaultAreaBrightnessPercent;
+
+    [ConfigKey(LightRules.AreaRadiusKey)]
+    [Comment("Area Radius. How far each area light reaches. A grid set higher than this doesn't light the ground.")]
+    [Range(LightRules.MinAreaRadiusMeters, LightRules.MaxAreaRadiusMeters, LightRules.AreaRadiusStepMeters, Unit = "m")]
+    public double AreaRadiusMeters { get; set; } = LightRules.DefaultAreaRadiusMeters;
 
     [ConfigKey(LightRules.OffInShroudKey)]
     [Comment("Off in Shroud. Switches the light off when you enter the Shroud and back on when you leave, if it was on; the Toggle Light key still works inside.")]

@@ -121,6 +121,7 @@ internal sealed class SettingsWindow : IDisposable
             ui.Tooltip("25 soft lights round you, fixed to the world");
             Slider(ui, "Area Height", LightRules.AreaHeightKey, current.AreaHeightMeters, LightRules.MinAreaHeightMeters, LightRules.MaxAreaHeightMeters, LightRules.AreaHeightStepMeters, "%.1f m");
             Slider(ui, "Area Brightness", LightRules.AreaBrightnessKey, current.AreaBrightness, LightRules.MinAreaBrightnessPercent, LightRules.MaxAreaBrightnessPercent, LightRules.AreaBrightnessStepPercent, "%.0f%%");
+            Slider(ui, "Area Radius", LightRules.AreaRadiusKey, current.AreaRadiusMeters, LightRules.MinAreaRadiusMeters, LightRules.MaxAreaRadiusMeters, LightRules.AreaRadiusStepMeters, "%.0f m");
         }
         ui.EndChild();
     }

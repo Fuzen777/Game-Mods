@@ -46,21 +46,21 @@ Check(LightRules.Look(12.5, 30, "#FFF", 1, 0, 0, 50) == LightRules.Look(12.5, 30
 Check(LightRules.Look(12.5, 30, "#fff", 1, 0, 0, 50) != LightRules.Look(12.6, 30, "#fff", 1, 0, 0, 50), "a changed brightness is another light");
 
 // The area light: 5 x (brightness / torch)² torches a light, radius kept between 12 and 60 m, the light's color and far fade.
-AreaLook torchArea = LightRules.Area(LightRules.Look(15, 45, "#ffffff", 1, 0, 1, 50), 6, 100);
-Check(Near(torchArea.Brightness, 75f) && torchArea.RadiusMeters == 45f, "a torch's brightness gives five torches a light, its radius stays");
-AreaLook lanternArea = LightRules.Area(defaults, 6, 100);
+AreaLook torchArea = LightRules.Area(LightRules.Look(15, 45, "#ffffff", 1, 0, 1, 50), 6, 100, 45);
+Check(Near(torchArea.Brightness, 75f) && torchArea.RadiusMeters == 45f, "a torch's brightness gives five torches a light, Area Radius is kept");
+AreaLook lanternArea = LightRules.Area(defaults, 6, 100, LightRules.DefaultAreaRadiusMeters);
 Check(Near(lanternArea.Brightness, 100f / 3f) && lanternArea.RadiusMeters == 25f, "the lantern's brightness 10 gives 33.3 a light");
 Check(lanternArea.Red == 0xf7 && lanternArea.Green == 0x99 && lanternArea.Blue == 0x5c && lanternArea.FarFadeMeters == 50f, "the area light keeps the color and far fade");
-Check(LightRules.Area(LightRules.Look(10, 5, null, 1, 0, 1, 50), 6, 100).RadiusMeters == 24f, "a radius under 24 m is 24 m for the area light, so its lights blend");
-Check(LightRules.Area(LightRules.Look(10, 90, null, 1, 0, 1, 50), 6, 100).RadiusMeters == 60f, "a radius over 60 m is 60 m for the area light");
-Check(LightRules.Area(LightRules.Look(0, 25, null, 1, 0, 1, 50), 6, 100).Brightness == 0f, "brightness 0 gives dark area lights");
+Check(LightRules.Area(defaults, 6, 100, 5).RadiusMeters == 12f && LightRules.Area(defaults, 6, 100, 500).RadiusMeters == 100f, "Area Radius stays between 12 and 100 m");
+Check(LightRules.Area(LightRules.Look(10, 90, null, 1, 0, 1, 50), 6, 100, 40).RadiusMeters == 40f, "Area Radius is its own, not the light's Radius");
+Check(LightRules.Area(LightRules.Look(0, 25, null, 1, 0, 1, 50), 6, 100, LightRules.DefaultAreaRadiusMeters).Brightness == 0f, "brightness 0 gives dark area lights");
 // Area Brightness is a share of the curve, Area Height where the grid sits; both inside their ranges.
-AreaLook softArea = LightRules.Area(defaults, LightRules.DefaultAreaHeightMeters, LightRules.DefaultAreaBrightnessPercent);
+AreaLook softArea = LightRules.Area(defaults, LightRules.DefaultAreaHeightMeters, LightRules.DefaultAreaBrightnessPercent, LightRules.DefaultAreaRadiusMeters);
 Check(Near(softArea.Brightness, 50f / 3f) && softArea.HeightMeters == 6f, "by default the area light is half as bright, 6 m up");
-Check(Near(LightRules.Area(defaults, 6, 300).Brightness, 100f) && LightRules.Area(defaults, 6, 0).Brightness == 0f, "Area Brightness scales from off to three times");
-Check(Near(LightRules.Area(defaults, 6, 1000).Brightness, 100f) && LightRules.Area(defaults, 6, -5).Brightness == 0f, "Area Brightness outside 0 to 300% is kept inside");
-Check(LightRules.Area(defaults, 0, 50).HeightMeters == 1f && LightRules.Area(defaults, 80, 50).HeightMeters == 50f, "Area Height stays between 1 and 50 m");
-Check(LightRules.Area(defaults, double.NaN, double.NaN) == softArea, "values that are not numbers give the defaults");
+Check(Near(LightRules.Area(defaults, 6, 300, LightRules.DefaultAreaRadiusMeters).Brightness, 100f) && LightRules.Area(defaults, 6, 0, LightRules.DefaultAreaRadiusMeters).Brightness == 0f, "Area Brightness scales from off to three times");
+Check(Near(LightRules.Area(defaults, 6, 1000, LightRules.DefaultAreaRadiusMeters).Brightness, 100f) && LightRules.Area(defaults, 6, -5, LightRules.DefaultAreaRadiusMeters).Brightness == 0f, "Area Brightness outside 0 to 300% is kept inside");
+Check(LightRules.Area(defaults, 0, 50, LightRules.DefaultAreaRadiusMeters).HeightMeters == 1f && LightRules.Area(defaults, 80, 50, LightRules.DefaultAreaRadiusMeters).HeightMeters == 50f, "Area Height stays between 1 and 50 m");
+Check(LightRules.Area(defaults, double.NaN, double.NaN, double.NaN) == softArea, "values that are not numbers give the defaults");
 Check(LightRules.OnStep(6.3, 1, 50, 0.5) == 6.5 && LightRules.OnStep(47, 0, 300, 5) == 45, "Area Height snaps to 0.5 m, Area Brightness to 5%");
 
 // The grid: snapped to multiples of 12 m, so it doesn't swim as the player walks.
