@@ -1,7 +1,7 @@
 {
   "id": "streamlined-logistics",
   "name": "Streamlined Logistics",
-  "version": "1.6.4",
+  "version": "1.7.0",
   "description": "All your storage in one place: link chests and see, search, take and store their items from anywhere, favorites first; favorites stay in your backpack; quick deposit sends items to chests named for their category; stations can deposit their output there too. Formerly Remote Chests. Works in a world you host.",
   "authors": [
     "Fuzen777"
@@ -21,27 +21,11 @@
   },
   "changelog": [
     {
-      "version": "1.6.4",
+      "version": "1.7.0",
       "notes": [
-        "Categories tab - Your Categories folds like the list's headers (click its title), and stays folded after a restart."
-      ]
-    },
-    {
-      "version": "1.6.3",
-      "notes": [
-        "Categories tab - Your Categories scrolls in its own box once it is taller than about 40 % of the space left, so All Categories stays reachable with many categories of your own. The category file's line no longer shows twice.",
-        "Categories tab - Delete asks to confirm in place: Choose Items and Rename stay put, and Delete turns into Confirm Delete followed by Cancel."
-      ]
-    },
-    {
-      "version": "1.6.2",
-      "notes": [
-        "Auto-Name Chests - only names linked chests. A Quick Stack Station also fills the base's unlinked chests, and those keep their default name."
-      ]
-    },
-    {
-      "version": "1.6.1",
-      "notes": [
+        "Auto-Name Chests - only names linked chests. A Quick Stack Station also fills the base's unlinked chests, and those keep their default name.",
+        "Categories Tab - Your Categories folds like the list's headers (click its title) and stays folded after a restart. Unfolded, it scrolls in its own box once it is taller than about 40 % of the space left, so All Categories stays reachable with many categories of your own.",
+        "Categories Tab - Delete asks to confirm in place: Choose Items and Rename stay put, and Delete turns into Confirm Delete followed by Cancel. The category file's line no longer shows twice.",
         "Auto Salvage - a looted piece that moved away from the slot it landed in is still found and salvaged, and a take the game refuses for a moment is tried again a few times. It missed pieces when another mod rearranged the backpack right after looting."
       ]
     },

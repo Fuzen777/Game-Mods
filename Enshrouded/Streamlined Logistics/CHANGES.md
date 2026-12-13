@@ -7,6 +7,10 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.7.0
+
+- **Nexus upload** (Fuzen 13 Dec 2026) of 1.6.4: 1.6.1 to 1.6.4 below, same code; only the version and the player changelog (one 1.7.0 entry in `Changelog.mdbbcode` and `kiln.mod.json`, replacing those of 1.6.1 to 1.6.4) change.
+
 ## 1.6.4
 
 - **Your Categories folds** (Fuzen 13 Dec 2026): its title is a DrawFoldHeader (key `categories-tab:your-categories` in the state's Collapsed set, open by default) showing the count; folded, the add field, table and picker are skipped, so All Categories gets the whole tab.
