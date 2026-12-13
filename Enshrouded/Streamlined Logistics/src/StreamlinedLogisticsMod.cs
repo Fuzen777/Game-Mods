@@ -26,6 +26,8 @@ namespace StreamlinedLogistics;
 public sealed class StreamlinedLogisticsMod : Mod
 {
     private const string OpenBindingId = "streamlined-logistics.open";
+    // Kiln.Gameplay's capability for ContainerActionEvent (a chest's Sort button), which Chest Sort needs.
+    private const string ChestSortCapability = "gameplay.container_ops";
     private const string OpenDefaultKey = "F2";
     private const string StateFileName = "streamlined-logistics.json";
     // The mod was called Remote Chests (id remote-chests) up to 0.7.1: its settings, links, favorites and key are taken over once.
@@ -239,6 +241,10 @@ public sealed class StreamlinedLogisticsMod : Mod
     private EventSubscription? _interactions;
     // Auto Quick Deposit (since 0.10.23): the game's "+N" pickups, and when the backpack was last checked after one.
     private EventSubscription? _pickups;
+    // Chest Sort (since 1.7.1): the Sort button's ContainerActionEvent while the setting is not Game, and the chests being sorted.
+    private EventSubscription? _chestSorts;
+    private readonly HashSet<uint> _chestsSorting = new();
+    private bool _chestSortUnavailableLogged;
     private bool _pickupCheckPending;
     // Since 1.2.7, in place of a 10 s pause between automatic deposits: the items the last quick deposit left in the backpack (loot
     // of one of them starts no automatic deposit), Always Tidy's wait after loot, and what its warning already named.
@@ -466,6 +472,8 @@ public sealed class StreamlinedLogisticsMod : Mod
         _interactions = null;
         _pickups?.Dispose();
         _pickups = null;
+        _chestSorts?.Dispose();
+        _chestSorts = null;
         DropGameScreenFavorites();
         DropChestButton();
         _renderFrames?.Dispose();
@@ -538,7 +546,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         if (!Client.IsHosting)
         {
             _gemOfferPlayer = default; // Kiln clears forge offers on world exit.
-            if (_snapshot != null || _linkedChests.Count > 0 || _chestKinds.Count > 0 || _keepRules.Count > 0 || _slotKeepRules.Count > 0 || _craftSources.Count > 0 || _pickups != null || _clientActions != null || _otherQuickDepositRuns != null || _favoriteMarks != null || _favoriteTints != null || _favoriteClicks != null || _chestButton != null || _depositHighlight != null || _lastStationOutputsMs != 0 || _stationLendingApplied != null)
+            if (_snapshot != null || _linkedChests.Count > 0 || _chestKinds.Count > 0 || _keepRules.Count > 0 || _slotKeepRules.Count > 0 || _craftSources.Count > 0 || _pickups != null || _chestSorts != null || _clientActions != null || _otherQuickDepositRuns != null || _favoriteMarks != null || _favoriteTints != null || _favoriteClicks != null || _chestButton != null || _depositHighlight != null || _lastStationOutputsMs != 0 || _stationLendingApplied != null)
             {
                 _snapshot = null;
                 _linkedChests.Clear();
@@ -556,6 +564,9 @@ public sealed class StreamlinedLogisticsMod : Mod
                 _interactions = null;
                 _pickups?.Dispose();
                 _pickups = null;
+                _chestSorts?.Dispose();
+                _chestSorts = null;
+                _chestsSorting.Clear();
                 _pickupCheckPending = false;
                 _tidyWait.Clear();
                 _stationDepositAtTick = 0;
@@ -585,6 +596,7 @@ public sealed class StreamlinedLogisticsMod : Mod
                 StartItemDetailCapture();
                 SyncCraftSources(tick.Step);
                 SyncStationLending();
+                SyncChestSort();
             }
             StepDepositHighlight(tick.Step);
             if (_stationDepositAtTick != 0 && Environment.TickCount64 >= _stationDepositAtTick)
@@ -1498,6 +1510,146 @@ public sealed class StreamlinedLogisticsMod : Mod
             // Kiln's default payer and recycle destination are both the player's inventory.
             Gems.OfferChestGems(forge.Player, new EntityId(chest));
         }
+    }
+
+    // ---- Chest Sort (since 1.7.1, asked 13 Dec 2026): while the setting is not Game, a chest's Sort button is canceled
+    // (ContainerActionEvent) and the chest is put in the setting's order by moves inside it (Items.MoveWithin), one at a time.
+    // Listening holds the world's item moves for one step (Kiln.Gameplay), so it only listens while the setting asks for it. ----
+
+    // Kiln's tick thread: listens for the Sort button while Chest Sort is not Game and Kiln can move inside a chest.
+    private void SyncChestSort()
+    {
+        bool wanted = (_settings?.Value.ChestSort ?? ChestRules.ChestSortGame) != ChestRules.ChestSortGame;
+        bool canSort = wanted && Items.MovesWithinAvailable && Capabilities.Is(ChestSortCapability);
+        if (wanted && !canSort && !_chestSortUnavailableLogged)
+        {
+            _chestSortUnavailableLogged = true;
+            Log.Warn($"chest sort: the game's sort stays (moves inside a chest: {Items.MovesWithinAvailable}, {ChestSortCapability}: {Capabilities.Is(ChestSortCapability)})");
+        }
+        if (canSort && _chestSorts == null)
+        {
+            try
+            {
+                _chestSorts = Events.On<ContainerActionEvent>(OnContainerAction);
+                Log.Info("chest sort: the Sort button of chests now sorts by " + ChestRules.ChestSortChoices[Math.Clamp(_settings!.Value.ChestSort, 0, 2)]);
+            }
+            catch (Exception problem)
+            {
+                Problem($"chest sort: the Sort button could not be watched ({problem.GetType().Name}: {problem.Message}): the game's sort stays");
+            }
+        }
+        else if (!canSort && _chestSorts != null)
+        {
+            _chestSorts.Dispose();
+            _chestSorts = null;
+            Log.Info("chest sort: the game's own sort is back");
+        }
+    }
+
+    // Kiln's tick thread (the event's Pre): a chest's Sort button. The game's sort is canceled and ours runs instead.
+    private void OnContainerAction(ContainerActionEvent action)
+    {
+        int mode = _settings?.Value.ChestSort ?? ChestRules.ChestSortGame;
+        if (action.Action != ContainerActionKind.Sort || mode == ChestRules.ChestSortGame || !Client.IsHosting || !Items.MovesWithinAvailable)
+        {
+            return;
+        }
+        ChestKind kind = KindOf(action.Container);
+        if (kind != ChestKind.Magic && kind != ChestKind.Regular)
+        {
+            return;
+        }
+        action.Cancel();
+        if (!_chestsSorting.Add(action.Container.Value))
+        {
+            return;
+        }
+        _ = SortChestSafely(action.Container, mode);
+    }
+
+    private async Task SortChestSafely(EntityId chest, int mode)
+    {
+        try
+        {
+            await SortChest(chest, mode);
+        }
+        catch (Exception problem)
+        {
+            Problem($"chest sort: chest {chest.Value} stopped: {problem.GetType().Name}: {problem.Message}");
+        }
+        finally
+        {
+            _chestsSorting.Remove(chest.Value);
+        }
+    }
+
+    // One stack at a time: the slot whose stack comes next is moved to the first slot not yet in order (a swap, a move into an
+    // empty slot, or a merge onto a smaller stack of the same item), then the chest is read again. Stops at the first refusal.
+    private async Task SortChest(EntityId chest, int mode)
+    {
+        long started = Environment.TickCount64;
+        LoadCategoriesIfChanged();
+        CategoryTable? categories = mode == ChestRules.ChestSortCategoryFile ? _categories : null;
+        var stacks = new Dictionary<(uint Item, int Level, int Rarity), (string Name, int Tier, int Category, int Place)>();
+        int moves = 0;
+        int placed = 0;
+        int limit = -1;
+        while (true)
+        {
+            if (Items.Read(chest) is not InventoryContents contents)
+            {
+                Log.Warn($"chest sort: chest {chest.Value} could not be read after {moves} move(s)");
+                return;
+            }
+            IReadOnlyList<InventorySlot> slots = contents.Slots;
+            if (limit < 0)
+            {
+                limit = 2 * slots.Count + 10;
+            }
+            var keys = new List<ChestRules.SortStack?>(slots.Count);
+            foreach (InventorySlot slot in slots)
+            {
+                if (slot.IsEmpty)
+                {
+                    keys.Add(null);
+                    continue;
+                }
+                uint item = slot.Item.Value;
+                int rarity = RarityOf(slot);
+                if (!stacks.TryGetValue((item, slot.Level, rarity), out var known))
+                {
+                    string? debugName = Items.Get(slot.Item)?.Name;
+                    (int category, int place) = categories?.PlaceOf(item, debugName) ?? (-1, -1);
+                    known = (NameOfItem(item), ChestRules.TierOf(debugName), category, place);
+                    stacks[(item, slot.Level, rarity)] = known;
+                }
+                keys.Add(new ChestRules.SortStack(item, known.Name, known.Tier, slot.Level, rarity, slot.Count, known.Category, known.Place));
+            }
+            while (placed < slots.Count && ChestRules.NextSortSource(keys, placed, mode) == placed)
+            {
+                placed++;
+            }
+            int source = placed < slots.Count ? ChestRules.NextSortSource(keys, placed, mode) : -1;
+            if (source < 0)
+            {
+                break;
+            }
+            if (moves >= limit)
+            {
+                Log.Warn($"chest sort: chest {chest.Value} stopped after {moves} moves, still not in order");
+                return;
+            }
+            InventorySlot from = slots[source];
+            MoveResult result = await Items.MoveWithin(chest, from, slots[placed], from.Count, MoveOptions.Silent);
+            moves++;
+            if (result.Status is not (ItemsStatus.Done or ItemsStatus.Partial))
+            {
+                Log.Warn($"chest sort: chest {chest.Value} stopped after {moves} move(s): {result.Status}{(result.Message.Length > 0 ? " (" + result.Message + ")" : "")}");
+                return;
+            }
+        }
+        Log.Info(string.Create(CultureInfo.InvariantCulture,
+            $"chest sort: chest {chest.Value} sorted by {ChestRules.ChestSortChoices[mode]} in {moves} move(s), {Environment.TickCount64 - started} ms"));
     }
 
     private void WithdrawForgeGems(EntityId chest = default)
@@ -3353,6 +3505,8 @@ public sealed class StreamlinedLogisticsMod : Mod
             "How often Station Auto Deposit empties the stations.");
         SettingChoice(ui, "autoNameChests", "Auto-Name Chests", settings.AutoNameChests, ChestRules.AutoNameChoices,
             "When Quick Deposit or Re-Sort finds no chest named for an item with room, the closest linked chest that still has its default name is named for it.\nChildren: its sub-category (Weapons). Parent: its group (Gear).");
+        SettingChoice(ui, "chestSort", "Chest Sort", settings.ChestSort, ChestRules.ChestSortChoices,
+            "What a chest's Sort button does in the world you host.\nGame: the game's own sort. Name Then Tier: by item name, then tier, then level and rarity for gear.\nCategory File: by category in chestsort_categories.json, then by each item's place in that category's list, so you order a category's items by reordering the file. Items the file doesn't list go after them, by name then tier.");
         DrawRules(ui, salvage: false);
         ui.Separator("Salvage");
         SettingToggle(ui, "autoSalvage", "Auto Salvage", settings.AutoSalvage,

@@ -153,6 +153,46 @@ public sealed class CategoryTable
     }
 
     /// <summary>
+    /// Where the file lists an item, for Chest Sort's Category File order (since 1.7.1): the first category, in the file's order,
+    /// that has it (as <see cref="BitsOf"/> decides, "rest" aside), and the place in that category's "items" list of the first
+    /// entry naming it (an id, a debug name or a wildcard). (-1, -1) when no category lists it.
+    /// </summary>
+    public (int Category, int Place) PlaceOf(uint itemId, string? debugName)
+    {
+        string name = debugName?.ToLowerInvariant() ?? "";
+        for (int category = 0; category < _entries.Count; category++)
+        {
+            bool isIn = false;
+            int place = -1;
+            List<Entry> entries = _entries[category];
+            for (int index = 0; index < entries.Count; index++)
+            {
+                Entry entry = entries[index];
+                bool matches = entry.IsId ? entry.Id == itemId : name.Length > 0 && WildcardMatch(entry.Pattern, name);
+                if (!matches)
+                {
+                    continue;
+                }
+                // A removing entry takes it out again; an entry after it that puts it back gives its place.
+                isIn = !entry.Removes;
+                if (!isIn)
+                {
+                    place = -1;
+                }
+                else if (place < 0)
+                {
+                    place = index;
+                }
+            }
+            if (isIn)
+            {
+                return (category, place);
+            }
+        }
+        return (-1, -1);
+    }
+
+    /// <summary>
     /// The categories a chest's name mentions, as bits (0: none). The name's words are its runs of letters and digits, without case:
     /// "Ores &amp; Gems" is Ores and Gems, "Ammo 2" is Ammo, "Ore" is Ores.
     /// </summary>

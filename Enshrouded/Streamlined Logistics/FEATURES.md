@@ -32,6 +32,12 @@ Consumables that aren't food are in two categories: Potions (health, mana and st
 
 The Categories tab's Auto-Name column says, for each category, whether Auto-Name Chests may name a chest for it. A category turned off gets the chest named for the category it falls back to (Water: Potions), else for its group. Water starts off, so the pouch stays with the potions until you name a Water chest or turn it on.
 
+## Chest Sort
+
+The Chest Sort setting replaces what a chest's Sort button does, in a world you host. Game keeps the game's own sort (tier, then name). Name Then Tier orders the stacks by item name, then tier, then level and rarity for gear. Category File orders them by category, in the order of chestsort_categories.json, then by each item's place in that category's items list, so reordering a category's list (by class, tier, piece or any mix) reorders the chest; items the file doesn't list go after, by name then tier.
+
+The sort moves one stack at a time, so a big chest takes a moment. Partial stacks of the same item are merged on the way. It only runs where Streamlined Logistics runs the world: single-player or a world you host.
+
 ## Unknown Items
 
 An item the built-in category table doesn't know (one from a newer game update, or a mod's item) is filed by its equipment slot: rings under Rings, shields under Shields, armor and vanity pieces under Armor and Cosmetics, backpacks, gliders, grappling hooks and bait under Tools, arrows under Ammo, spells under Spells. Items without such a slot go by the game's own category.

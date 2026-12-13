@@ -758,6 +758,119 @@ public static class ChestRules
     public static readonly IReadOnlyList<string> AutoNameChoices = new[] { "Off", "Children", "Parent" };
     public const int AutoNameChildren = 1;
     public const int AutoNameParent = 2;
+
+    // ---- Chest Sort (since 1.7.1): the order a chest's Sort button puts its stacks in, when it is not the game's. ----
+
+    // The Chest Sort setting's choices, in its config value's order (0, 1, 2).
+    public static readonly IReadOnlyList<string> ChestSortChoices = new[] { "Game", "Name Then Tier", "Category File" };
+    public const int ChestSortGame = 0;
+    public const int ChestSortNameThenTier = 1;
+    public const int ChestSortCategoryFile = 2;
+
+    /// <summary>
+    /// The tier in an item's debug name: the number of its first "T3" or "lvl02" part ("Material_T3_Antiseptic": 3,
+    /// "Armor_lvl02_Tinko_Arms": 2), or 0 when it has none.
+    /// </summary>
+    public static int TierOf(string? debugName)
+    {
+        string name = debugName ?? "";
+        for (int start = 0; start < name.Length; start++)
+        {
+            if (start > 0 && char.IsLetter(name[start - 1]))
+            {
+                continue;
+            }
+            int digits = name[start] is 'T' or 't' ? start + 1
+                : start + 3 <= name.Length && string.Compare(name, start, "lvl", 0, 3, StringComparison.OrdinalIgnoreCase) == 0 ? start + 3
+                : -1;
+            if (digits < 0 || digits >= name.Length || !char.IsDigit(name[digits]))
+            {
+                continue;
+            }
+            int end = digits;
+            while (end < name.Length && char.IsDigit(name[end]))
+            {
+                end++;
+            }
+            if (int.TryParse(name.AsSpan(digits, end - digits), NumberStyles.None, CultureInfo.InvariantCulture, out int tier))
+            {
+                return tier;
+            }
+        }
+        return 0;
+    }
+
+    /// <summary>
+    /// What a stack sorts by. <see cref="Category"/> and <see cref="Place"/>: its category's place in the category file and its
+    /// place in that category's "items" list (<see cref="CategoryTable.PlaceOf"/>), -1 when the file lists it nowhere.
+    /// </summary>
+    public readonly record struct SortStack(uint Item, string Name, int Tier, int Level, int Rarity, int Count, int Category, int Place);
+
+    /// <summary>
+    /// The Chest Sort order: Name Then Tier is the name, then the tier, then level and rarity (gear), then the bigger stack first.
+    /// Category File puts the stacks the file lists first, by category, then by their place in its list, and the others after them
+    /// by Name Then Tier. Negative when <paramref name="left"/> comes first.
+    /// </summary>
+    public static int CompareForSort(SortStack left, SortStack right, int mode)
+    {
+        int compared = 0;
+        if (mode == ChestSortCategoryFile)
+        {
+            compared = (left.Category < 0).CompareTo(right.Category < 0);
+            if (compared == 0)
+            {
+                compared = left.Category.CompareTo(right.Category);
+            }
+            if (compared == 0)
+            {
+                compared = left.Place.CompareTo(right.Place);
+            }
+        }
+        if (compared == 0)
+        {
+            compared = string.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase);
+        }
+        if (compared == 0)
+        {
+            compared = left.Tier.CompareTo(right.Tier);
+        }
+        if (compared == 0)
+        {
+            compared = left.Level.CompareTo(right.Level);
+        }
+        if (compared == 0)
+        {
+            compared = left.Rarity.CompareTo(right.Rarity);
+        }
+        if (compared == 0)
+        {
+            compared = left.Item.CompareTo(right.Item);
+        }
+        return compared != 0 ? compared : right.Count.CompareTo(left.Count);
+    }
+
+    /// <summary>
+    /// One step of a chest's sort. <paramref name="slots"/> is the chest's slots in order (null: empty), and the slots before
+    /// <paramref name="placed"/> are already in order. The slot whose stack belongs at <paramref name="placed"/> (the first of the
+    /// rest in <see cref="CompareForSort"/>'s order), or -1 when the rest are all empty. When it is <paramref name="placed"/>
+    /// itself, or holds a stack that sorts the same as the one already there, that slot is in order and nothing moves.
+    /// </summary>
+    public static int NextSortSource(IReadOnlyList<SortStack?> slots, int placed, int mode)
+    {
+        int best = -1;
+        for (int index = placed; index < slots.Count; index++)
+        {
+            if (slots[index] is SortStack stack && (best < 0 || CompareForSort(stack, slots[best]!.Value, mode) < 0))
+            {
+                best = index;
+            }
+        }
+        if (best > placed && slots[placed] is SortStack there && CompareForSort(there, slots[best]!.Value, mode) == 0)
+        {
+            return placed;
+        }
+        return best;
+    }
     // ---- Deposit and salvage rules (since 0.10.26, replacing 0.10.5's rarity filters). Only gear is ruled: weapons, shields,
     // armor, cosmetics and rings, by their sub-category; every other item is always deposited and never salvaged. ----
 

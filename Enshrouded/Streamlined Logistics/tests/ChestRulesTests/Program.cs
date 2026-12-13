@@ -745,5 +745,46 @@ Check(ChestRules.TryParse(formerStateText, out StoredState formerState, out _)
     && formerState.AutoNameChoices.Count == 2 && !formerState.AutoNameChoices["Consumables/Potions"] && !formerState.AutoNameChoices["Consumables/Utility"],
     "saved hidden, collapsed and Auto-Name entries under the old key move to both new sub-categories");
 
+// Chest Sort (1.7.1): tiers from debug names, places in the category file, the two orders, and one step of a chest's sort.
+Check(ChestRules.TierOf("Material_T3_Antiseptic") == 3 && ChestRules.TierOf("Armor_lvl02_Tinko_Arms") == 2
+    && ChestRules.TierOf("Craft_Weapon_T12_Bow") == 12 && ChestRules.TierOf("Tool_Pickaxe") == 0 && ChestRules.TierOf(null) == 0
+    && ChestRules.TierOf("Material_Tar") == 0 && ChestRules.TierOf("_T6_Seedling_Tree_Papyrus") == 6,
+    "a tier is the number of the first T or lvl part of a debug name, 0 without one");
+Check(categories.PlaceOf(1, "Material_T2_Copper_Bar") == (2, 0) && categories.PlaceOf(2, "Material_T3_Iron_Ore") == (2, 1)
+    && categories.PlaceOf(Wood, "Something_Else") == (2, 2),
+    "an item's place is its category's and the first entry naming it (name, wildcard or id)");
+Check(categories.PlaceOf(3, "_T6_Seedling_Tree_Papyrus") == (3, 3) && categories.PlaceOf(4, "_T2_Seedling_Tree_Oak") == (-1, -1),
+    "an entry putting back what a removing entry took out gives the place; a removed item is listed nowhere");
+Check(categories.PlaceOf(5, "Unknown_Thing") == (-1, -1), "an item no category lists has no place, even with a rest category");
+ChestRules.SortStack Stack(uint item, string name, int tier = 0, int count = 1, int category = -1, int place = -1, int level = 0) =>
+    new(item, name, tier, level, 0, count, category, place);
+var ironT3 = Stack(10, "Iron Bar", tier: 3);
+var ironT2 = Stack(11, "Iron Bar", tier: 2);
+var amber = Stack(12, "Amber", tier: 4);
+Check(ChestRules.CompareForSort(amber, ironT2, ChestRules.ChestSortNameThenTier) < 0
+    && ChestRules.CompareForSort(ironT2, ironT3, ChestRules.ChestSortNameThenTier) < 0,
+    "Name Then Tier: the name first, then the tier");
+Check(ChestRules.CompareForSort(Stack(10, "Iron Bar", count: 50), Stack(10, "Iron Bar", count: 7), ChestRules.ChestSortNameThenTier) < 0
+    && ChestRules.CompareForSort(Stack(20, "Helm", level: 5), Stack(20, "Helm", level: 9), ChestRules.ChestSortNameThenTier) < 0,
+    "then the lower level, and the bigger stack of the same item first");
+var listedLate = Stack(13, "Axe", category: 1, place: 7);
+var listedEarly = Stack(14, "Zither", category: 1, place: 2);
+var otherCategory = Stack(15, "Bow", category: 0, place: 9);
+Check(ChestRules.CompareForSort(listedEarly, listedLate, ChestRules.ChestSortCategoryFile) < 0
+    && ChestRules.CompareForSort(otherCategory, listedEarly, ChestRules.ChestSortCategoryFile) < 0
+    && ChestRules.CompareForSort(listedLate, amber, ChestRules.ChestSortCategoryFile) < 0
+    && ChestRules.CompareForSort(listedLate, listedEarly, ChestRules.ChestSortNameThenTier) < 0,
+    "Category File: by category, then the file's place, unlisted items after; Name Then Tier ignores the file");
+var chestSlots = new List<ChestRules.SortStack?> { ironT3, null, amber, ironT2 };
+Check(ChestRules.NextSortSource(chestSlots, 0, ChestRules.ChestSortNameThenTier) == 2, "the first slot takes the stack that sorts first");
+Check(ChestRules.NextSortSource(new List<ChestRules.SortStack?> { amber, null, ironT3, ironT2 }, 1, ChestRules.ChestSortNameThenTier) == 3,
+    "an empty slot takes the next stack");
+Check(ChestRules.NextSortSource(new List<ChestRules.SortStack?> { amber, ironT2, null }, 1, ChestRules.ChestSortNameThenTier) == 1,
+    "a slot already holding the right stack is in order");
+Check(ChestRules.NextSortSource(new List<ChestRules.SortStack?> { amber, ironT2, ironT2 }, 1, ChestRules.ChestSortNameThenTier) == 1,
+    "an identical stack further on moves nothing");
+Check(ChestRules.NextSortSource(new List<ChestRules.SortStack?> { amber, null, null }, 1, ChestRules.ChestSortNameThenTier) == -1,
+    "only empty slots left: the sort is done");
+
 Console.WriteLine(failures == 0 ? "ChestRules: all checks passed" : $"ChestRules: {failures} check(s) failed");
 return failures == 0 ? 0 : 1;

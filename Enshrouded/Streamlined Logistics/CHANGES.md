@@ -7,6 +7,15 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.7.1
+
+- **Chest Sort** (suggested by a user, asked by Fuzen 13 Dec 2026 as a test build): new setting `chestSort` (0 Game, 1 Name Then Tier, 2 Category File) on the Settings tab under Auto-Name Chests. While it is not Game and Kiln can move inside a chest (`Items.MovesWithinAvailable`, capability `gameplay.container_ops`), SL listens to `ContainerActionEvent` (`SyncChestSort`, in the periodic rule check; it unsubscribes when set back to Game, since a listener holds the world's item moves one step). A Sort on a regular or Magic chest is canceled and `SortChest` runs on the tick thread: read the chest, find the stack that belongs in the first slot not yet in order (`ChestRules.NextSortSource`, `CompareForSort`), `Items.MoveWithin` it there (a swap, a move into an empty slot, or a merge onto a smaller stack of the same item: partial stacks get merged on the way), read again, until only empty slots are left. Stops at the first refusal, or after 2 × slots + 10 moves; logs `chest sort: chest <id> sorted by <mode> in <n> move(s), <ms> ms`.
+- Name Then Tier: display name, then tier (`ChestRules.TierOf`: the first `T<n>` or `lvl<n>` of the debug name), level, rarity, item id, bigger stack first. Category File: `CategoryTable.PlaceOf` gives the first category of chestsort_categories.json listing the item and the index of the entry naming it (after a removing `-` entry, the entry that puts it back); listed stacks first by category then that index, the rest after by Name Then Tier. Tests in ChestRulesTests.
+- Limits: only where SL runs the world (a world you host); one move per sim step or so, so a big chest takes a moment; `MoveWithin` runs no transfer rules, so another mod's keep rules (slot locks) aren't seen and a locked stack can be moved. A player storage (Magic chest) slot filter could refuse a move: the sort then stops there.
+
+> [!warning]
+> Not yet seen in game.
+
 ## 1.7.0
 
 - **Nexus upload** (Fuzen 13 Dec 2026) of 1.6.4: 1.6.1 to 1.6.4 below, same code; only the version and the player changelog (one 1.7.0 entry in `Changelog.mdbbcode` and `kiln.mod.json`, replacing those of 1.6.1 to 1.6.4) change.
