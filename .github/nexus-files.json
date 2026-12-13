@@ -1,3 +1,9 @@
 {
-  "enshrouded/kindle": { "name": "Kindle", "modId": "24958054957557", "fileId": "8548947" }
+  "enshrouded/auto-doors": { "name": "Auto Doors", "modId": "24958054957463", "fileId": "8450154" },
+  "enshrouded/calibrate": { "name": "Calibrate", "modId": "24958054957464", "fileId": "8450535" },
+  "enshrouded/focus-gain": { "name": "Focus Tweaks", "modId": "24958054957400", "fileId": "8373759" },
+  "enshrouded/grimoire": { "name": "Grimoire", "modId": "24958054957471", "fileId": "8458728" },
+  "enshrouded/kindle": { "name": "Kindle", "modId": "24958054957557", "fileId": "8548947" },
+  "enshrouded/perennial-crops": { "name": "Perennial Crops", "modId": "24958054957555", "fileId": "8541732" },
+  "enshrouded/streamlined-logistics": { "name": "Streamlined Logistics", "modId": "24958054957458", "fileId": "8445243" }
 }
