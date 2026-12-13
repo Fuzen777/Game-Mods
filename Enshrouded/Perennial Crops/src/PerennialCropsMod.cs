@@ -1165,6 +1165,7 @@ public sealed partial class PerennialCropsMod : Mod
         // Joined to a Kiln server: its crop and harvest settings run here and can't be changed (they are [Synced]).
         bool serverCrops = _crops?.ServerValues.Count > 0;
         bool serverHarvest = _harvest?.ServerValues.Count > 0;
+        _sliderLabelWidth = WidestLabel(ui, "Regrowth Time", "Confirm Window", "Growth Time", "Harvest Area Size");
         ui.SectionDivider("Crops");
         if (serverCrops)
         {
@@ -1181,15 +1182,18 @@ public sealed partial class PerennialCropsMod : Mod
         }
         bool regrow = (CropMode)cropMode == CropMode.Regrow;
         bool replant = (CropMode)cropMode == CropMode.Replant;
-        TimeSlider(ui, _crops, "regrowthSeconds", "Regrowth Time", crops.RegrowthSeconds, "How long a harvested crop takes to produce again.");
-        Toggle(ui, _crops, "hideWhileRegrowing", "Hide While Regrowing", crops.HideWhileRegrowing, "A harvested crop hides its ripe model until it has produce again.");
+        // The group of the Mode not picked is greyed, its "Applies in" line under it, and each group set apart (1.7.0): with the line
+        // only, Seedling Warning read as a Regrow setting.
+        TimeSlider(ui, _crops, "regrowthSeconds", "Regrowth Time", crops.RegrowthSeconds, "How long a harvested crop takes to produce again.", inactive: !regrow);
+        Toggle(ui, _crops, "hideWhileRegrowing", "Hide While Regrowing", crops.HideWhileRegrowing, "A harvested crop hides its ripe model until it has produce again.", inactive: !regrow);
         if (!regrow)
         {
             ui.TextDisabled("Applies in Regrow Mode");
         }
-        Toggle(ui, _harvest, "seedlingWarning", "Seedling Warning", harvest.SeedlingWarning, "Harvesting a crop by hand when you lack the seedlings to replant all it would take (area harvest included) is refused once with a warning. Harvest it again to go ahead.");
+        ui.Spacing();
+        Toggle(ui, _harvest, "seedlingWarning", "Seedling Warning", harvest.SeedlingWarning, "Harvesting a crop by hand when you lack the seedlings to replant all it would take (area harvest included) is refused once with a warning. Harvest it again to go ahead.", inactive: !replant);
         Slider(ui, _harvest, "confirmSeconds", "Confirm Window", harvest.ConfirmSeconds, HarvestSettings.MinConfirmSeconds, HarvestSettings.MaxConfirmSeconds, 1f, "%.0f s",
-            v => (int)Math.Round(v), "How long after a Seedling Warning harvesting the same crop again goes ahead.");
+            v => (int)Math.Round(v), "How long after a Seedling Warning harvesting the same crop again goes ahead.", inactive: !replant);
         if (replant && !harvest.SeedlingWarning)
         {
             ui.TextDisabled("Applies with Seedling Warning On");
@@ -1197,12 +1201,13 @@ public sealed partial class PerennialCropsMod : Mod
         if (_planting?.Value is PlantingSettings ownPlanting)
         {
             Toggle(ui, _planting, "holdToSkipReplant", "Hold to Skip Replant", ownPlanting.HoldToSkipReplant,
-                "Hold Interact on a ripe crop to harvest it, and the ones Area Harvest takes, without replanting.");
+                "Hold Interact on a ripe crop to harvest it, and the ones Area Harvest takes, without replanting.", inactive: !replant);
         }
         if (!replant)
         {
             ui.TextDisabled("Applies in Replant Mode");
         }
+        ui.Spacing();
         // Growth applies in every mode: after the mode-specific rows (1.6.3).
         bool sync = crops.SyncGrowthTime;
         Toggle(ui, _crops, "syncGrowthTime", "Sync Growth Time", sync, "Every planted crop and tree takes Growth Time to ripen. Off: each keeps the game's own growth time.");
@@ -1259,6 +1264,7 @@ public sealed partial class PerennialCropsMod : Mod
     /// <summary>Area Planting: the player's own settings (each player's game keeps its own).</summary>
     private void DrawPlanting(UiDraw ui, PlantingSettings planting)
     {
+        _sliderLabelWidth = WidestLabel(ui, "Grid Width", "Grid Length", "Row Length", "Max Plants", "Crop Spacing", "Tree Spacing");
         ui.SectionDivider("Area Planting");
         // One control for Area Planting and its Mode (1.6.2): both keys stay in the file, so Off keeps the pattern and Toggle Area Planting brings it back.
         int mode = Math.Clamp((int)planting.PlantingMode, 0, PlantingModeLabels.Length - 1);
@@ -1331,10 +1337,10 @@ public sealed partial class PerennialCropsMod : Mod
         Toggle(ui, _planting, "seedlingToasts", "Seedling Toasts", planting.SeedlingToasts, "After Replant mode or Area Planting uses your seedlings, a notification says which, how many, and how many you have left.");
     }
 
-    private void Toggle(UiDraw ui, ConfigFile? file, string key, string label, bool current, string tip)
+    private void Toggle(UiDraw ui, ConfigFile? file, string key, string label, bool current, string tip, bool inactive = false)
     {
         bool on = current;
-        if (ui.Toggle(label, ref on, OptionsFor(file, key)))
+        if (ui.Toggle(label, ref on, inactive ? CompactDisabled : OptionsFor(file, key)))
         {
             Change(file, key, on);
         }
@@ -1375,40 +1381,56 @@ public sealed partial class PerennialCropsMod : Mod
 
     private const float ChoicePadding = 36f;
 
-    private void TimeSlider(UiDraw ui, ConfigFile? file, string key, string label, int current, string tip)
+    private void TimeSlider(UiDraw ui, ConfigFile? file, string key, string label, int current, string tip, bool inactive = false)
     {
+        SliderLabel(ui, label, tip);
         float value = Shown(key, current);
-        bool changed = ui.ValueSlider($"##{key}", ref value, TimeScale, 1f, "%.0f s", SliderOptionsFor(file, key));
+        bool changed = ui.ValueSlider($"##{key}", ref value, TimeScale, 1f, "%.0f s", SliderOptionsFor(file, key, inactive));
         Commit(ui, file, key, changed, value, v => (int)Math.Round(v));
         ui.Tooltip(tip);
-        SliderLabel(ui, label, tip);
     }
 
     private void Slider(UiDraw ui, ConfigFile? file, string key, string label, float current, float min, float max, float step, string format,
-        Func<float, object> convert, string tip)
+        Func<float, object> convert, string tip, bool inactive = false)
     {
+        SliderLabel(ui, label, tip);
         float value = Shown(key, current);
-        bool changed = ui.ValueSlider($"##{key}", ref value, min, max, step, format, SliderOptionsFor(file, key));
+        bool changed = ui.ValueSlider($"##{key}", ref value, min, max, step, format, SliderOptionsFor(file, key, inactive));
         Commit(ui, file, key, changed, value, convert);
         ui.Tooltip(tip);
-        SliderLabel(ui, label, tip);
     }
 
-    // Sliders draw their name after the value, like the switches (1.6.3), at one width so every track starts and every name sits at
-    // the same x. The width (UI units) covers the whole slider: Kiln gives the track what the padding and the widest value text
-    // ("86400 s", about 71 units) leave, about 125 units here (its own is 142); wider pushes Harvest Area Size past the column's edge.
-    private const float SliderWidth = 225f;
+    // Sliders have their name on the left again (1.7.0; 1.6.3 put it after the value), padded to the column's widest slider name so every
+    // track starts and every value ends at the same x. The width (UI units) covers the slider and its value: Kiln gives the track what the
+    // padding and the widest value text ("86400 s", about 71 units) leave. Harvest Area Size (about 153 units) + the gap + 215 fits the
+    // left column at the default window size; wider pushes its value past the column's edge.
+    private const float SliderWidth = 215f;
+    private const float SliderLabelGap = 14f;
     private static readonly UiWidgetOptions SliderCompact = new() { Compact = true, Width = SliderWidth };
     private static readonly UiWidgetOptions SliderCompactDisabled = new() { Compact = true, Disabled = true, Width = SliderWidth };
 
-    private static UiWidgetOptions SliderOptionsFor(ConfigFile? file, string key) =>
-        file?.IsFromServer(key) == true ? SliderCompactDisabled : SliderCompact;
+    // The widest slider name of the column being drawn, in pixels; set at the start of each column.
+    private float _sliderLabelWidth;
 
-    private static void SliderLabel(UiDraw ui, string label, string tip)
+    private static float WidestLabel(UiDraw ui, params string[] labels)
     {
-        ui.SameLine(0f, 10f * Math.Max(ui.Scale, 0.01f));
+        float widest = 0f;
+        foreach (string label in labels)
+        {
+            widest = Math.Max(widest, ui.MeasureText(label, 0f).Width);
+        }
+        return widest;
+    }
+
+    private static UiWidgetOptions SliderOptionsFor(ConfigFile? file, string key, bool inactive) =>
+        inactive || file?.IsFromServer(key) == true ? SliderCompactDisabled : SliderCompact;
+
+    private void SliderLabel(UiDraw ui, string label, string tip)
+    {
         ui.Text(label);
         ui.Tooltip(tip);
+        float padding = Math.Max(0f, _sliderLabelWidth - ui.MeasureText(label, 0f).Width);
+        ui.SameLine(0f, padding + SliderLabelGap * Math.Max(ui.Scale, 0.01f));
     }
 
     // The value shown: the one being dragged or sent, until the config holds it.
