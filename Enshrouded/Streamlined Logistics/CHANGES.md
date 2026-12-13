@@ -7,6 +7,13 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.6.4
+
+- **Your Categories folds** (Fuzen 13 Dec 2026): its title is a DrawFoldHeader (key `categories-tab:your-categories` in the state's Collapsed set, open by default) showing the count; folded, the add field, table and picker are skipped, so All Categories gets the whole tab.
+
+> [!warning]
+> Not yet seen in game.
+
 ## 1.6.3
 
 - **All Categories pushed out of sight** (user report 13 Dec 2026, shown by Fuzen's screenshot). The screen doesn't scroll and All Categories' region takes the height left under Your Categories, so each own category took a row from it until none was left. Your Categories' table now sits in its own scrolling child (`own-categories`): as tall as its rows (measured at the frame before, `_ownCategoryRowsHeight`), at most 40 % of the height left (at least 150 UI units). The Choose Items panel below it is unchanged.

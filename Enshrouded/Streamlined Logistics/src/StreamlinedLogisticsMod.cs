@@ -368,6 +368,8 @@ public sealed class StreamlinedLogisticsMod : Mod
     private string _categoryRenameText = "";
     // The height of the Categories tab's "Your Categories" rows at the last drawing (0: not drawn yet).
     private float _ownCategoryRowsHeight;
+    // The fold key of the Categories tab's "Your Categories" section, kept with the list's folded headers.
+    private const string OwnCategoriesFoldKey = "categories-tab:your-categories";
     private string? _deletingCategory;
     // The category whose items are being chosen below the list (since 1.2.8), and that list's search.
     private string? _pickingCategory;
@@ -6530,7 +6532,11 @@ public sealed class StreamlinedLogisticsMod : Mod
     // Items tab's selected item. Every change is written to chestsort_categories.json in the game folder.
     private void DrawOwnCategories(UiDraw ui, Snapshot snapshot, IReadOnlyList<OwnCategory> own, IReadOnlyList<string> groupChoices)
     {
-        ui.Separator("Your Categories");
+        // Folds like the list's headers (since 1.6.4), kept in the state file: it is only needed while setting categories up.
+        if (!DrawFoldHeader(ui, OwnCategoriesFoldKey, "Your Categories", 0, own.Count))
+        {
+            return;
+        }
         ui.NextItemWidth(220 * ui.Scale);
         ui.InputText("##new-category", ref _newCategoryName, CategoryFileEditor.MaxNameLength);
         ui.Tooltip("The name of a new category of your own. A chest given this name collects its items.");
