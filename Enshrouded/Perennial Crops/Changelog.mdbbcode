@@ -10,6 +10,7 @@ Area Harvest - new Stop at Other Terrain setting, on by default: area harvest st
 Keys - Toggle Auto Replant (Replant / Off) and Toggle Area Harvest, unbound by default, each with a notification showing the new setting. Bind them in Kiln's Keys tab.
 Settings Window - Mode, Area Harvest (Off, Same Kind, Any Crop), Area Planting (Off, Grid, Row, Fill Plot) and seedling Sources (Off, Base Storage, Linked Chests) are now rows of buttons that keep every choice in view. They replace Harvest Any Crop, the planting Mode drop-down, From Base Storage and From Linked Chests.
 Settings Window - sections are now Crops, Area Harvest, Area Planting and Seedlings, settings that apply in every mode come first, slider names sit in a column on the left so every slider lines up, hints sit above the settings they affect, settings that don't apply to your current choices are greyed out, and the descriptions are shorter. Mod Enabled is left to Kiln's menu.
+Settings Window - fixed: changing Sync Growth Time, Growth Time, Regrowth Time or Hide While Regrowing now shows at once, and a change that needs a restart says so at the top of the window.
 Sources - Linked Chests now also takes seedlings from base storage once your linked chests run out.
 Snap To Rows - with Kiln 0.2.0-dev.32.38 or newer, the seedling you place at the snapped spot is planted by the game itself, like any seedling you place by hand.
 ```

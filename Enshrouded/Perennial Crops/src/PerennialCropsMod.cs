@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -185,6 +186,7 @@ public sealed partial class PerennialCropsMod : Mod
         _planting = Config.Register<PlantingSettings>(ConfigKind.Client, null);
         MigrateReplantSources();
         MigrateMode();
+        RefreshFileCrops();
         OpenWindowOnKey();
 
         BootModReport boot = Mods.BootState(Context.Info.Id);
@@ -488,6 +490,7 @@ public sealed partial class PerennialCropsMod : Mod
     private void OnTick(in TickInfo _)
     {
         StepTerrainJobs();
+        StepFileCrops();
         SendPending();
         SendHits();
         StepWildWatch();
@@ -1217,7 +1220,8 @@ public sealed partial class PerennialCropsMod : Mod
             _window?.Hide();
             return;
         }
-        CropSettings? crops = _crops?.Value;
+        // The file's values: a [RequiresRestart] setting keeps its running value until the next start, so the window showed the old one (1.7.0).
+        CropSettings? crops = _fileCrops ?? _crops?.Value;
         HarvestSettings? harvest = _harvest?.Value;
         if (crops == null || harvest == null)
         {
@@ -1227,6 +1231,20 @@ public sealed partial class PerennialCropsMod : Mod
         {
             ui.TextWrapped("Kiln's widgets are not available here. The same settings are in the Kiln menu.");
             return;
+        }
+
+        // A crop change waiting for a restart, at the top of the window over both columns (1.7.0). Kiln can't change a mod window's title
+        // while it is open (UiWindow.Retitle is Kiln's own), which would have been the place.
+        bool differs = _bootCrops != null && !SameCrops(_bootCrops, crops);
+        if (_crops?.ServerValues.Count > 0 && (_serverCropsDiffer || differs))
+        {
+            ui.Text(new Color(255, 190, 80, 255), "Server Uses Other Crop Settings");
+            ui.Tooltip("The server started with other crop settings than this game, which shows the ones it started with. Crops can look or regrow wrongly here. Leave the server, set the same crop settings as the server's, then restart the game.");
+        }
+        else if (differs)
+        {
+            ui.Text(new Color(255, 190, 80, 255), "Restart the Game to Apply Some Changes");
+            ui.Tooltip("Mode to or from Regrow, Sync Growth Time, Growth Time, Regrowth Time and Hide While Regrowing apply at the next start of the game.");
         }
 
         // Two columns since 1.4.6: the crop, harvest and replanting settings on the left, Area Planting on the right. Each column scrolls on its
@@ -1292,17 +1310,6 @@ public sealed partial class PerennialCropsMod : Mod
         Hint(ui, "Applies with Seedling Warning On");
         Slider(ui, _harvest, "confirmSeconds", "Confirm Window", harvest.ConfirmSeconds, HarvestSettings.MinConfirmSeconds, HarvestSettings.MaxConfirmSeconds, 1f, "%.0f s",
             v => (int)Math.Round(v), "How long after a Seedling Warning harvesting the same crop again goes ahead.", inactive: !replant || !harvest.SeedlingWarning);
-        bool differs = _bootCrops != null && !SameCrops(_bootCrops, crops);
-        if (serverCrops && (_serverCropsDiffer || differs))
-        {
-            ui.Text(new Color(255, 190, 80, 255), "Server Uses Other Crop Settings");
-            ui.Tooltip("The server started with other crop settings than this game, which shows the ones it started with. Crops can look or regrow wrongly here. Leave the server, set the same crop settings as the server's, then restart the game.");
-        }
-        else if (differs)
-        {
-            ui.Text(new Color(255, 190, 80, 255), "Restart The Game To Apply");
-        }
-
         ui.SectionDivider("Area Harvest");
         if (serverHarvest)
         {
@@ -1663,7 +1670,72 @@ public sealed partial class PerennialCropsMod : Mod
             {
                 Log.Warn($"{key} not saved: {error}");
             }
+            if (ReferenceEquals(file, _crops))
+            {
+                RefreshFileCrops();
+            }
         });
+    }
+
+    // The crop settings as the file holds them, for the window (tick thread writes, render thread reads): a [RequiresRestart] setting keeps
+    // its running value until the next start, so _crops.Value still had the old one, the window showed it, and Sync Growth Time's
+    // change raised no restart notice (1.7.0).
+    private volatile CropSettings? _fileCrops;
+    private long _fileCropsAt;
+    private const long FileCropsMilliseconds = 250;
+
+    private void RefreshFileCrops()
+    {
+        if (_crops == null)
+        {
+            return;
+        }
+        CropSettings shown = Copy(_crops.Value);
+        try
+        {
+            foreach (ConfigEntry entry in _crops.Entries)
+            {
+                if (!entry.PendingRestart)
+                {
+                    continue;
+                }
+                string? text = Convert.ToString(entry.FileValue, CultureInfo.InvariantCulture);
+                switch (entry.Path)
+                {
+                    case "enabled" when bool.TryParse(text, out bool enabled):
+                        shown.Enabled = enabled;
+                        break;
+                    case "syncGrowthTime" when bool.TryParse(text, out bool sync):
+                        shown.SyncGrowthTime = sync;
+                        break;
+                    case "growthSeconds" when double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double growth):
+                        shown.GrowthSeconds = (int)Math.Round(growth);
+                        break;
+                    case "regrowthSeconds" when double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double regrowth):
+                        shown.RegrowthSeconds = (int)Math.Round(regrowth);
+                        break;
+                    case "hideWhileRegrowing" when bool.TryParse(text, out bool hide):
+                        shown.HideWhileRegrowing = hide;
+                        break;
+                }
+            }
+        }
+        catch (Exception error) when (error is InvalidOperationException || error is KilnUnavailableException)
+        {
+            // The running values, as before.
+        }
+        _fileCrops = shown;
+    }
+
+    /// <summary>Each step while the window is open: follows edits made elsewhere (Kiln's menu, the file).</summary>
+    private void StepFileCrops()
+    {
+        long now = Environment.TickCount64;
+        if (_window?.Open == true && now - _fileCropsAt >= FileCropsMilliseconds)
+        {
+            _fileCropsAt = now;
+            RefreshFileCrops();
+        }
     }
 
     /// <summary>Same crop changes in the game: Replant and Off share one (crops used up), only Regrow differs, so a switch between those two
