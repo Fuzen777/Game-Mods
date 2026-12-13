@@ -172,12 +172,13 @@ public sealed partial class PerennialCropsMod
         _cropWatch?.Dispose();
         _cropWatch = null;
         _ripe.Clear();
+        ForgetUnseenHarvests();
     }
 
     /// <summary>Follows ripening crops (Kiln's CropStageEvent) while Auto Replant can run in a hosted world; the watch costs a walk every 8 steps.</summary>
     private void SyncCropWatch()
     {
-        bool wanted = _seedlings.Count > 0 && ReplantMode && Lifecycle.IsServerRunning && Capabilities.Is(CropsCapability)
+        bool wanted = _seedlings.Count > 0 && (ReplantMode || RemovesAfterHarvest) && Lifecycle.IsServerRunning && Capabilities.Is(CropsCapability)
             && !_cropWatchFailed;
         if (Lifecycle.IsServerRunning)
         {
@@ -220,7 +221,7 @@ public sealed partial class PerennialCropsMod
         {
             return "off (no crop with a seedling in the crop plan)";
         }
-        if (!ReplantMode)
+        if (!ReplantMode && !RemovesAfterHarvest)
         {
             return $"off (Mode is {_crops?.Value.Mode})";
         }

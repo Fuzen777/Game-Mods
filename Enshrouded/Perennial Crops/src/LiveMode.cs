@@ -16,6 +16,11 @@ namespace PerennialCrops;
 public sealed partial class PerennialCropsMod
 {
     private const int RemoveInfoLines = 40;
+    // Unseen harvests (1.7.3): ripe stages read per step, every few steps, and how far a player may be to pay the replant's seedling.
+    private const int UnseenPerStep = 128;
+    private const int UnseenEverySteps = 6;
+    private const double UnseenPlayerMeters = 60.0;
+    private const int UnseenInfoLines = 16;
 
     // A 1.7.1 plan: the crops were made perennial whatever Mode said, so Mode switches while playing.
     private bool _modeLive;
@@ -24,6 +29,12 @@ public sealed partial class PerennialCropsMod
     private (bool Regrow, int Seconds)? _waitsApplied;
     private bool _waitsFailed;
     private int _removeLines;
+    // Ripe stage -> it was seen with produce at the last read.
+    private readonly Dictionary<uint, bool> _seenFull = new Dictionary<uint, bool>();
+    private List<uint> _unseenOrder = new List<uint>();
+    private int _unseenCursor;
+    private int _unseenStep;
+    private int _unseenLines;
 
     /// <summary>A planted crop of a made perennial stage looted now is removed after the loot (Mode Replant or Off, with a 1.7.1 plan).</summary>
     private bool RemovesAfterHarvest => _modeLive && _crops?.Value.Mode is CropMode.Replant or CropMode.Off;
@@ -133,5 +144,125 @@ public sealed partial class PerennialCropsMod
         {
             WildLine(watch, $"planted, harvested in {_crops?.Value.Mode} mode, but not removed (it will regrow): {error.Message}", warn: true);
         }
+    }
+
+    /// <summary>
+    /// Outside Regrow mode, finds the planted crops of a made perennial stage whose produce left with no loot the mod saw (1.7.3). Kiln Auto Loot
+    /// takes a plant's produce in place, which raises neither a loot nor a pickup from the plant, so in 1.7.1 and 1.7.2 the crops it emptied
+    /// were never removed and kept regrowing in Replant mode (seen in game on 13 Dec 2026: 37 of 64 sugar canes). Each ripe stage the crop
+    /// watch knows is read every few steps; one seen with produce and then empty, and not already watched, is handled as a harvest by the
+    /// nearest player: removed, and in Replant mode replanted with that player's seedling. With no player within 60 m it is left as it is.
+    /// </summary>
+    private void StepUnseenHarvests()
+    {
+        if (!RemovesAfterHarvest || _ripe.Count == 0 || !Lifecycle.IsServerRunning || !Ecs.Available || ++_unseenStep < UnseenEverySteps)
+        {
+            return;
+        }
+        _unseenStep = 0;
+        if (_unseenCursor >= _unseenOrder.Count)
+        {
+            _unseenOrder = _ripe.Keys.ToList();
+            _unseenCursor = 0;
+            foreach (uint stale in _seenFull.Keys.Where(id => !_ripe.ContainsKey(id)).ToList())
+            {
+                _seenFull.Remove(stale);
+            }
+        }
+        int end = Math.Min(_unseenOrder.Count, _unseenCursor + UnseenPerStep);
+        for (; _unseenCursor < end; _unseenCursor++)
+        {
+            uint id = _unseenOrder[_unseenCursor];
+            if (!_ripe.TryGetValue(id, out RipeCrop? ripe) || _wildWatch.ContainsKey(id))
+            {
+                continue;
+            }
+            var stage = new EntityId(id);
+            if (!Ecs.TryGet(stage, out Ecs.InventoryEmptyState inventory))
+            {
+                if (Spawn.Inspect(stage) == null)
+                {
+                    _ripe.Remove(id);
+                    _seenFull.Remove(id);
+                }
+                continue;
+            }
+            bool wasFull = _seenFull.TryGetValue(id, out bool full) && full;
+            _seenFull[id] = !inventory.isEmpty;
+            if (HarvestRules.EmptiedUnseen(wasFull, inventory.isEmpty))
+            {
+                UnseenHarvest(stage, ripe);
+            }
+        }
+    }
+
+    private void UnseenHarvest(EntityId stage, RipeCrop ripe)
+    {
+        EntityId player = NearestPlayer(ripe.Position, UnseenPlayerMeters);
+        string? template = Spawn.Inspect(stage)?.TemplateName;
+        if (template == null || !_madeStages.Contains(template))
+        {
+            return;
+        }
+        if (player.Value == 0)
+        {
+            UnseenLine($"{template} {stage.Value}: emptied with no loot seen and no player within {UnseenPlayerMeters:0} m: left as it is (it regrows)");
+            return;
+        }
+        if (!WatchWild(stage, "unseen take", accepted: true))
+        {
+            return;
+        }
+        bool replant = ReplantMode && !TakeSkipMark(stage, player);
+        if (replant)
+        {
+            WatchReplant(stage, player);
+        }
+        UnseenLine($"{template} {stage.Value}: emptied with no loot seen (another mod took its produce, such as Kiln Auto Loot): removed in {_crops?.Value.Mode} mode"
+            + (replant ? $", replanted with a seedling of player {player.Value}" : ""));
+    }
+
+    private static EntityId NearestPlayer(WorldPosition at, double withinMeters)
+    {
+        EntityId nearest = default;
+        double best = withinMeters * withinMeters;
+        foreach (Player player in Players.All)
+        {
+            if (Players.PositionOf(player.Entity) is not WorldPosition where)
+            {
+                continue;
+            }
+            double dx = where.X - at.X;
+            double dy = where.Y - at.Y;
+            double dz = where.Z - at.Z;
+            double distance = dx * dx + dy * dy + dz * dz;
+            if (distance <= best)
+            {
+                best = distance;
+                nearest = player.Entity;
+            }
+        }
+        return nearest;
+    }
+
+    private void UnseenLine(string line)
+    {
+        if (_unseenLines++ < UnseenInfoLines)
+        {
+            Log.Info(line);
+        }
+        else
+        {
+            Log.Debug(line);
+        }
+    }
+
+    private void ForgetUnseenHarvests()
+    {
+        _seenFull.Clear();
+        _unseenOrder.Clear();
+        _unseenCursor = 0;
+        _unseenStep = 0;
+        _unseenLines = 0;
     }
 }

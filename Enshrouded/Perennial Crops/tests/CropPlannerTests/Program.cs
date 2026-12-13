@@ -110,6 +110,11 @@ Check(HarvestRules.DecideWild(false, false, false, 100, 100) == WildDecision.Wai
 Check(HarvestRules.DecideWild(false, false, false, 1_600, 1_500) == WildDecision.Remove, "wild, loot accepted 1.5 s ago (no empty state to read): removed");
 Check(HarvestRules.DecideWild(false, false, false, 9_000, null) == WildDecision.Wait, "wild, no answer and still full after 9 s: wait");
 Check(HarvestRules.DecideWild(false, false, false, 10_000, null) == WildDecision.NotLooted, "wild, still full after 10 s: the loot didn't happen, left alone");
+// 1.7.3: a ripe stage emptied with no loot seen (Kiln Auto Loot takes in place) counts as a harvest only after it was seen with produce.
+Check(HarvestRules.EmptiedUnseen(wasFull: true, emptyNow: true), "unseen take: seen full, now empty: a harvest");
+Check(!HarvestRules.EmptiedUnseen(wasFull: false, emptyNow: true), "unseen take: empty at the first read (regrowing from before): left alone");
+Check(!HarvestRules.EmptiedUnseen(wasFull: true, emptyNow: false), "unseen take: still full: nothing");
+Check(HarvestRules.DecideWild(false, true, true, 0, 0, removePlanted: true) == WildDecision.Remove, "unseen take in Replant mode: a planted, emptied crop is removed at once");
 Check(HarvestRules.DecideWild(false, true, true, 0, 0) == WildDecision.Planted, "planted and emptied: refills, never removed");
 Check(HarvestRules.DecideWild(false, null, true, 4_900, 4_900) == WildDecision.Wait, "Kiln can't tell yet (its pass hasn't seen the plant): asked again, not left alone at once");
 Check(HarvestRules.DecideWild(false, null, true, 5_000, 5_000) == WildDecision.Unknown, "Kiln still can't tell after 5 s: left alone");

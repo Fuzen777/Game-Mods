@@ -76,6 +76,13 @@ public static class HarvestRules
         return sinceWatchMs >= WildWatchGiveUpMs ? WildDecision.NotLooted : WildDecision.Wait;
     }
 
+    /// <summary>A watched ripe stage was emptied by something the mod didn't see (1.7.3): seen with produce at the last read, empty now. A stage
+    /// first read empty (regrowing since before the watch, or a world switched from Regrow) is left alone.</summary>
+    public static bool EmptiedUnseen(bool wasFull, bool emptyNow)
+    {
+        return wasFull && emptyNow;
+    }
+
     /// <summary>Whether area harvest may take (or start from) a crop: anything but a plant Kiln says is wild. Without Kiln's crop answers (null)
     /// it keeps the 1.2.0 behaviour and takes it.</summary>
     public static bool AreaTakes(bool? planted)

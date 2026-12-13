@@ -20,6 +20,7 @@
     <Reference Include="Kiln.Blocks" HintPath="$(KilnHost)\Kiln.Blocks.dll" Private="false" />
     <Reference Include="Kiln.Build" HintPath="$(KilnHost)\Kiln.Build.dll" Private="false" />
     <Reference Include="Kiln.Client" HintPath="$(KilnHost)\Kiln.Client.dll" Private="false" />
+    <Reference Include="Kiln.Combat" HintPath="$(KilnHost)\Kiln.Combat.dll" Private="false" />
     <Reference Include="Kiln.Content" HintPath="$(KilnHost)\Kiln.Content.dll" Private="false" />
     <Reference Include="Kiln.Network" HintPath="$(KilnHost)\Kiln.Network.dll" Private="false" />
     <Reference Include="Kiln.Game" HintPath="$(KilnHost)\Kiln.Game.dll" Private="false" />

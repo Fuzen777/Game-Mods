@@ -504,6 +504,7 @@ public sealed partial class PerennialCropsMod : Mod
         SendPending();
         SendHits();
         StepWildWatch();
+        StepUnseenHarvests();
         StepRefillWaits();
         ScanWildVerbs();
         StepReplant();
@@ -1053,29 +1054,49 @@ public sealed partial class PerennialCropsMod : Mod
             // Produce arrived from a plant: it was looted, whatever looted it (a mod moving the items itself posts no loot request).
             WatchWild(e.Source, "pickup", accepted: true);
         }
+        HitHarvested(e.Receiver, e.Source, "pickup");
+    }
+
+    /// <summary>A player's hit took a plant's or tree's last health (1.7.3): the felling or cutting itself, seen before any drop. In 1.7.2 the
+    /// pickup of the drops was the only trigger, and it never fired in game: a felled tree's logs and a cut bamboo's drops don't arrive as a
+    /// pickup from the planted stage.</summary>
+    [Subscribe]
+    private void OnDamaged(EntityDamagedEvent e)
+    {
+        if (!e.KillingBlow || e.IsWeakSpot || e.IsPlayer || e.Target.Value == 0 || !Lifecycle.IsServerRunning)
+        {
+            return;
+        }
+        EntityId player = e.OwnerPlayer.Value != 0 ? e.OwnerPlayer : e.Attacker;
+        HitHarvested(player, e.Target, "felling hit");
+    }
+
+    /// <summary>A planted plant or tree of a hit stage was harvested by <paramref name="player"/>: hits the ripe ones of the same kind around it.</summary>
+    private void HitHarvested(EntityId player, EntityId harvested, string via)
+    {
         HarvestSettings? settings = _harvest?.Value;
         if (settings == null || !settings.AreaHarvest || !settings.HitPlants && !settings.FellTrees || !Lifecycle.IsServerRunning
-            || e.Source.Value == 0 || e.Receiver.Value == 0 || _hitStages.Count == 0)
+            || harvested.Value == 0 || player.Value == 0 || _hitStages.Count == 0)
         {
             return;
         }
         long now = Environment.TickCount64;
         Expire(_hitAt, now);
-        if (_hitAt.ContainsKey(e.Source.Value))
+        if (_hitAt.ContainsKey(harvested.Value))
         {
             return;
         }
-        EntityInfo? source = Spawn.Inspect(e.Source);
+        EntityInfo? source = Spawn.Inspect(harvested);
         if (source?.TemplateName == null || !_hitStages.TryGetValue(source.TemplateName, out bool tree) || (tree ? !settings.FellTrees : !settings.HitPlants)
-            || !Players.IsPlayer(e.Receiver) || !HitReady())
+            || !Players.IsPlayer(player) || !HitReady())
         {
             return;
         }
-        _hitAt[e.Source.Value] = now;
-        QueueHitsAround(e.Receiver, e.Source, source, settings, now);
+        _hitAt[harvested.Value] = now;
+        QueueHitsAround(player, harvested, source, settings, now, via);
     }
 
-    private void QueueHitsAround(EntityId player, EntityId harvested, EntityInfo harvestedInfo, HarvestSettings settings, long now)
+    private void QueueHitsAround(EntityId player, EntityId harvested, EntityInfo harvestedInfo, HarvestSettings settings, long now, string via)
     {
         double areaMeters = HarvestRules.AreaMeters(settings.AreaSizeMeters);
         WorldPosition center = harvestedInfo.Position;
@@ -1083,10 +1104,13 @@ public sealed partial class PerennialCropsMod : Mod
         EntityQueryResult found = Queries.EntitiesInBox(center, new WorldPosition(half, 1_000_000_000.0, half), harvested, Queries.MaxEntities);
         if (!found.Ok)
         {
+            HitSeenLine($"{via} of {harvestedInfo.TemplateName} {harvested.Value} by player {player.Value}: the area query failed");
             return;
         }
         var plants = new List<(EntityId Root, Point3 At)>();
-        bool planted = false;
+        // Kiln's crop answer for the stage itself: after the killing blow its root may no longer offer a hit, so TargetOf alone missed it.
+        bool? plantedAnswer = Planted(harvested);
+        bool planted = plantedAnswer == true;
         foreach (EntityId candidate in found.Entities)
         {
             EntityInfo? info = candidate.Value == 0 ? null : Spawn.Inspect(candidate);
@@ -1096,13 +1120,13 @@ public sealed partial class PerennialCropsMod : Mod
                 continue;
             }
             HarvestResult target = Harvesting.TargetOf(candidate);
-            if (!target.Ok || !target.Planted)
-            {
-                continue;
-            }
             if (target.Target == harvested)
             {
                 planted = true;
+                continue;
+            }
+            if (!target.Ok || !target.Planted)
+            {
                 continue;
             }
             // Only the ripe stage: an earlier one gives fewer drops (a young tree, a small Aloe).
@@ -1115,6 +1139,10 @@ public sealed partial class PerennialCropsMod : Mod
         if (!planted)
         {
             // A wild plant of the same kind: area harvest is for planted ones only.
+            if (plantedAnswer == null)
+            {
+                HitSeenLine($"{via} of {harvestedInfo.TemplateName} {harvested.Value} by player {player.Value}: Kiln couldn't tell whether it was planted, nothing else hit");
+            }
             return;
         }
         double link = _hitStages.TryGetValue(harvestedInfo.TemplateName!, out bool tree) && tree ? HarvestTerrain.TreeLinkMeters : HarvestTerrain.CropLinkMeters;
@@ -1134,9 +1162,22 @@ public sealed partial class PerennialCropsMod : Mod
             {
                 _hitLines++;
                 string which = settings.HarvestAnyCrop ? "ripe planted plant(s)" : "ripe planted plant(s) of the same kind";
-                Log.Info($"player {player.Value} harvested {harvestedInfo.TemplateName}: {sent} more {which} in the {areaMeters:0.#} m square sent for a harvesting hit ({plants.Count - sent} beyond other terrain)");
+                Log.Info($"player {player.Value} harvested {harvestedInfo.TemplateName} ({via}): {sent} more {which} in the {areaMeters:0.#} m square sent for a harvesting hit ({plants.Count - sent} beyond other terrain)");
             }
         });
+    }
+
+    /// <summary>Why a hit harvest of a hit stage went no further: the first lines of a world at Info, then Debug.</summary>
+    private void HitSeenLine(string line)
+    {
+        if (_hitLines++ < MaxDiagnosticLines)
+        {
+            Log.Info("hit harvest: " + line);
+        }
+        else
+        {
+            Log.Debug("hit harvest: " + line);
+        }
     }
 
     private void SendHits()
