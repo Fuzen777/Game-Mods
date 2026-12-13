@@ -35,17 +35,22 @@ Every planted crop keeps producing after you harvest it, the way bananas, coconu
 - Every one-shot crop you plant becomes perennial and gives its full harvest each time it regrows.
 - The game’s own perennials (banana, coconut, coffee, date palm, hazelnut) use the same regrowth time as the rest.
 - Wild plants stay vanilla : they disappear once harvested, whether you picked them yourself or a mod like Kiln Auto Loot did, and they don’t offer **Repot**. Only what you planted grows back (and keeps **Repot**). This part only works in a world you host.
-- **Crops Regrow** (on by default) - turn it off to keep only the harvesting side : crops are used up when harvested and need replanting, as in vanilla, while Area Harvest, Hit Plants and Fell Trees keep working. The game’s own perennials still regrow as in vanilla.
+- **Mode** - what happens to a crop you planted when you harvest it :
+  - **Regrow** (default) - it stays and produces again after **Regrowth Time**. No seedling needed.
+  - **Replant** - it’s used up, and one of its seedlings gets planted in its spot for you, from your backpack, then your linked chests (Streamlined Logistics), then the base’s storage. No seedling left : the spot stays empty.
+  - **Off** - it’s used up, as in vanilla.
+- Area Harvest, Hit Plants and Fell Trees work in every mode, and the game’s own perennials always regrow.
+- **Seedling Warning** (Replant only, on by default) - if you don’t have enough seedlings to replant everything a harvest would take, the first harvest is refused with a warning. Harvest again within a few seconds to go ahead anyway.
 - **Hide While Regrowing** (on by default) - a harvested crop shows no produce until it has some again, so you can tell which ones are ready.
 - **Growth Time** and **Regrowth Time** - 10 minutes each by default. Growth Time only applies with **Sync Growth Time** on; off, everything grows at the game’s own pace.
 
-These settings are read when the game starts, so a change applies at the next start.
+These settings are read when the game starts, so a change applies at the next start. The exception is switching **Mode** between Replant and Off, which applies right away.
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Area Harvest</span></span>**
 
 The vanilla game makes you harvest every plant one by one, and Area Harvest left out a fair share of crops (trees, mushrooms…), so Perennial Crops has its own. Harvest one crop by hand and the ripe ones of the same kind around it get harvested too, in a 30 m square by default.
 
-- **Harvest Any Crop** - takes every ripe crop in the square, whatever its kind.
+- **Area Harvest** - Same Kind (default), Any Crop to take every ripe crop in the square whatever its kind, or Off.
 - **Harvest Area Size** - from 1 to 100 m.
 
 It only works in a world you host.
@@ -65,7 +70,8 @@ Both only take plants you planted, in the same square as Area Harvest.
 
 Planting a whole field one seedling at a time gets old fast. Plant one by hand and the spots around it get planted at once, with seedlings from your backpack, then from your linked chests if you use Streamlined Logistics, then from the storage of the base you plant in.
 
-- **Mode** - Grid (3 × 3 by default), Row (5 by default, the way you look) or Fill Plot, which fills the whole bed of the same soil, up to 25 seedlings.
+- **Area Planting** - Grid (3 × 3 by default), Row (5 by default, the way you look), Fill Plot, which fills the whole bed of the same soil, up to 25 seedlings, or Off.
+- **Sources** - where seedlings come from once your backpack runs out : Linked Chests (then base storage), Base Storage only, or Off for your backpack only.
 - **Crop Spacing** and **Tree Spacing** - 1 m between crops, 4 m between tree saplings so they have room to grow.
 - **Snap To Rows** - aim next to a crop you already planted and everything lines up with its rows, the seedling in your hand included.
 - **Show Preview** - while you hold a seedling, its spots show on the ground : green gets planted, yellow is more than the seedlings you have, red is blocked.

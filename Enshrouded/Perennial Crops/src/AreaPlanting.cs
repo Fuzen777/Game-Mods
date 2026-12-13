@@ -21,7 +21,8 @@ internal sealed record PlantingPrefsMessage(bool Enabled, byte Mode, byte GridWi
         (byte)Math.Clamp(s.GridWidth, AreaPlanner.MinSide, AreaPlanner.MaxSide), (byte)Math.Clamp(s.GridLength, AreaPlanner.MinSide, AreaPlanner.MaxSide),
         (byte)Math.Clamp(s.RowLength, AreaPlanner.MinRow, AreaPlanner.MaxRow), (byte)Math.Clamp(s.MaxPlants, AreaPlanner.MinPlants, byte.MaxValue),
         (float)AreaPlanner.ClampSpacing(s.CropSpacing), (float)AreaPlanner.ClampSpacing(s.TreeSpacing), s.SameSoilOnly, s.SnapToRows, s.PlantFromLinkedChests,
-        s.PlantFromBaseStorage, s.SeedlingToasts, s.StopAtOtherTerrain, s.AllowCloserThanVanilla,
+        // Seedling Sources (1.6.2): Linked Chests includes Base Storage.
+        s.PlantFromBaseStorage || s.PlantFromLinkedChests, s.SeedlingToasts, s.StopAtOtherTerrain, s.AllowCloserThanVanilla,
         (uint)Math.Clamp(s.MaxPlants, AreaPlanner.MinPlants, AreaPlanner.MaxPlantsLimit));
 
     /// <summary>Max Plants: the wide value (1.5.7, up to 500), else the byte an older game sent.</summary>
