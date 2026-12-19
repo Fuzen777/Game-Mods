@@ -15,8 +15,9 @@ internal sealed record SkipReplantMessage(uint Entity, double X, double Y, doubl
 }
 
 /// <summary>
-/// Hold to Skip Replant (1.6.5): in Replant mode, holding Interact on a ripe planted crop harvests it, and what area harvest takes with it,
-/// without replanting. The game harvests on a tap of Interact and does nothing on a hold (Fuzen checked in the game), so the hold is free.
+/// Hold to Harvest Once (1.6.5 as Hold to Skip Replant; Regrow mode since 1.7.6): in Replant mode, holding Interact on a ripe planted crop
+/// harvests it, and what area harvest takes with it, without replanting; in Regrow mode the held crop, and what its area harvest takes, is
+/// harvested and then removed (its ripe stage, then its growth root, as Off mode does) instead of regrowing. The game harvests on a tap of Interact and does nothing on a hold (Fuzen checked in the game), so the hold is free.
 /// The player's game times the hold (Kiln's GameInput) and sends where the crosshair is; the server finds the ripe planted crop there, checks
 /// the player's reach, and harvests it as the player's own hand harvest (the Seedling Warning re-inject path), with a mark on that crop and on
 /// the crops its area harvest sends so that Auto Replant leaves them alone.
@@ -30,6 +31,7 @@ public sealed partial class PerennialCropsMod
     // How far the crop may be from the player (the game's interaction reach is a few metres; this leaves room for lag).
     private const double SkipReachMeters = 6.0;
     private const string SkipNotice = "Harvested Without Replanting";
+    private const string RemoveNotice = "Harvested and Removed";
 
     // Crops (ripe stages) whose next loot must not be replanted, with when they were marked.
     private readonly Dictionary<uint, long> _skipReplant = new Dictionary<uint, long>();
@@ -44,7 +46,7 @@ public sealed partial class PerennialCropsMod
     /// <summary>Each client step: times Interact; once per hold, past the threshold, sends the crosshair's target to the server.</summary>
     private void StepHoldToSkip(PlantingSettings settings)
     {
-        if (!settings.HoldToSkipReplant || _crops?.Value.Mode != CropMode.Replant || !GameInput.Available
+        if (!settings.HoldToSkipReplant || _crops?.Value.Mode is not (CropMode.Replant or CropMode.Regrow) || !GameInput.Available
             || !GameInput.IsHeld(GameAction.Interact))
         {
             // Re-armed on release.
@@ -94,10 +96,11 @@ public sealed partial class PerennialCropsMod
     /// harvest takes.</summary>
     private void SkipReplantHarvest(EntityId player, EntityId aimed, WorldPosition at)
     {
-        if (!Lifecycle.IsServerRunning || player.IsNone || !ReplantMode || _seedlings.Count == 0 || !Capabilities.Is(CropsCapability)
-            || !Capabilities.Is("kiln.spawn"))
+        bool modeFits = ReplantMode ? _seedlings.Count > 0 : RegrowMode && _madeStages.Count > 0;
+        if (!Lifecycle.IsServerRunning || player.IsNone || !modeFits || !Capabilities.Is(CropsCapability) || !Capabilities.Is("kiln.spawn"))
         {
-            SkipLine($"hold to skip replant from player {player.Value} ignored (Mode {_crops?.Value.Mode}, {_seedlings.Count} crops with a seedling)");
+            SkipLine($"hold to harvest once from player {player.Value} ignored (Mode {_crops?.Value.Mode}, {_seedlings.Count} crops with a seedling, "
+                + $"{_madeStages.Count} ripe stages made perennial)");
             return;
         }
         EntityId crop = SkippableCrop(aimed) ? aimed : FindSkippableCrop(at);
@@ -123,13 +126,19 @@ public sealed partial class PerennialCropsMod
         _reinjected[crop.Value] = now;
         _pending.Enqueue((player, crop, offer.offerId, true));
         SendPending();
-        SkipLine($"hold to skip replant: player {player.Value} harvests entity {crop.Value} without replanting");
+        SkipLine($"hold to harvest once: player {player.Value} harvests entity {crop.Value} "
+            + (ReplantMode ? "without replanting" : "and removes it (Regrow mode)"));
     }
 
-    /// <summary>A planted crop's ripe stage whose crop has a seedling, with produce to harvest.</summary>
+    /// <summary>A planted crop's ripe stage with produce to harvest: in Replant mode one whose crop has a seedling, in Regrow mode one of a
+    /// ripe stage this mod made perennial (the game's own perennials and trees are left to the game).</summary>
     private bool SkippableCrop(EntityId entity)
     {
-        if (entity.IsNone || AskRipe(entity) is not RipeCrop ripe || !_seedlings.ContainsKey(ripe.Template) || Planted(entity) != true)
+        if (entity.IsNone || AskRipe(entity) is not RipeCrop ripe || Planted(entity) != true)
+        {
+            return false;
+        }
+        if (ReplantMode ? !_seedlings.ContainsKey(ripe.Template) : Spawn.Inspect(entity)?.TemplateName is not string stage || !_madeStages.Contains(stage))
         {
             return false;
         }
@@ -180,7 +189,7 @@ public sealed partial class PerennialCropsMod
         {
             try
             {
-                NoticeResult shown = Notices.Show(player, SkipNotice, ToastKind.Info, 3);
+                NoticeResult shown = Notices.Show(player, RegrowMode ? RemoveNotice : SkipNotice, ToastKind.Info, 3);
                 if (!shown.Ok)
                 {
                     Log.Debug($"hold to skip replant: notice for player {player.Value} not shown: {shown.Reason}");
@@ -193,6 +202,13 @@ public sealed partial class PerennialCropsMod
         }
         return true;
     }
+
+    /// <summary>At a loot in Regrow mode: whether this crop was held (or sent by a held crop's area harvest), so it is removed after the loot
+    /// (1.7.6). The mark itself is used up by <see cref="TakeSkipMark"/>.</summary>
+    private bool RemovesHeld(EntityId host) => RegrowMode && host.Value != 0 && _skipReplant.ContainsKey(host.Value);
+
+    /// <summary>Mode is Regrow now.</summary>
+    private bool RegrowMode => _crops?.Value.Mode == CropMode.Regrow;
 
     /// <summary>Whether this loot is a held crop's own (its area harvest is marked too).</summary>
     private bool IsSkipTrigger(EntityId host) => host.Value != 0 && _skipTriggers.Contains(host.Value);

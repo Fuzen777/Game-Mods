@@ -466,3 +466,15 @@ Fuzen 14 Dec 2026: in live Mode (1.7.1 and later), harvesting the game's own per
 - **Changed in Regrow mode**: the game's perennials no longer hide while regrowing (the hide toggle is a boot patch and can't follow a live Mode). Hide While Regrowing applies to the 39 crops this mod makes perennial; its config comment says so.
 - 108 boot templates become 103.
 - Tests: no patch on any of the 5 game perennials, each still in `PerennialStages` and `RefillWaits`.
+
+## 1.7.6 (not uploaded)
+
+Fuzen 19 Dec 2026: in Regrow mode, holding harvest on a regrowing crop should harvest it and then destroy it, while a quick press keeps it regrowing.
+
+- **Hold to Harvest Once** (was Hold to Skip Replant; config key `holdToSkipReplant` and default on unchanged): the client now times the hold (`GameInput.IsHeld(Interact)`, 0.5 s) in Regrow mode too and sends the crosshair spot as before (`SkipReplantMessage`, channel unchanged).
+- **Server, Regrow mode** (`HoldToSkip.cs`): `SkipReplantHarvest` accepts Regrow when the plan has made-perennial stages; `SkippableCrop` then wants a planted ripe stage of `_madeStages` with produce (no seedling needed). The game's own perennials (banana, coconut, coffee, date palm, hazelnut), artichoke and hit plants are left to the game, as in Off mode. The harvest is injected as the player's own, and its area harvest marks what it sends, as in Replant.
+- **Removal** (`OnLoot`): a loot of a marked crop in Regrow mode (`RemovesHeld`) joins the wild-plant watch with `RemovePlanted`, so `StepWildWatch` removes it through `RemoveHarvested` (ripe stage, then growth root) once its produce has left, exactly as Off mode does. `WildWatch.RemovePlanted` is now settable so a crop already watched picks the mark up.
+- **Notice**: "Harvested and Removed" in Regrow, "Harvested Without Replanting" in Replant.
+- **Window**: the toggle moved out of the Replant group to its own "Applies in Regrow and Replant Modes" hint after Growth Time, greyed in Off.
+- Nexus page: the line now covers Regrow.
+- Not seen in game yet in Regrow mode. The hold itself works: Fuzen's 13 Dec session logged a Hold to Skip Replant in Replant mode (17 removed, none replanted).

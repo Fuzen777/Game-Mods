@@ -7,8 +7,8 @@ namespace PerennialCrops;
 
 /// <summary>
 /// Mode and Regrowth Time while playing (1.7.1). The game starts with every planted crop perennial whatever Mode says. Outside Regrow mode, a
-/// planted crop of a ripe stage this mod made perennial is removed once a loot took its produce, by any path (hand, area harvest, Hold to Skip
-/// Replant, Kiln Auto Loot), as the game's DestroyOnLoot does with a one-shot crop: its ripe stage, then its growth root. Replant mode then
+/// planted crop of a ripe stage this mod made perennial is removed once a loot took its produce, by any path (hand, area harvest, Hold to Harvest
+/// Once, Kiln Auto Loot), as the game's DestroyOnLoot does with a one-shot crop: its ripe stage, then its growth root. Replant mode then
 /// replants it as before. The game's own perennials (banana, coconut, coffee, date palm, hazelnut) and the crops the game keeps one-shot (artichoke)
 /// are left to the game. Regrowth Time is set on the refilling ripe stages through Kiln's game data (InteractionLootRefill.waitTime): Regrowth Time
 /// in Regrow mode, the game's own regrowth for its perennials in Replant and Off.

@@ -137,7 +137,7 @@ public sealed class PlantingSettings
     public bool SeedlingToasts { get; set; } = true;
 
     [ConfigKey("holdToSkipReplant")]
-    [Comment("Hold to Skip Replant. In Replant mode, hold Interact on a ripe crop to harvest it, and the ones Area Harvest takes, without replanting.")]
+    [Comment("Hold to Harvest Once (was Hold to Skip Replant). Hold Interact on a ripe crop to harvest it, and the ones Area Harvest takes, one last time: in Regrow mode they are removed instead of regrowing, in Replant mode they are not replanted.")]
     public bool HoldToSkipReplant { get; set; } = true;
 }
 

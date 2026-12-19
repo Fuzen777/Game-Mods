@@ -380,8 +380,11 @@ public sealed partial class PerennialCropsMod : Mod
         }
         // Every loot counts for wild plants, injected ones too: Kiln Auto Loot and other area harvest mods loot through Gameplay.Inject, and in 1.2.1
         // those wild plants were left regrowing.
-        bool wildLoot = Lifecycle.IsServerRunning && WatchWild(e.Host, e.Injected || e.BypassInteraction ? "injected loot" : "loot", accepted: false);
-        // Hold to Skip Replant (1.6.5): the held crop and what its area harvest sends are not replanted.
+        // Hold to Harvest Once in Regrow mode (1.7.6): the held crop and what its area harvest sends are removed after the loot.
+        bool removeHeld = Lifecycle.IsServerRunning && RemovesHeld(e.Host);
+        bool wildLoot = Lifecycle.IsServerRunning && WatchWild(e.Host, e.Injected || e.BypassInteraction ? "injected loot" : "loot", accepted: false,
+            removePlanted: removeHeld);
+        // Hold to Harvest Once (1.6.5): in Replant mode the held crop and what its area harvest sends are not replanted.
         bool skipTrigger = IsSkipTrigger(e.Host);
         bool skipReplant = Lifecycle.IsServerRunning && TakeSkipMark(e.Host, e.Guest);
         if (Lifecycle.IsServerRunning && !skipReplant)
@@ -725,7 +728,7 @@ public sealed partial class PerennialCropsMod : Mod
     }
 
     /// <summary>Starts watching a looted entity when its template is a ripe stage this mod made perennial (true when it is watched).</summary>
-    private bool WatchWild(EntityId entity, string via, bool accepted)
+    private bool WatchWild(EntityId entity, string via, bool accepted, bool removePlanted = false)
     {
         if (entity.Value == 0 || _madeStages.Count == 0)
         {
@@ -737,6 +740,7 @@ public sealed partial class PerennialCropsMod : Mod
             {
                 known.AcceptedAt ??= Environment.TickCount64;
             }
+            known.RemovePlanted |= removePlanted;
             return true;
         }
         if (!CropsReady())
@@ -750,7 +754,7 @@ public sealed partial class PerennialCropsMod : Mod
         }
         long now = Environment.TickCount64;
         // The Mode at the loot decides (1.7.1): a planted crop looted in Replant or Off is removed as a one-shot crop.
-        _wildWatch[entity.Value] = new WildWatch(entity, template, via, now) { AcceptedAt = accepted ? now : null, RemovePlanted = RemovesAfterHarvest };
+        _wildWatch[entity.Value] = new WildWatch(entity, template, via, now) { AcceptedAt = accepted ? now : null, RemovePlanted = RemovesAfterHarvest || removePlanted };
         return true;
     }
 
@@ -1006,7 +1010,7 @@ public sealed partial class PerennialCropsMod : Mod
         public bool? LastAnswer { get; set; }
 
         /// <summary>Looted in Replant or Off mode (1.7.1): a planted one is removed too.</summary>
-        public bool RemovePlanted { get; init; }
+        public bool RemovePlanted { get; set; }
     }
 
     // ---- area harvest of plants harvested with a hit -----------------------------------------------------------------------
@@ -1359,15 +1363,17 @@ public sealed partial class PerennialCropsMod : Mod
         Toggle(ui, _crops, "syncGrowthTime", "Sync Growth Time", sync, "Every planted crop and tree takes Growth Time to ripen. Off: each keeps the game's own growth time.");
         Hint(ui, "Applies with Sync Growth Time On");
         TimeSlider(ui, _crops, "growthSeconds", "Growth Time", crops.GrowthSeconds, "From planting to ripe, before soil and world growth speed.", inactive: !sync);
+        Hint(ui, "Applies in Regrow and Replant Modes");
+        if (_planting?.Value is PlantingSettings heldPlanting)
+        {
+            Toggle(ui, _planting, "holdToSkipReplant", "Hold to Harvest Once", heldPlanting.HoldToSkipReplant,
+                "Hold Interact on a ripe crop to harvest it, and the ones Area Harvest takes, one last time.\nRegrow: they are removed instead of regrowing.\n"
+                + "Replant: they are not replanted.", inactive: !regrow && !replant);
+        }
         Hint(ui, "Applies in Regrow Mode");
         TimeSlider(ui, _crops, "regrowthSeconds", "Regrowth Time", crops.RegrowthSeconds, "How long a harvested crop takes to produce again.", inactive: !regrow);
         Toggle(ui, _crops, "hideWhileRegrowing", "Hide While Regrowing", crops.HideWhileRegrowing, "A harvested crop hides its ripe model until it has produce again.", inactive: !regrow);
         Hint(ui, "Applies in Replant Mode");
-        if (_planting?.Value is PlantingSettings ownPlanting)
-        {
-            Toggle(ui, _planting, "holdToSkipReplant", "Hold to Skip Replant", ownPlanting.HoldToSkipReplant,
-                "Hold Interact on a ripe crop to harvest it, and the ones Area Harvest takes, without replanting.", inactive: !replant);
-        }
         Toggle(ui, _harvest, "seedlingWarning", "Seedling Warning", harvest.SeedlingWarning, "Harvesting a crop by hand when you lack the seedlings to replant all it would take (area harvest included) is refused once with a warning. Harvest it again to go ahead.", inactive: !replant);
         Hint(ui, "Applies with Seedling Warning On");
         Slider(ui, _harvest, "confirmSeconds", "Confirm Window", harvest.ConfirmSeconds, HarvestSettings.MinConfirmSeconds, HarvestSettings.MaxConfirmSeconds, 1f, "%.0f s",
