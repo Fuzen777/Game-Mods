@@ -7,6 +7,10 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 
+## 1.8.0
+
+- **Nexus and GitHub release** (Fuzen 19 Dec 2026) of 1.7.2: 1.7.1 and 1.7.2 below, same code; only the version and the player changelog (one 1.8.0 entry in `Changelog.mdbbcode` and `kiln.mod.json`, replacing those of 1.7.1 and 1.7.2) change.
+
 ## 1.7.2
 
 - **Auto-Name switches really switch off** (user request relayed by Fuzen 19 Dec 2026: "impossible to tell the mod to stop naming chests consumables, gear"). `CategoryTree.AutoNameFor(section, choices, parent, ignoreBuiltIn)` now returns null for no name: a sub-category switched off names nothing unless its fallback is on (Water: Potions); before, it fell back to the group's name. Parent mode used `section.Group` unconditionally; it now follows the same switches (sub-category or its fallback on, group on). `AutoNameChest` stops when the name is null.

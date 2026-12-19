@@ -1,3 +1,13 @@
+## 1.8.0
+
+```
+Chest Sort - new setting: a chest's Sort button can order its stacks by Name Then Tier, or by your category file (each category's items in the order the file lists them). Game keeps the game's own sort.
+Auto-Name Chests - a category switched off in the Categories tab's Auto-Name column no longer gets a chest named for its group ("Consumables", "Gear"): no chest is named for it, unless the category it falls back to is on (Water: Potions). Parent mode follows the column too.
+Auto-Name Chests - groups get their own Auto-Name switch: off, no chest is named for any of the group's items.
+Your Categories - new Ignore Built-In switch: Auto-Name Chests only names chests for your own categories. Chests you name yourself still work.
+Your Categories - the category file can hold 128 categories, up from 64 (the built-in ones count too, so about 100 of your own).
+```
+
 ## 1.7.0
 
 ```
