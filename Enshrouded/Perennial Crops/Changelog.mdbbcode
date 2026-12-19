@@ -1,6 +1,20 @@
 ---
 lintDisable: [ MD041 ]
 ---
+## 1.8.0
+
+```
+Mode - switching between Regrow, Replant and Off now applies at once, no restart needed. Regrowth Time applies at once too.
+Hold to Harvest Once - Hold to Skip Replant is renamed and now works in Regrow mode too: hold Interact (E, or Y on a controller) on a ripe crop to harvest it, and what Area Harvest takes with it, one last time. In Regrow the crops are removed instead of regrowing; in Replant they aren't replanted. A quick press harvests as usual.
+Replant and Off - crops harvested by another mod that takes the produce itself, such as Kiln Auto Loot, are now removed and replanted too, instead of regrowing.
+Game Perennials - banana, coconut, coffee, date palm and hazelnut behave as in the game in every mode: harvesting one no longer hides the tree until it regrows. Regrowth Time still applies to them in Regrow mode.
+Hit Plants and Fell Trees - now start from the hit that cuts or fells the planted plant or tree, so bamboo, bushes and trees around it are harvested too.
+Natural Planting - new setting, off by default. Area Planting nudges each plant a little off the grid, like planting by hand, so rows stay roughly aligned without looking ruler-straight. The preview shows the same spots.
+Area Planting - turns itself off while Embervale Cultivation or Multi Planter (Planting QoL) is loaded, since they plant their own grids. A notification and the settings window say so.
+Spacing - a plant that needs more room than Crop Spacing or Tree Spacing, such as a berry bush or a yucca, gets the room the game gives it. The settings window shows it for the seedling in your hand.
+Steep Spots - spots on a slope too steep for a seedling are skipped, like the edge of a raised bed.
+```
+
 ## 1.7.0
 
 ```

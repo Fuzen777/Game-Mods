@@ -478,3 +478,7 @@ Fuzen 19 Dec 2026: in Regrow mode, holding harvest on a regrowing crop should ha
 - **Window**: the toggle moved out of the Replant group to its own "Applies in Regrow and Replant Modes" hint after Growth Time, greyed in Off.
 - Nexus page: the line now covers Regrow.
 - Not seen in game yet in Regrow mode. The hold itself works: Fuzen's 13 Dec session logged a Hold to Skip Replant in Replant mode (17 removed, none replanted).
+
+## 1.8.0
+
+Nexus upload of 1.7.6 (same code), packaged 19 Dec 2026 after Fuzen tested 1.7.1 to 1.7.6 in game. The 1.7.1-1.7.6 changelog entries are merged into one 1.8.0 entry in kiln.mod.json and Changelog.mdbbcode.
