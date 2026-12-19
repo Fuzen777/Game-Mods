@@ -57,9 +57,9 @@ The vanilla game makes you harvest every plant one by one, and Area Harvest left
 
 It only works in a world you host.
 
-### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Hit Plants and Fell Trees (Experimental)</span></span>**
+### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Hit Plants and Fell Trees</span></span>**
 
-*<span style="color: #7a8291">Both are experimental : I haven’t tested them in game yet, so please report if anything misbehaves. Either way, they’re not too useful, but they’re here if you want them.</span>*
+*<span style="color: #7a8291">They’re not too useful, but they’re here if you want them.</span>*
 
 - **Hit Plants** (on by default) - harvesting a planted Aloe, cactus, yucca, bush or bamboo with a hit also hits the grown ones of the same kind around it.
 - **Fell Trees** (off by default) - felling a planted tree also fells the grown planted trees of the same kind around it.
@@ -67,8 +67,6 @@ It only works in a world you host.
 Both only take plants you planted, in the same square as Area Harvest.
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Area Planting</span></span>**
-
-*<span style="color: #7a8291">Brand new, and I haven’t tested it in game yet : please report if anything misbehaves.</span>*
 
 Planting a whole field one seedling at a time gets old fast. Plant one by hand and the spots around it get planted at once, with seedlings from your backpack, then from your linked chests if you use Streamlined Logistics, then from the storage of the base you plant in.
 
