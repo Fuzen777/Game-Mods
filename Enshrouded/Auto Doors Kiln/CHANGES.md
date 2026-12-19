@@ -2,7 +2,9 @@
 
 A rebuild of Auto Doors (SellTheWorldGames, closed source) as a Kiln mod, from its described behaviour, not its code. Doors are toggled by sending the game's own `ToggleInteractionEvent {guest, host, offer}` from the mod's ECS program `door_toggle` (`src\kiln.programs.json`); `interaction_toggle_new` flips `ServerToggleState` and `interaction_directional` swings the door away from the guest.
 
-## 1.6.1 (not uploaded)
+## 1.6.1
+
+- **Released as a patch** (asked 19 Dec 2026): its own Changelog.mdbbcode entry (synced to the in-game changelog), Door Sounds added to the Nexus page's settings list, and the page's Kiln requirement corrected to 0.2.0-dev.32.28 (left at 32.12 since 1.6.0). Released on GitHub with `-AllowPatch`, uploaded to Nexus by the release workflow.
 
 - **Door Sounds** (`doorSounds`: `Always` default, `PlayersOnly`, `Never`; new "Door Sounds" section of the settings window, a row of three buttons; asked 19 Dec 2026: silent doors, ideally only for doors that non-players open).
 - How a door sounds: the server plays nothing. Each game client plays the `SfxNotifierEvent`s of the door's open/close `SequenceResource` (attached at the door's Root slot) from the door's animation, and every game sound starts in the client's `SoundStart(sys, 0, scene, const Guid* cue, const PlayParams* p)` (Kiln `docs/re/audio.md`; Kiln's sigdb names it `audio/SoundStart` and keeps it across game updates). Kiln has no per-entity mute, and `Sound.Replace` only applies to cues the game has not loaded yet, so it cannot follow who moved a door.

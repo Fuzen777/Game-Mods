@@ -72,6 +72,7 @@ Turn **Bases Only** off and doors everywhere open and close by themselves. Modes
 - **Height Reach** - keeps someone on another floor from opening a door, or from holding it open.
 - **Line of Sight** - on by default: a door only opens for someone who can see it, so a wall, a floor or another closed door in the way keeps it shut. The build camera doesn’t need it.
 - **Hide Door Hints** - off by default: doors that open by themselves for you show no Open or Close prompt, just like secret doors. Doors in Manual mode and locked doors keep theirs. Turn it off before removing the mod.
+- **Door Sounds** - Always by default. **Players Only** mutes doors that survivors or animals open or close with no player around ; **Never** mutes them all. Players Only needs a world you host.
 - **Close Doors Opened By Hand** - off by default, which means only the doors the mod opened close by themselves.
 
 Both keys can be changed in the Keys tab of Kiln’s menu.
@@ -82,7 +83,7 @@ Both keys can be changed in the Keys tab of Kiln’s menu.
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Requirements</span></span>**
 
-- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.32.12 or newer**.
+- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.32.28 or newer**.
 
 ### **<span style="color: #e6a050"><span style="font-family: Comic Sans MS">Installation</span></span>**
 

@@ -26,6 +26,14 @@
   },
   "changelog": [
     {
+      "version": "1.6.1",
+      "date": "2026-12-19",
+      "notes": [
+        "Door Sounds - new setting, Always by default. Players Only: a door that opens or closes for survivors or animals with no player near it makes no sound. Never: no door makes a sound. Players Only works in a world you host.",
+        "Advanced Mod - Kiln now lists Auto Doors as an advanced mod, because Door Sounds watches the game's sound calls to silence door sounds. Nothing is watched while Door Sounds is set to Always."
+      ]
+    },
+    {
       "version": "1.6.0",
       "date": "2026-12-11",
       "notes": [
