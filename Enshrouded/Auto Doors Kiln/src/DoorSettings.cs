@@ -72,6 +72,10 @@ public sealed class DoorSettings
     [Comment("Hide Door Hints. Doors that open by themselves for players show no Open or Close prompt, like secret doors. Doors in Manual mode, locked doors and secret pieces keep theirs. Turn it off before removing the mod.")]
     public bool HideDoorHints { get; set; } = false;
 
+    [ConfigKey("doorSounds")]
+    [Comment("Door Sounds. Always: as in the game. PlayersOnly: a door that opens or closes for survivors or animals, with no player near it, makes no sound. Never: no door makes a sound. Only in a world you host (and in your own game for Never).")]
+    public DoorSounds DoorSounds { get; set; } = DoorSounds.Always;
+
     [ConfigKey("doorLabel")]
     [Comment("Door Mode Label. Looking at a door inside a base shows its mode under the crosshair (Players, Players & Survivors or Manual); nothing for Everyone.")]
     public bool DoorLabel { get; set; } = true;
@@ -109,6 +113,14 @@ public enum DoorMode
     PlayersAndSurvivors,  // players, their build camera and survivors (no animals)
     Manual,               // the mod leaves the door alone
     CloseOnly,            // secret pieces only (their default): never opens by itself, closes once the players have left
+}
+
+/// <summary>Which door open and close sounds play (1.6.1).</summary>
+public enum DoorSounds
+{
+    Always,
+    PlayersOnly,   // silent when only survivors or animals are near
+    Never,
 }
 
 /// <summary>Limits shared by the settings and the code.</summary>

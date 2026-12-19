@@ -2,6 +2,17 @@
 
 A rebuild of Auto Doors (SellTheWorldGames, closed source) as a Kiln mod, from its described behaviour, not its code. Doors are toggled by sending the game's own `ToggleInteractionEvent {guest, host, offer}` from the mod's ECS program `door_toggle` (`src\kiln.programs.json`); `interaction_toggle_new` flips `ServerToggleState` and `interaction_directional` swings the door away from the guest.
 
+## 1.6.1 (not uploaded)
+
+- **Door Sounds** (`doorSounds`: `Always` default, `PlayersOnly`, `Never`; new "Door Sounds" section of the settings window, a row of three buttons; asked 19 Dec 2026: silent doors, ideally only for doors that non-players open).
+- How a door sounds: the server plays nothing. Each game client plays the `SfxNotifierEvent`s of the door's open/close `SequenceResource` (attached at the door's Root slot) from the door's animation, and every game sound starts in the client's `SoundStart(sys, 0, scene, const Guid* cue, const PlayParams* p)` (Kiln `docs/re/audio.md`; Kiln's sigdb names it `audio/SoundStart` and keeps it across game updates). Kiln has no per-entity mute, and `Sound.Replace` only applies to cues the game has not loaded yet, so it cannot follow who moved a door.
+- So the mod is now **advanced** (`"advanced": true`): a mid hook on `audio/SoundStart`, put in only once Door Sounds is set to something other than Always, and only in a game client. For one of the 73 door, gate and hatch cues (`SfxNotifierEvent.sound` of every `*door*`/`*gate*`/`*hatch*` open/close sequence in dump 27234833, listed in `DoorSounds.cs`) that should be silent it returns 0 at the first instruction, the game's own "did not start" answer.
+- Players Only: a door the mod moves is silent when it opens for a survivor or an animal with no player or build camera within Close Distance + 2 m, and when it closes after no player came within the Close Distance since it opened. A door moved by anyone else (by hand, or by the game for a survivor) is silent when no player or build camera is within 4 m. The tick thread publishes the doors it moves (verdict kept 4 s) and where the players are every 4 steps; the hook only reads that snapshot, and an older one than 1.5 s lets the sound through. Hosted worlds only: a joined player hears doors as before unless they pick Never in their own copy (Never needs no world data).
+- kiln.log: `Door Sounds hook on audio/SoundStart`, the first 10 `door sound ... silenced` lines, and the silenced/played counts when the mod unloads.
+
+> [!warning]
+> Not yet seen in game. Unknowns: whether a door's notifier sound really goes through `SoundStart` with the door's root position (if the log shows no "silenced" line while a survivor opens a door, it does not), and whether a door type built later than dump 27234833 uses a cue missing from the list.
+
 ## 1.6.0
 
 - **Nexus package of 1.5.3** (asked 11 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 1.5.1 to 1.5.3, everything since the last upload, as the end result only: patches that changed or fixed another unreleased patch are folded into the change they fixed (asked 11 Dec 2026). Not uploaded or released yet: still to be tested.

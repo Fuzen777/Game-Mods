@@ -111,6 +111,10 @@ public sealed partial class AutoDoorsMod : Mod
         public bool HintHidden;      // the mod hid this door's prompt
         public bool HintPending;     // a prompt write is on its way
         public bool ShowForAction;   // the prompt is shown for the mod's own accept
+        // Door Sounds (DoorSounds.cs)
+        public bool PlayerSinceOpen; // a player or the build camera came near since the door opened
+        public bool SoundQuiet;      // the move under way makes no sound (Players Only)
+        public double SoundUntil;    // until when that verdict holds
     }
 
     public override void OnLoad()
@@ -143,6 +147,8 @@ public sealed partial class AutoDoorsMod : Mod
         _program?.Dispose();
         _program = null;
         RestoreHints();
+        if (_soundHook != null) Log.Info($"auto doors: Door Sounds: {SoundStatus()}");
+        RemoveSoundHook();
     }
 
     private double Now => _clock.Elapsed.TotalSeconds;
@@ -658,6 +664,7 @@ public sealed partial class AutoDoorsMod : Mod
         long t0 = Stopwatch.GetTimestamp();
         try
         {
+            if (tick.Step % EvaluateEverySteps == 0) CheckSoundSettings(S);
             if (_program == null && (tick.Step % 25 == 0 || _step < 3)) EnsureProgram();
             if (_program == null) return;
             EnsureWorldRules();
@@ -699,6 +706,7 @@ public sealed partial class AutoDoorsMod : Mod
         double close = Math.Max(s.CloseDistance, s.OpenDistance);
         double height = s.HeightReach;
         double now = Now;
+        bool sounds = _soundMode == (int)DoorSounds.PlayersOnly;
 
         foreach (var d in _doors.Values)
         {
@@ -732,8 +740,10 @@ public sealed partial class AutoDoorsMod : Mod
                 d.OpenedByMod = false;
                 d.HandHold = s.RespectHandToggles;
                 d.ClearSince = -1;
+                d.PlayerSinceOpen = false;
             }
             d.LastSeen = isOpen;
+            if (sounds && isOpen && !d.PlayerSinceOpen && ListenerNear(d, triggers, players, close, height + 1.0)) d.PlayerSinceOpen = true;
 
             // modes are set and kept for base doors only; secret pieces outside bases are always left alone
             var mode = d.InBase ? ModeOf(d) : d.Secret ? DoorMode.Manual : DoorMode.Everyone;
@@ -757,6 +767,7 @@ public sealed partial class AutoDoorsMod : Mod
                     d.GuestSide = Side(d, who.At);
                     d.GuestTrial = who.Who == Who.Camera ? d.GuestKind != "player" : who.Who != Who.Player;
                     if (who.Who != Who.Camera) d.GuestKind = who.Who.ToString().ToLowerInvariant();
+                    if (sounds) MarkSound(d, true, triggers, players, s);
                     Start(d, true, openGuest, who.Who.ToString().ToLowerInvariant(), players);
                 }
                 continue;
@@ -766,9 +777,14 @@ public sealed partial class AutoDoorsMod : Mod
             if (!d.OpenedByMod && !s.CloseDoorsOpenedByHand && mode != DoorMode.CloseOnly) continue;
             if (d.ClearSince < 0) d.ClearSince = now;
             if (now - d.ClearSince < s.CloseDelaySeconds || now < d.RetryAt) continue;
-            if (CloseGuest(d, players) is { } guest) Start(d, false, guest, "everyone left", players);
+            if (CloseGuest(d, players) is { } guest)
+            {
+                if (sounds) MarkSound(d, false, triggers, players, s);
+                Start(d, false, guest, "everyone left", players);
+            }
             else Wait(d, "everyone left");
         }
+        if (sounds) PublishSounds(triggers, players, now);
     }
 
     // Which side of the door a point is on: + in front (the door's +Z), - behind, metres from the door's plane.

@@ -120,6 +120,11 @@ public sealed partial class AutoDoorsMod
             ui.SectionDivider("Prompts");
             Toggle(ui, "Hide Door Hints", s.HideDoorHints, (x, v) => x.HideDoorHints = v,
                 "Doors that open by themselves for players show no Open or Close prompt, like secret doors. Manual doors, locked doors and secret pieces keep theirs.");
+
+            ui.SectionDivider("Door Sounds");
+            int sound = Choice(ui, "sounds", (int)s.DoorSounds, SoundLabels,
+                "Always: doors sound as in the game. Players Only: a door that opens or closes for survivors or animals, with no player near it, makes no sound. Never: no door makes a sound. Players Only works in a world you host.");
+            if (sound != (int)s.DoorSounds) Change(x => x.DoorSounds = (DoorSounds)sound);
         }
         ui.EndChild();
         ui.SameLine(0, gap);
@@ -165,13 +170,34 @@ public sealed partial class AutoDoorsMod
                 x.CloseDelaySeconds = d.CloseDelaySeconds; x.OnlyInsideBases = d.OnlyInsideBases; x.BypassLockedDoors = d.BypassLockedDoors;
                 x.OpenForPlayers = d.OpenForPlayers; x.OpenForSurvivors = d.OpenForSurvivors; x.OpenForBuildCamera = d.OpenForBuildCamera;
                 x.OpenForAnimals = d.OpenForAnimals; x.LineOfSight = d.LineOfSight; x.CloseDoorsOpenedByHand = d.CloseDoorsOpenedByHand;
-                x.RespectHandToggles = d.RespectHandToggles; x.HideDoorHints = d.HideDoorHints; x.DoorLabel = d.DoorLabel; x.Toasts = d.Toasts;
+                x.RespectHandToggles = d.RespectHandToggles; x.HideDoorHints = d.HideDoorHints; x.DoorSounds = d.DoorSounds; x.DoorLabel = d.DoorLabel; x.Toasts = d.Toasts;
                 x.TimingLog = d.TimingLog;
             });
         }
         ui.Tooltip("Every setting back to its default, except on/off. Door modes are kept.");
         ui.SameLine(0, gap);
         ui.TextDisabled("Door Mode: Shift + Middle Mouse / LB + Y     Settings: Shift + F7");
+    }
+
+    private static readonly string[] SoundLabels = { "Always", "Players Only", "Never" };
+    private const float ChoicePadding = 36f;
+
+    // A multi-state switch: every choice in view as a row of buttons, the chosen one in the game's gold-trimmed stone (as in
+    // Perennial Crops). No label: the section's header says what it is. Returns the index picked this frame, else current.
+    private static int Choice(UiDraw ui, string id, int current, string[] labels, string tip)
+    {
+        int picked = current;
+        float scale = Math.Max(ui.Scale, 0.01f);
+        for (int i = 0; i < labels.Length; i++)
+        {
+            if (i > 0) ui.SameLine(0f, 4f * scale);
+            float width = ui.MeasureText(labels[i], 0f).Width / scale + ChoicePadding;
+            var options = new UiWidgetOptions { Compact = true, Width = width, Selected = i == current };
+            if (ui.ActionButton($"{labels[i]}##{id}.{i}", i == current ? UiButtonKind.Primary : UiButtonKind.Secondary, options) && i != current)
+                picked = i;
+            ui.Tooltip(tip);
+        }
+        return picked;
     }
 
     private void Toggle(UiDraw ui, string label, bool value, Action<DoorSettings, bool> set, string tip)
