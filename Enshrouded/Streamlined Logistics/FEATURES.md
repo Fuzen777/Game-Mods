@@ -30,7 +30,9 @@ Consumables that aren't food are in two categories: Potions (health, mana and st
 
 ## Auto-Name per Category
 
-The Categories tab's Auto-Name column says, for each category, whether Auto-Name Chests may name a chest for it. A category turned off gets the chest named for the category it falls back to (Water: Potions), else for its group. Water starts off, so the pouch stays with the potions until you name a Water chest or turn it on.
+The Categories tab's Auto-Name column says, for each category and each group, whether Auto-Name Chests may name a chest for it. A category turned off gets no chest named for it, unless the category it falls back to is on (Water: Potions); a group turned off gets none for any of its items. Water starts off, so the pouch stays with the potions until you name a Water chest or turn it on.
+
+Your Categories' Ignore Built-In keeps Auto-Name Chests to your own categories: the built-in ones never name a chest, while chests you name yourself keep working. The category file holds up to 128 categories, built-in ones included.
 
 ## Chest Sort
 

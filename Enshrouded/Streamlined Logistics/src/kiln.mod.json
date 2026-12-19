@@ -1,7 +1,7 @@
 {
   "id": "streamlined-logistics",
   "name": "Streamlined Logistics",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "description": "All your storage in one place: link chests and see, search, take and store their items from anywhere, favorites first; favorites stay in your backpack; quick deposit sends items to chests named for their category; stations can deposit their output there too. Formerly Remote Chests. Works in a world you host.",
   "authors": [
     "Fuzen777"
@@ -20,6 +20,15 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.7.2",
+      "notes": [
+        "Auto-Name Chests - a category switched off in the Categories tab's Auto-Name column no longer names the chest for its group (\"Consumables\", \"Gear\"): no chest is named for it, unless the category it falls back to is on (Water: Potions). Parent mode follows the column too.",
+        "Auto-Name Chests - groups get their own Auto-Name switch: off, no chest is named for any of the group's items.",
+        "Your Categories - new Ignore Built-In switch: Auto-Name Chests only names chests for your own categories. Chests you name yourself still work.",
+        "Your Categories - the category file can hold 128 categories, up from 64 (the built-in ones count too, so about 100 of your own)."
+      ]
+    },
     {
       "version": "1.7.1",
       "notes": [

@@ -34,15 +34,17 @@ public sealed class CategoryTree
     private readonly Dictionary<uint, (int Section, string Order)> _items = new();
     private readonly Dictionary<string, int> _sectionsByKey = new(StringComparer.OrdinalIgnoreCase);
     // The hand-made categories' bits of each material section, in the list's order.
-    private readonly List<(ulong Bit, int Section)> _materialSections = new();
+    private readonly List<(CategoryBits Bit, int Section)> _materialSections = new();
     private int _otherMaterials = -1;
     // The player's own categories (since 1.2.5): their bit and section, in the list's order. They come before the table.
-    private readonly List<(ulong Bit, int Section)> _customSections = new();
+    private readonly List<(CategoryBits Bit, int Section)> _customSections = new();
     // A sub-category's fallback (since 1.5.2): the chests named for that one take its items too, after its own ("Water" falls back
     // to "Potions"). -1 for none.
     private readonly Dictionary<int, int> _fallbacks = new();
     // The sub-categories Auto-Name Chests leaves alone unless the player turns it on for them (since 1.5.2).
     private readonly HashSet<string> _noAutoNameByDefault = new(StringComparer.OrdinalIgnoreCase);
+    // The groups the table itself has, Materials included (since 1.7.2): a group only the player's own categories use is not here.
+    private readonly HashSet<string> _builtInGroups = new(StringComparer.Ordinal) { MaterialsGroup };
 
     /// <summary>
     /// The sub-categories that were split or renamed, by their old key, with the keys they became. A chest named for an old one
@@ -123,8 +125,9 @@ public sealed class CategoryTree
                     continue;
                 }
                 fileToTree[index] = tree.Add(key[..slash], key[(slash + 1)..], groups);
+                tree._builtInGroups.Add(key[..slash]);
             }
-            for (int category = 0; customGroups != null && category < handMadeNames.Count && category < customGroups.Count && category < 64; category++)
+            for (int category = 0; customGroups != null && category < handMadeNames.Count && category < customGroups.Count && category < CategoryTable.MaxCategories; category++)
             {
                 string name = NormalName(handMadeNames[category]);
                 if (customGroups[category] is not { } group || name.Length == 0)
@@ -132,9 +135,9 @@ public sealed class CategoryTree
                     continue;
                 }
                 int section = tree.SectionNamed(name);
-                tree._customSections.Add((1ul << category, section >= 0 ? section : tree.Add(group.Length > 0 ? group : CustomGroup, name, groups)));
+                tree._customSections.Add((CategoryBits.One << category, section >= 0 ? section : tree.Add(group.Length > 0 ? group : CustomGroup, name, groups)));
             }
-            for (int category = 0; category < handMadeNames.Count && category < 64; category++)
+            for (int category = 0; category < handMadeNames.Count && category < CategoryTable.MaxCategories; category++)
             {
                 if (customGroups != null && category < customGroups.Count && customGroups[category] != null)
                 {
@@ -142,7 +145,7 @@ public sealed class CategoryTree
                 }
                 if (category < handMadeMaterial.Count && handMadeMaterial[category])
                 {
-                    tree._materialSections.Add((1ul << category, tree.Add(MaterialsGroup, handMadeNames[category], groups)));
+                    tree._materialSections.Add((CategoryBits.One << category, tree.Add(MaterialsGroup, handMadeNames[category], groups)));
                 }
             }
             tree._otherMaterials = tree.Add(MaterialsGroup, OtherMaterials, groups);
@@ -276,7 +279,7 @@ public sealed class CategoryTree
     /// Where an item goes, and its order inside its sub-category. <paramref name="handMadeBits"/>: the hand-made categories it is in
     /// (for materials); <paramref name="gameCategory"/>: the game's own category name, used when the table does not know the item.
     /// </summary>
-    public (int Section, string Order) Place(uint item, ulong handMadeBits, string? gameCategory)
+    public (int Section, string Order) Place(uint item, CategoryBits handMadeBits, string? gameCategory)
     {
         return Place(item, handMadeBits, gameCategory, 0, null);
     }
@@ -286,12 +289,12 @@ public sealed class CategoryTree
     /// know (one of a newer game build, a mod's item) goes by its slot when it has one that says where it belongs (since 1.5.2: a
     /// ring to Rings, a shield to Shields, not Armor as the game's Equipment category alone said), else by the game's category.
     /// </summary>
-    public (int Section, string Order) Place(uint item, ulong handMadeBits, string? gameCategory, byte equipSlot, string? debugName)
+    public (int Section, string Order) Place(uint item, CategoryBits handMadeBits, string? gameCategory, byte equipSlot, string? debugName)
     {
         int section;
         string order;
         bool isKnown = _items.TryGetValue(item, out (int Section, string Order) known);
-        foreach ((ulong bit, int customSection) in _customSections)
+        foreach ((CategoryBits bit, int customSection) in _customSections)
         {
             if ((handMadeBits & bit) != 0)
             {
@@ -310,7 +313,7 @@ public sealed class CategoryTree
         if (section == -2)
         {
             section = _otherMaterials;
-            foreach ((ulong bit, int materialSection) in _materialSections)
+            foreach ((CategoryBits bit, int materialSection) in _materialSections)
             {
                 if ((handMadeBits & bit) != 0)
                 {
@@ -461,19 +464,61 @@ public sealed class CategoryTree
         return choices.TryGetValue(key, out bool chosen) ? chosen : !_noAutoNameByDefault.Contains(key);
     }
 
-    /// <summary>
-    /// The name Auto-Name Chests gives a chest for an item of this sub-category in Children mode (since 1.5.2): its own name, or, for one
-    /// it leaves alone, the name of its fallback when that one is named (Water: "Potions"), else its group's.
-    /// </summary>
-    public string AutoNameFor(int section, IReadOnlyDictionary<string, bool> choices)
+    /// <summary>Whether Auto-Name Chests names chests for this group at all (since 1.7.2): the player's choice under the group's
+    /// own key ("Gear"), else on.</summary>
+    public static bool GroupAutoNames(string group, IReadOnlyDictionary<string, bool> choices)
     {
+        return !choices.TryGetValue(group, out bool chosen) || chosen;
+    }
+
+    /// <summary>True for a sub-category made by one of the player's own categories (since 1.7.2).</summary>
+    public bool IsOwn(int section)
+    {
+        return _customSections.Exists(custom => custom.Section == section);
+    }
+
+    /// <summary>True for a group of the table (Gear, Consumables, Materials...), false for one only the player's own categories use.</summary>
+    public bool IsBuiltInGroup(string group)
+    {
+        return _builtInGroups.Contains(group);
+    }
+
+    /// <summary>
+    /// The name Auto-Name Chests gives a chest for an item of this sub-category, or null when it names none (since 1.7.2; before, a
+    /// sub-category switched off still named the chest for its group). Children (<paramref name="parent"/> false): its own name, or, for
+    /// one switched off, its fallback's when that one is on (Water: "Potions"). Parent: its group's, when it or its fallback is on.
+    /// A group switched off (<see cref="GroupAutoNames"/>) names nothing. With <paramref name="ignoreBuiltIn"/> only the player's own
+    /// categories name chests, for themselves (Parent: for their group when it is one of the player's own).
+    /// </summary>
+    public string? AutoNameFor(int section, IReadOnlyDictionary<string, bool> choices, bool parent, bool ignoreBuiltIn)
+    {
+        if (section < 0 || section >= _sections.Count)
+        {
+            return null;
+        }
         TreeSection tree = _sections[section];
+        if (!GroupAutoNames(tree.Group, choices))
+        {
+            return null;
+        }
+        if (ignoreBuiltIn)
+        {
+            if (!IsOwn(section) || !AutoNames(section, choices))
+            {
+                return null;
+            }
+            return parent && !IsBuiltInGroup(tree.Group) ? tree.Group : tree.Name;
+        }
         if (AutoNames(section, choices))
         {
-            return tree.Name;
+            return parent ? tree.Group : tree.Name;
         }
         int fallback = FallbackOf(section);
-        return fallback >= 0 && AutoNames(fallback, choices) ? _sections[fallback].Name : tree.Group;
+        if (fallback < 0 || !AutoNames(fallback, choices) || !GroupAutoNames(_sections[fallback].Group, choices))
+        {
+            return null;
+        }
+        return parent ? _sections[fallback].Group : _sections[fallback].Name;
     }
 
     /// <summary>The names a chest can be given to ask for something: each group, then its sub-categories, in the tree's order.</summary>

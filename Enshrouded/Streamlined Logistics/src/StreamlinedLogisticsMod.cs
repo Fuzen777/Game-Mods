@@ -125,7 +125,8 @@ public sealed class StreamlinedLogisticsMod : Mod
 
     // Key and Depth are set for the category tree's lines (since 0.9.0): a group at depth 0, its categories at 1.
     // NamedChests: the linked chests named exactly for this category, and their free slots (since 0.10.16).
-    // AutoName: whether Auto-Name Chests names a chest for this sub-category (since 1.5.2); null for a group or a hand-made category.
+    // AutoName: whether Auto-Name Chests names a chest for this sub-category (since 1.5.2) or group (since 1.7.2); null for a hand-made
+    // category, and with Ignore Built-In for what holds none of the player's own categories.
     private sealed record CategoryView(string Name, bool IsHidden, int ItemCount, string Key = "", int Depth = 0, int NamedChests = 0, int NamedFreeSlots = 0,
         bool? AutoName = null);
 
@@ -134,12 +135,12 @@ public sealed class StreamlinedLogisticsMod : Mod
     /// chest (ByChest). Carried is the right side: the hotbar when it is included, then the backpack.
     /// </summary>
     private sealed record Snapshot(IReadOnlyList<ChestView> Chests, IReadOnlyList<ItemSection> Grouped, IReadOnlyList<ItemSection> ByChest, IReadOnlyList<ItemSection> Carried,
-        IReadOnlyList<RowView> Stranded, IReadOnlyList<CategoryView> Categories, ulong HiddenCategories, int StoredItemCount, string Summary, string ChestsNote,
+        IReadOnlyList<RowView> Stranded, IReadOnlyList<CategoryView> Categories, CategoryBits HiddenCategories, int StoredItemCount, string Summary, string ChestsNote,
         string CategoriesNote, bool GridView, bool IncludeHotbar, bool Ungrouped, IReadOnlySet<int>? HiddenSections = null,
-        IReadOnlyList<string>? SectionGroups = null, IReadOnlyList<OwnCategory>? OwnCategories = null, IReadOnlyList<string>? GroupChoices = null);
+        IReadOnlyList<string>? SectionGroups = null, IReadOnlyList<OwnCategory>? OwnCategories = null, IReadOnlyList<string>? GroupChoices = null, bool IgnoreBuiltIn = false);
 
     /// <summary>A category of the player's own in the category file (since 1.2.6): its name, group and bit in the rows' Categories.</summary>
-    private sealed record OwnCategory(string Name, string Group, ulong Bit, int ItemCount);
+    private sealed record OwnCategory(string Name, string Group, CategoryBits Bit, int ItemCount);
 
     /// <summary>A chest to mark in the world. UntilTick 0: the time starts when the screen closes.</summary>
     private sealed record Highlight(WorldPosition Center, string Label, long UntilTick, uint Entity);
@@ -165,7 +166,7 @@ public sealed class StreamlinedLogisticsMod : Mod
     {
         public EntityId Entity;
         public string Label = "";
-        public ulong NameCategories;
+        public CategoryBits NameCategories;
         // How closely the name asks for each of those sections (CategoryTree.SectionRanksOfChestName).
         public Dictionary<int, int> SectionRanks = new();
         // The chest is named All (since 1.0.1): it takes what no other chest's name asks for.
@@ -218,7 +219,7 @@ public sealed class StreamlinedLogisticsMod : Mod
     // The list bundled with the mod, read once: a category of the game folder's file that it does not have is the player's own (1.2.5).
     private CategoryTable? _bundledCategories;
     private bool _bundledCategoriesRead;
-    private readonly Dictionary<uint, ulong> _categoriesOfItems = new();
+    private readonly Dictionary<uint, CategoryBits> _categoriesOfItems = new();
     private CategoryTree? _tree;
     private string? _treeText;
     private bool _treeBroken;
@@ -861,13 +862,13 @@ public sealed class StreamlinedLogisticsMod : Mod
         }
         carried.Add(new ItemSection("backpack/", "Inventory", CarriedRows(backpackStacks)));
 
-        ulong hiddenCategories = _categories?.BitsOfNames(_state.HiddenCategories) ?? 0;
+        CategoryBits hiddenCategories = _categories?.BitsOfNames(_state.HiddenCategories) ?? CategoryBits.Zero;
         var categoryViews = _tree != null ? TreeCategoryViews(storedRows, linkedNames) : new List<CategoryView>();
         if (_tree == null && _categories != null)
         {
             for (int category = 0; category < _categories.Names.Count; category++)
             {
-                ulong bit = 1ul << category;
+                CategoryBits bit = CategoryBits.One << category;
                 int itemCount = 0;
                 foreach (ItemRow row in storedRows)
                 {
@@ -891,7 +892,7 @@ public sealed class StreamlinedLogisticsMod : Mod
                 : "Only Magic Chests are listed. Link Regular Chests in the Settings tab lists regular chests too.";
         _snapshot = new Snapshot(chestViews, grouped, byChest, carried, ToRowViews(strandedRows, null, ""), categoryViews, hiddenCategories, storedRows.Count,
             summary, chestsNote, _categoriesNote, _state.GridView, _state.IncludeHotbar, _state.Ungrouped, _tree != null ? HiddenSections() : null,
-            _tree != null ? SectionGroupNames() : null, OwnCategoryViews(storedRows), GroupChoices());
+            _tree != null ? SectionGroupNames() : null, OwnCategoryViews(storedRows), GroupChoices(), _state.IgnoreBuiltIn);
         var shownRows = new List<ItemRow>(storedRows);
         foreach (ItemSection section in carried)
         {
@@ -978,13 +979,13 @@ public sealed class StreamlinedLogisticsMod : Mod
         }
     }
 
-    private ulong CategoriesOfItem(uint item)
+    private CategoryBits CategoriesOfItem(uint item)
     {
         if (_categories == null)
         {
             return 0;
         }
-        if (!_categoriesOfItems.TryGetValue(item, out ulong bits))
+        if (!_categoriesOfItems.TryGetValue(item, out CategoryBits bits))
         {
             bits = _categories.BitsOf(item, Items.Get(new ItemId(item))?.Name);
             _categoriesOfItems[item] = bits;
@@ -2629,7 +2630,7 @@ public sealed class StreamlinedLogisticsMod : Mod
             {
                 continue;
             }
-            ulong bit = 1ul << category;
+            CategoryBits bit = CategoryBits.One << category;
             int count = 0;
             foreach (ItemRow row in storedRows)
             {
@@ -2752,6 +2753,14 @@ public sealed class StreamlinedLogisticsMod : Mod
     {
         return EditCategoryFile($"Category \"{name}\" deleted. Its items go back to their usual categories.",
             (string text, out string result, out string error) => CategoryFileEditor.TryDelete(text, name, out result, out error));
+    }
+
+    // Your Categories' Ignore Built-In (since 1.7.2): Auto-Name Chests names chests only for the player's own categories.
+    private Task SetIgnoreBuiltIn(bool on)
+    {
+        _state.IgnoreBuiltIn = on;
+        SaveState();
+        return Task.CompletedTask;
     }
 
     private Task SetOwnCategoryGroup(string name, string group)
@@ -2879,6 +2888,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         foreach (string group in _tree.Groups)
         {
             int groupCount = 0;
+            bool groupHasOwn = false;
             var children = new List<CategoryView>();
             foreach (TreeSection section in _tree.Sections)
             {
@@ -2887,11 +2897,15 @@ public sealed class StreamlinedLogisticsMod : Mod
                     continue;
                 }
                 groupCount += counts[section.Index];
+                bool own = _tree.IsOwn(section.Index);
+                groupHasOwn |= own;
                 children.Add(new CategoryView(section.Name, _tree.IsHidden(section.Index, _state.HiddenTree), counts[section.Index], section.Key, 1,
-                    sectionChests[section.Index], sectionFree[section.Index], _tree.AutoNames(section.Index, _state.AutoNameChoices)));
+                    sectionChests[section.Index], sectionFree[section.Index],
+                    _state.IgnoreBuiltIn && !own ? null : _tree.AutoNames(section.Index, _state.AutoNameChoices)));
             }
             (int groupNamed, int groupNamedFree) = groupChests.GetValueOrDefault(group);
-            views.Add(new CategoryView(group, _state.HiddenTree.Contains(group), groupCount, group, 0, groupNamed, groupNamedFree));
+            views.Add(new CategoryView(group, _state.HiddenTree.Contains(group), groupCount, group, 0, groupNamed, groupNamedFree,
+                _state.IgnoreBuiltIn && !groupHasOwn ? null : CategoryTree.GroupAutoNames(group, _state.AutoNameChoices)));
             views.AddRange(children);
         }
         return views;
@@ -2956,9 +2970,23 @@ public sealed class StreamlinedLogisticsMod : Mod
     }
 
     // The Categories tab's Auto-Name column (since 1.5.2): the player's choice is kept only while it differs from the tree's default.
+    // A group's key has no slash (since 1.7.2), and a group is on by default.
     private Task SetAutoName(string key, bool on)
     {
         EnsureTree();
+        if (!key.Contains('/'))
+        {
+            if (on)
+            {
+                _state.AutoNameChoices.Remove(key);
+            }
+            else
+            {
+                _state.AutoNameChoices[key] = false;
+            }
+            SaveState();
+            return Task.CompletedTask;
+        }
         _state.AutoNameChoices[key] = on;
         if (_tree != null)
         {
@@ -3207,7 +3235,7 @@ public sealed class StreamlinedLogisticsMod : Mod
     }
 
     // The hand-made categories' words ask for items only when the tree's table is missing (since 0.10.16: exact names only).
-    private ulong HandMadeBitsOfChestName(string? name)
+    private CategoryBits HandMadeBitsOfChestName(string? name)
     {
         EnsureTree();
         return _tree == null ? _categories?.BitsOfChestName(name) ?? 0 : 0;
@@ -3221,7 +3249,7 @@ public sealed class StreamlinedLogisticsMod : Mod
 
     // How closely a chest's name asks for an item: its sub-category's rank, or a hand-made category's word; a chest named All asks
     // for every item, after all of those (since 1.0.1).
-    private static int NameRankFor(DepositChestState chest, ulong itemCategories, int itemSection)
+    private static int NameRankFor(DepositChestState chest, CategoryBits itemCategories, int itemSection)
     {
         int rank = itemSection >= 0 ? chest.SectionRanks.GetValueOrDefault(itemSection) : 0;
         if ((chest.NameCategories & itemCategories) != 0)
@@ -3504,7 +3532,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         SettingSlider(ui, "stationDepositSeconds", "Station Deposit Interval (s)", settings.StationDepositSeconds, ChestRules.MinStationDepositSeconds, ChestRules.MaxStationDepositSeconds,
             "How often Station Auto Deposit empties the stations.");
         SettingChoice(ui, "autoNameChests", "Auto-Name Chests", settings.AutoNameChests, ChestRules.AutoNameChoices,
-            "When Quick Deposit or Re-Sort finds no chest named for an item with room, the closest linked chest that still has its default name is named for it.\nChildren: its sub-category (Weapons). Parent: its group (Gear).");
+            "When Quick Deposit or Re-Sort finds no chest named for an item with room, the closest linked chest that still has its default name is named for it.\nChildren: its sub-category (Weapons). Parent: its group (Gear).\nThe Categories tab's Auto-Name column turns it off per category or group, and Your Categories' Ignore Built-In keeps it to your own categories.");
         SettingChoice(ui, "chestSort", "Chest Sort", settings.ChestSort, ChestRules.ChestSortChoices,
             "What a chest's Sort button does in the world you host.\nGame: the game's own sort. Name Then Tier: by item name, then tier, then level and rarity for gear.\nCategory File: by category in chestsort_categories.json, then by each item's place in that category's list, so you order a category's items by reordering the file. Items the file doesn't list go after them, by name then tier.");
         DrawRules(ui, salvage: false);
@@ -4884,7 +4912,7 @@ public sealed class StreamlinedLogisticsMod : Mod
             }
             string itemName = NameOfItem(stack.Item);
             int maxStack = Items.Get(new ItemId(stack.Item))?.MaxStack ?? 0;
-            ulong itemCategories = CategoriesOfItem(stack.Item);
+            CategoryBits itemCategories = CategoriesOfItem(stack.Item);
             int itemSection = PlaceOf(stack.Item).Section;
             if (autoName != 0 && itemSection >= 0 && await AutoNameChest(chests, stack.Item, maxStack, itemCategories, itemSection, autoName) is { } newName)
             {
@@ -4939,7 +4967,7 @@ public sealed class StreamlinedLogisticsMod : Mod
     // Auto-Name Chests (since 0.10.17, off by default): when no chest of this deposit named for the item has room for it (none is
     // named for it, or all those are full), the closest chest that still has its default name and a free slot is named for the
     // item's sub-category (Children) or its group (Parent), and the deposit goes on with that name. Returns the name, or null.
-    private async Task<string?> AutoNameChest(List<DepositChestState> chests, uint item, int maxStack, ulong itemCategories, int itemSection, int mode)
+    private async Task<string?> AutoNameChest(List<DepositChestState> chests, uint item, int maxStack, CategoryBits itemCategories, int itemSection, int mode)
     {
         if (_tree == null || itemSection >= _tree.Sections.Count)
         {
@@ -4965,9 +4993,12 @@ public sealed class StreamlinedLogisticsMod : Mod
         {
             return null;
         }
-        TreeSection section = _tree.Sections[itemSection];
-        // A sub-category Auto-Name leaves alone (since 1.5.2, Water by default) names the chest for its fallback or its group.
-        string name = mode == ChestRules.AutoNameParent ? section.Group : _tree.AutoNameFor(itemSection, _state.AutoNameChoices);
+        // A sub-category or group switched off on the Categories tab names no chest (since 1.7.2), and Ignore Built-In leaves only
+        // the player's own categories; a switched-off sub-category with a fallback that is on names it (Water: Potions).
+        if (_tree.AutoNameFor(itemSection, _state.AutoNameChoices, mode == ChestRules.AutoNameParent, _state.IgnoreBuiltIn) is not { } name)
+        {
+            return null;
+        }
         bool taken;
         try
         {
@@ -4992,7 +5023,7 @@ public sealed class StreamlinedLogisticsMod : Mod
 
     // The chest name that would take an item in a quick deposit: its sub-category in the tree ("Weapons", "Ores"), else its first
     // hand-made category; and whether a chest of these already has that name (so they are full).
-    private (string Name, bool Exists) ChestNameFor(int itemSection, ulong itemCategories, List<DepositChestState> chests)
+    private (string Name, bool Exists) ChestNameFor(int itemSection, CategoryBits itemCategories, List<DepositChestState> chests)
     {
         if (_tree != null && itemSection >= 0 && itemSection < _tree.Sections.Count)
         {
@@ -5001,10 +5032,10 @@ public sealed class StreamlinedLogisticsMod : Mod
         }
         if (_categories != null && itemCategories != 0)
         {
-            int category = BitOperations.TrailingZeroCount(itemCategories);
+            int category = (int)CategoryBits.TrailingZeroCount(itemCategories);
             if (category < _categories.Names.Count)
             {
-                ulong bit = 1UL << category;
+                CategoryBits bit = CategoryBits.One << category;
                 return (_categories.Names[category], chests.Exists(chest => (chest.NameCategories & bit) != 0));
             }
         }
@@ -5066,7 +5097,7 @@ public sealed class StreamlinedLogisticsMod : Mod
                     continue;
                 }
                 uint item = slot.Item.Value;
-                ulong itemCategories = CategoriesOfItem(item);
+                CategoryBits itemCategories = CategoriesOfItem(item);
                 int itemSection = PlaceOf(item).Section;
                 // Auto-Name Chests (since 0.10.19 for Re-Sort too): a stack in a chest that doesn't ask for it, with no chest named
                 // for it that has room, gets the closest default-named chest named for it (possibly its own chest).
@@ -5141,7 +5172,7 @@ public sealed class StreamlinedLogisticsMod : Mod
     // <left> are there: first the stacks of this item that are not full, wherever these chests have them, then the rest to a chest
     // named for the item's category, else to one that already holds the item. Returns how many moved.
     private async Task<int> DepositStack(EntityId holder, StackView stack, int left, List<DepositChestState> chests, Dictionary<uint, DepositChestState> chestsByEntity,
-        int maxStack, ulong itemCategories, int itemSection, string itemName, Dictionary<uint, Dictionary<string, long>> received)
+        int maxStack, CategoryBits itemCategories, int itemSection, string itemName, Dictionary<uint, Dictionary<string, long>> received)
     {
         int deposited = 0;
         if (!stack.IsGear && maxStack > 0)
@@ -5489,7 +5520,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         return chests;
     }
 
-    private static List<DepositCandidate> DepositCandidates(List<DepositChestState> chests, uint item, int maxStack, ulong itemCategories, int itemSection)
+    private static List<DepositCandidate> DepositCandidates(List<DepositChestState> chests, uint item, int maxStack, CategoryBits itemCategories, int itemSection)
     {
         var candidates = new List<DepositCandidate>(chests.Count);
         foreach (DepositChestState chest in chests)
@@ -6664,9 +6695,13 @@ public sealed class StreamlinedLogisticsMod : Mod
                                     bool on = autoName;
                                     Post(() => SetAutoName(key, on));
                                 }
-                                ui.Tooltip(autoName
-                                    ? $"Auto-Name Chests may name a chest \"{category.Name}\"."
-                                    : "Auto-Name Chests names the chest for the category it falls back to, or its group, instead.");
+                                ui.Tooltip(category.Depth == 0
+                                    ? (autoName
+                                        ? "Auto-Name Chests may name chests for this group's categories (Parent: for the group)."
+                                        : "Auto-Name Chests never names a chest for this group's items.")
+                                    : (autoName
+                                        ? $"Auto-Name Chests may name a chest \"{category.Name}\"."
+                                        : "Auto-Name Chests names no chest for it (a category it falls back to, like Potions for Water, still can)."));
                             }
                         }
                         else
@@ -6702,6 +6737,14 @@ public sealed class StreamlinedLogisticsMod : Mod
             Post(() => AddOwnCategory(name));
         }
         ui.Tooltip("Adds an empty category under Custom.\nSelect an item on the Items tab to put it in, or take it out.");
+        ui.SameLine();
+        bool ignoreBuiltIn = snapshot.IgnoreBuiltIn;
+        if (ui.Checkbox("Ignore Built-In", ref ignoreBuiltIn))
+        {
+            bool on = ignoreBuiltIn;
+            Post(() => SetIgnoreBuiltIn(on));
+        }
+        ui.Tooltip("Auto-Name Chests only names chests for your own categories.\nThe built-in ones (Gear, Consumables...) never name a chest; chests you name yourself still work.");
         if (own.Count == 0)
         {
             ui.TextDisabled("No categories of your own yet.");

@@ -1,3 +1,5 @@
+global using CategoryBits = System.UInt128;
+
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -15,8 +17,8 @@ namespace StreamlinedLogistics;
 /// </summary>
 public sealed class CategoryTable
 {
-    /// <summary>One bit per category.</summary>
-    public const int MaxCategories = 64;
+    /// <summary>One bit per category, in a <see cref="CategoryBits"/> (128 bits since 1.7.2; 64 before).</summary>
+    public const int MaxCategories = 128;
 
     private readonly record struct Entry(bool Removes, bool IsId, uint Id, string Pattern);
 
@@ -24,8 +26,8 @@ public sealed class CategoryTable
     private readonly List<List<string>> _words = new();
     private readonly List<List<Entry>> _entries = new();
     private readonly List<string> _groups = new();
-    private readonly Dictionary<string, ulong> _chestWords = new(StringComparer.Ordinal);
-    private ulong _restBits;
+    private readonly Dictionary<string, CategoryBits> _chestWords = new(StringComparer.Ordinal);
+    private CategoryBits _restBits;
 
     /// <summary>The categories' names, in the file's order. A category's bit is 1 shifted by its place here.</summary>
     public IReadOnlyList<string> Names => _names;
@@ -91,10 +93,10 @@ public sealed class CategoryTable
                 }
                 if (category.Value.TryGetProperty("rest", out JsonElement rest) && rest.ValueKind == JsonValueKind.True)
                 {
-                    table._restBits |= 1ul << table._names.Count;
+                    table._restBits |= CategoryBits.One << table._names.Count;
                 }
                 // A chest's name answers to the category's own name and to its words.
-                ulong bit = 1ul << table._names.Count;
+                CategoryBits bit = CategoryBits.One << table._names.Count;
                 foreach (string word in new List<string>(words) { category.Name.Trim().ToLowerInvariant() })
                 {
                     if (word.Length > 0)
@@ -111,7 +113,7 @@ public sealed class CategoryTable
                 table._entries.Add(entries);
             }
             // "Ore" works like "Ores", unless "ore" means something else on its own.
-            foreach (KeyValuePair<string, ulong> word in new List<KeyValuePair<string, ulong>>(table._chestWords))
+            foreach (KeyValuePair<string, CategoryBits> word in new List<KeyValuePair<string, CategoryBits>>(table._chestWords))
             {
                 if (word.Key.Length > 3 && word.Key.EndsWith('s'))
                 {
@@ -129,10 +131,10 @@ public sealed class CategoryTable
     }
 
     /// <summary>The categories an item is in, by its id and debug name, as bits; the "rest" categories when no category lists it.</summary>
-    public ulong BitsOf(uint itemId, string? debugName)
+    public CategoryBits BitsOf(uint itemId, string? debugName)
     {
         string name = debugName?.ToLowerInvariant() ?? "";
-        ulong bits = 0;
+        CategoryBits bits = 0;
         for (int category = 0; category < _entries.Count; category++)
         {
             bool isIn = false;
@@ -146,7 +148,7 @@ public sealed class CategoryTable
             }
             if (isIn)
             {
-                bits |= 1ul << category;
+                bits |= CategoryBits.One << category;
             }
         }
         return bits != 0 ? bits : _restBits;
@@ -196,13 +198,13 @@ public sealed class CategoryTable
     /// The categories a chest's name mentions, as bits (0: none). The name's words are its runs of letters and digits, without case:
     /// "Ores &amp; Gems" is Ores and Gems, "Ammo 2" is Ammo, "Ore" is Ores.
     /// </summary>
-    public ulong BitsOfChestName(string? chestName)
+    public CategoryBits BitsOfChestName(string? chestName)
     {
         if (string.IsNullOrEmpty(chestName))
         {
             return 0;
         }
-        ulong bits = 0;
+        CategoryBits bits = 0;
         int wordStart = -1;
         for (int position = 0; position <= chestName.Length; position++)
         {
@@ -217,7 +219,7 @@ public sealed class CategoryTable
             }
             if (wordStart >= 0)
             {
-                if (_chestWords.TryGetValue(chestName[wordStart..position].ToLowerInvariant(), out ulong wordBits))
+                if (_chestWords.TryGetValue(chestName[wordStart..position].ToLowerInvariant(), out CategoryBits wordBits))
                 {
                     bits |= wordBits;
                 }
@@ -228,16 +230,16 @@ public sealed class CategoryTable
     }
 
     /// <summary>The bits of the categories with these names (case ignored); names the file does not have are left out.</summary>
-    public ulong BitsOfNames(IEnumerable<string> names)
+    public CategoryBits BitsOfNames(IEnumerable<string> names)
     {
-        ulong bits = 0;
+        CategoryBits bits = 0;
         foreach (string name in names)
         {
             for (int category = 0; category < _names.Count; category++)
             {
                 if (string.Equals(_names[category], name, StringComparison.OrdinalIgnoreCase))
                 {
-                    bits |= 1ul << category;
+                    bits |= CategoryBits.One << category;
                 }
             }
         }
@@ -271,7 +273,7 @@ public sealed class CategoryTable
     /// <summary>True for a category marked "rest": it takes every item no category lists (Quick Deposit only).</summary>
     public bool IsRest(int category)
     {
-        return category >= 0 && category < MaxCategories && (_restBits & (1ul << category)) != 0;
+        return category >= 0 && category < MaxCategories && (_restBits & (CategoryBits.One << category)) != 0;
     }
 
     /// <summary>

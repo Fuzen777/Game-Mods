@@ -22,7 +22,7 @@ public readonly record struct ChestPosition(double X, double Y, double Z)
 public sealed record StackView(uint Holder, ulong Slot, uint Item, int Count, int Level, int Rarity, bool IsGear);
 
 /// <summary>One line of a list: every stack of one item, or one kind of gear at one level and rarity.</summary>
-public sealed record ItemRow(string Key, uint Item, string Name, long Total, int HolderCount, int Level, int Rarity, bool IsGear, bool IsFavorite, IReadOnlyList<StackView> Stacks, ulong Categories = 0, int Section = -1);
+public sealed record ItemRow(string Key, uint Item, string Name, long Total, int HolderCount, int Level, int Rarity, bool IsGear, bool IsFavorite, IReadOnlyList<StackView> Stacks, CategoryBits Categories = default, int Section = -1);
 
 /// <summary>What a deposit needs to know about one linked chest.</summary>
 public sealed record DepositChest(uint Entity, long HeldOfItem, int FreeSlots, double DistanceMeters);
@@ -251,6 +251,8 @@ public sealed class StoredState
     /// <summary>The sub-categories ("Consumables/Water") the player turned Auto-Name Chests on or off for (since 1.5.2); the others
     /// keep the tree's default (<see cref="CategoryTree.AutoNames"/>).</summary>
     public Dictionary<string, bool> AutoNameChoices { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>True when Auto-Name Chests names chests only for the player's own categories (since 1.7.2: Your Categories' Ignore Built-In).</summary>
+    public bool IgnoreBuiltIn { get; set; }
 }
 
 /// <summary>A rectangle in pixels, with its left and top edges inside and its right and bottom edges outside.</summary>
@@ -353,13 +355,13 @@ public static class ChestRules
     }
 
     /// <summary>The same, with each line's categories from <paramref name="categoriesOfItem"/> (bits of a <see cref="CategoryTable"/>).</summary>
-    public static IReadOnlyList<ItemRow> BuildRows(IEnumerable<StackView> stacks, Func<uint, string> nameOfItem, IReadOnlySet<uint> favorites, Func<uint, ulong>? categoriesOfItem)
+    public static IReadOnlyList<ItemRow> BuildRows(IEnumerable<StackView> stacks, Func<uint, string> nameOfItem, IReadOnlySet<uint> favorites, Func<uint, CategoryBits>? categoriesOfItem)
     {
         return BuildRows(stacks, nameOfItem, new FavoriteSet(favorites, Array.Empty<ulong>()), categoriesOfItem);
     }
 
     /// <summary>The same, with gear favorites told apart by rarity.</summary>
-    public static IReadOnlyList<ItemRow> BuildRows(IEnumerable<StackView> stacks, Func<uint, string> nameOfItem, FavoriteSet favorites, Func<uint, ulong>? categoriesOfItem = null)
+    public static IReadOnlyList<ItemRow> BuildRows(IEnumerable<StackView> stacks, Func<uint, string> nameOfItem, FavoriteSet favorites, Func<uint, CategoryBits>? categoriesOfItem = null)
     {
         var stacksByKey = new Dictionary<string, List<StackView>>(StringComparer.Ordinal);
         foreach (StackView stack in stacks)
@@ -389,7 +391,7 @@ public static class ChestRules
                 holders.Add(stack.Holder);
             }
             rows.Add(new ItemRow(entry.Key, first.Item, nameOfItem(first.Item), total, holders.Count, first.Level, first.Rarity, first.IsGear, favorites.Contains(first.Item, first.Rarity, first.IsGear), entry.Value,
-                categoriesOfItem?.Invoke(first.Item) ?? 0));
+                categoriesOfItem?.Invoke(first.Item) ?? CategoryBits.Zero));
         }
         rows.Sort(CompareRows);
         return rows;
@@ -629,9 +631,9 @@ public static class ChestRules
     public const string UncategorizedTitle = "Other";
 
     /// <summary>The place of an item's category in the category file (its first one when it is in several), or -1 when it is in none.</summary>
-    public static int FirstCategory(ulong categories)
+    public static int FirstCategory(CategoryBits categories)
     {
-        return categories == 0 ? -1 : BitOperations.TrailingZeroCount(categories);
+        return categories == CategoryBits.Zero ? -1 : (int)CategoryBits.TrailingZeroCount(categories);
     }
 
     /// <summary>
@@ -693,9 +695,9 @@ public static class ChestRules
     /// True for an item that the hidden categories leave out of the list: it is in at least one category and every one of them is hidden.
     /// An item in no category at all is never hidden.
     /// </summary>
-    public static bool IsHiddenByCategory(ulong itemCategories, ulong hiddenCategories)
+    public static bool IsHiddenByCategory(CategoryBits itemCategories, CategoryBits hiddenCategories)
     {
-        return itemCategories != 0 && (itemCategories & ~hiddenCategories) == 0;
+        return itemCategories != CategoryBits.Zero && (itemCategories & ~hiddenCategories) == CategoryBits.Zero;
     }
 
     // The stack a used item comes from: the smallest one, so that a slot is freed soonest.
@@ -1523,6 +1525,10 @@ public static class ChestRules
             ["windowHeight"] = state.WindowHeight,
             ["storageShare"] = state.StorageShare,
         };
+        if (state.IgnoreBuiltIn)
+        {
+            document["ignoreBuiltIn"] = true;
+        }
         if (state.HiddenCategoriesChosen)
         {
             var hidden = new List<string>(state.HiddenCategories);
@@ -1607,6 +1613,7 @@ public static class ChestRules
             state.IncludeHotbar = root.TryGetProperty("includeHotbar", out JsonElement includeHotbar) ? includeHotbar.ValueKind == JsonValueKind.True : state.IncludeHotbar;
             state.Ungrouped = root.TryGetProperty("ungrouped", out JsonElement ungrouped) && ungrouped.ValueKind == JsonValueKind.True;
             state.SidebarHidden = root.TryGetProperty("sidebarHidden", out JsonElement sidebarHidden) && sidebarHidden.ValueKind == JsonValueKind.True;
+            state.IgnoreBuiltIn = root.TryGetProperty("ignoreBuiltIn", out JsonElement ignoreBuiltIn) && ignoreBuiltIn.ValueKind == JsonValueKind.True;
             state.WindowWidth = PositiveFloat(root, "windowWidth", 0);
             state.WindowHeight = PositiveFloat(root, "windowHeight", 0);
             state.StorageShare = ClampStorageShare(PositiveFloat(root, "storageShare", DefaultStorageShare));

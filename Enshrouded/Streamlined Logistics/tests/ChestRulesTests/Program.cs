@@ -637,6 +637,25 @@ Check(ownTree.SectionsOfChestName("Boss Loot").SetEquals(new[] { OwnSection("Cus
     && ownTree.ChestNameChoices().Contains("Swords"), "a chest can be named for an own category or the Custom group");
 Check(ownTree.Place(103, 0, null).Section == OwnSection("Placeables/Stations") && ownTree.IsHidden(OwnSection("Materials/Ores"), hiddenKeys) && !ownTree.IsHidden(OwnSection("Custom/Boss Loot"), hiddenKeys),
     "table items keep their place after the sort; own categories are not hidden with Materials");
+// 1.7.2: Ignore Built-In keeps Auto-Name to the player's own categories; Parent uses their group only when it is one of the player's own.
+var ownNoChoices = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+Check(ownTree.IsOwn(OwnSection("Custom/Boss Loot")) && ownTree.IsOwn(OwnSection("Gear/Swords")) && !ownTree.IsOwn(OwnSection("Gear/Weapons"))
+    && ownTree.IsBuiltInGroup("Gear") && ownTree.IsBuiltInGroup("Materials") && !ownTree.IsBuiltInGroup(CategoryTree.CustomGroup),
+    "own sub-categories and built-in groups are told apart");
+Check(ownTree.AutoNameFor(OwnSection("Custom/Boss Loot"), ownNoChoices, false, true) == "Boss Loot" && ownTree.AutoNameFor(OwnSection("Custom/Boss Loot"), ownNoChoices, true, true) == "Custom"
+    && ownTree.AutoNameFor(OwnSection("Gear/Swords"), ownNoChoices, true, true) == "Swords" && ownTree.AutoNameFor(OwnSection("Gear/Weapons"), ownNoChoices, false, true) == null
+    && ownTree.AutoNameFor(OwnSection("Gear/Weapons"), ownNoChoices, false, false) == "Weapons",
+    "Ignore Built-In: own categories name chests (Parent: an own group, else the category), built-in ones don't");
+
+// 1.7.2: 128 categories, one bit each (64 before).
+var manyCategories = new System.Text.StringBuilder("{\"categories\": {");
+for (int index = 0; index < 140; index++) manyCategories.Append(System.Globalization.CultureInfo.InvariantCulture, $"\"Cat{index}\": {{\"items\": [\"Item_{index}\"]}},");
+manyCategories.Append("}}");
+Check(CategoryTable.TryParse(manyCategories.ToString(), out CategoryTable manyTable, out string manyError) && manyTable.Names.Count == CategoryTable.MaxCategories && CategoryTable.MaxCategories == 128,
+    "a file with 140 categories reads the first 128: " + manyError);
+Check(manyTable.BitsOf(1, "Item_100") == (CategoryBits.One << 100) && ChestRules.FirstCategory(manyTable.BitsOf(1, "Item_127")) == 127 && manyTable.BitsOf(1, "Item_130") == 0
+    && manyTable.BitsOfChestName("Cat90") == (CategoryBits.One << 90) && ChestRules.IsHiddenByCategory(CategoryBits.One << 70, manyTable.BitsOfNames(new[] { "Cat70" })),
+    "categories past the 64th get their own bit, for items, chest names and hiding");
 
 // Editing the category file from the window (1.2.6): everything else in the file stays, in its order.
 const string editText = """
@@ -710,17 +729,33 @@ Check(potionsRanks[potions] == CategoryTree.SectionNameRank && potionsRanks[wate
 Check(slotTree.FallbackOf(water) == potions && slotTree.FallbackOf(potions) == -1, "only the table's fallbacks of sections it has are kept");
 var noChoices = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 Check(!slotTree.AutoNames(water, noChoices) && slotTree.AutoNames(potions, noChoices)
-    && slotTree.AutoNameFor(water, noChoices) == "Potions" && slotTree.AutoNameFor(potions, noChoices) == "Potions",
+    && slotTree.AutoNameFor(water, noChoices, false, false) == "Potions" && slotTree.AutoNameFor(potions, noChoices, false, false) == "Potions",
     "Auto-Name leaves Water alone by default and names the chest for its fallback");
-Check(slotTree.AutoNameFor(water, new Dictionary<string, bool> { ["Consumables/Water"] = true }) == "Water"
-    && slotTree.AutoNameFor(water, new Dictionary<string, bool> { ["Consumables/Potions"] = false }) == "Consumables"
-    && slotTree.AutoNameFor(SlotSection("Gear/Rings"), new Dictionary<string, bool> { ["Gear/Rings"] = false }) == "Gear",
-    "turned on, Water names its own chest; with its fallback off too, or with no fallback, the group's name");
+Check(slotTree.AutoNameFor(water, new Dictionary<string, bool> { ["Consumables/Water"] = true }, false, false) == "Water"
+    && slotTree.AutoNameFor(water, new Dictionary<string, bool> { ["Consumables/Potions"] = false }, false, false) == null
+    && slotTree.AutoNameFor(SlotSection("Gear/Rings"), new Dictionary<string, bool> { ["Gear/Rings"] = false }, false, false) == null,
+    "turned on, Water names its own chest; with its fallback off too, or with no fallback, no chest is named (1.7.2: no group name)");
+// 1.7.2: Parent mode honours the switches, and a group can be switched off as a whole.
+int rings = SlotSection("Gear/Rings");
+Check(slotTree.AutoNameFor(rings, noChoices, true, false) == "Gear" && slotTree.AutoNameFor(water, noChoices, true, false) == "Consumables"
+    && slotTree.AutoNameFor(rings, new Dictionary<string, bool> { ["Gear/Rings"] = false }, true, false) == null
+    && slotTree.AutoNameFor(water, new Dictionary<string, bool> { ["Consumables/Potions"] = false }, true, false) == null,
+    "Parent names the group, unless the sub-category (and its fallback) is switched off");
+var gearOff = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase) { ["Gear"] = false };
+Check(slotTree.AutoNameFor(rings, gearOff, false, false) == null && slotTree.AutoNameFor(rings, gearOff, true, false) == null
+    && slotTree.AutoNameFor(potions, gearOff, false, false) == "Potions" && !CategoryTree.GroupAutoNames("gear", gearOff) && CategoryTree.GroupAutoNames("Consumables", gearOff),
+    "a group switched off names no chest for its items in either mode; other groups are untouched");
+Check(slotTree.AutoNameFor(potions, noChoices, false, true) == null && slotTree.AutoNameFor(potions, noChoices, true, true) == null && !slotTree.IsOwn(potions),
+    "Ignore Built-In: the table's sub-categories name no chest");
 var autoNameState = new StoredState();
 autoNameState.AutoNameChoices["Consumables/Water"] = true;
 autoNameState.AutoNameChoices["Gear/Rings"] = false;
-Check(ChestRules.TryParse(ChestRules.Serialize(autoNameState), out StoredState autoNameBack, out _) && autoNameBack.AutoNameChoices.Count == 2
-    && autoNameBack.AutoNameChoices["consumables/water"] && !autoNameBack.AutoNameChoices["Gear/Rings"], "the Auto-Name choices are kept in the state file");
+autoNameState.AutoNameChoices["Gear"] = false;
+autoNameState.IgnoreBuiltIn = true;
+Check(ChestRules.TryParse(ChestRules.Serialize(autoNameState), out StoredState autoNameBack, out _) && autoNameBack.AutoNameChoices.Count == 3
+    && autoNameBack.AutoNameChoices["consumables/water"] && !autoNameBack.AutoNameChoices["Gear/Rings"] && !autoNameBack.AutoNameChoices["gear"] && autoNameBack.IgnoreBuiltIn,
+    "the Auto-Name choices, group ones and Ignore Built-In are kept in the state file");
+Check(ChestRules.TryParse(ChestRules.Serialize(new StoredState()), out StoredState plainBack, out _) && !plainBack.IgnoreBuiltIn, "Ignore Built-In is off by default");
 
 // 1.5.9: Potions & General Consumables is split into Potions and Utility; the old name and saved keys keep working.
 Dictionary<int, int> formerRanks = slotTree.SectionRanksOfChestName(" potions &  general consumables ");
@@ -731,7 +766,7 @@ Check(!slotTree.SectionRanksOfChestName("Potions").ContainsKey(utility) && !slot
     && slotTree.SectionRanksOfChestName("Utility")[utility] == CategoryTree.SectionNameRank && !slotTree.SectionRanksOfChestName("Utility").ContainsKey(water),
     "a Potions chest and a Utility chest each take their own; water falls back to Potions only");
 Check(!slotTree.ChestNameChoices().Contains("Potions & General Consumables") && slotTree.ChestNameChoices().Contains("Utility")
-    && slotTree.AutoNameFor(utility, noChoices) == "Utility", "Auto-Name and the name list use the new names");
+    && slotTree.AutoNameFor(utility, noChoices, false, false) == "Utility", "Auto-Name and the name list use the new names");
 Check(slotTree.Place(910, 0, "Consumables", 0, "Consumable_Potion_New").Section == potions
     && slotTree.Place(911, 0, "Consumables", 0, "Consumable_Bandage_New").Section == utility,
     "a consumable the table does not know: a potion by its name, else utility");

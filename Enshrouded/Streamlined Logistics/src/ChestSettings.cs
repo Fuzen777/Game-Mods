@@ -93,7 +93,7 @@ public sealed class ChestSettings
     public int StationDepositSeconds { get; set; } = ChestRules.DefaultStationDepositSeconds;
 
     [ConfigKey("autoNameChests")]
-    [Comment("Auto-Name Chests. 0 Off. 1 Children: when Quick Deposit or Re-Sort finds no chest named for an item with room, the closest linked chest that still has its default name (and a free slot) is named for the item's sub-category (\"Weapons\"). 2 Parent: named for its group (\"Gear\").")]
+    [Comment("Auto-Name Chests. 0 Off. 1 Children: when Quick Deposit or Re-Sort finds no chest named for an item with room, the closest linked chest that still has its default name (and a free slot) is named for the item's sub-category (\"Weapons\"). 2 Parent: named for its group (\"Gear\"). A sub-category or group switched off in the Categories tab's Auto-Name column names no chest, and Ignore Built-In leaves only your own categories.")]
     [Range(0, 2)]
     public int AutoNameChests { get; set; }
 
