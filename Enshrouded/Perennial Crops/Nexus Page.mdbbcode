@@ -40,6 +40,8 @@ Every planted crop keeps producing after you harvest it, the way bananas, coconu
   - **Replant** - it’s used up, and one of its seedlings gets planted in its spot for you, from your backpack, then your linked chests (Streamlined Logistics), then the base’s storage. No seedling left : the spot stays empty.
   - **Off** - it’s used up, as in vanilla.
 - Area Harvest, Hit Plants and Fell Trees work in every mode, and the game’s own perennials always regrow.
+- Some crops (rooibos, sugar cane, berry bush, nettle…) can be harvested before they’re fully grown. In Regrow and Replant, that early harvest just gives you its small yield and the plant keeps growing ; in Off it’s used up, as in vanilla. Hazelnut, coffee and the steppes bush still don’t survive it.
+- **Unripe Warning** (every mode, on by default) - harvesting a crop you planted before it’s fully grown is refused once with a warning. Harvest again within a few seconds to go ahead anyway.
 - **Seedling Warning** (Replant only, on by default) - if you don’t have enough seedlings to replant everything a harvest would take, the first harvest is refused with a warning. Harvest again within a few seconds to go ahead anyway.
 - **Hold to Harvest Once** (Regrow and Replant, on by default) - hold Interact (E, or Y on a controller) on a ripe crop to harvest it one last time, along with the crops Area Harvest takes with it. In Regrow they are removed instead of regrowing; in Replant they aren’t replanted. A quick press still harvests as usual.
 - **Hide While Regrowing** (on by default) - a harvested crop shows no produce until it has some again, so you can tell which ones are ready.

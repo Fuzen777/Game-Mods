@@ -1,6 +1,14 @@
 ---
 lintDisable: [ MD041 ]
 ---
+## 1.9.0
+
+```
+Early Harvest - rooibos, sugar cane, nettle, plant fibre, berry bush, cattails, reed, algae, ginger, daylily, papyrus, shiitake and taro can be harvested before they're fully grown. In Regrow and Replant, that early harvest now gives its small yield and the plant keeps growing; in Replant it's replanted after its ripe harvest as usual. In Off it's used up, as in the game. Hazelnut, coffee and the steppes bush are still destroyed by an early harvest.
+Unripe Warning - new setting, on by default, in every mode. Harvesting a planted crop by hand before it's fully grown shows a warning first; harvest it again within Confirm Window to go ahead.
+Not Tested In Game Yet - these changes haven't been tested in game yet, so please report anything odd.
+```
+
 ## 1.8.0
 
 ```

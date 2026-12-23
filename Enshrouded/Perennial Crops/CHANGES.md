@@ -504,3 +504,7 @@ Fuzen 23 Dec 2026: an early harvest should keep the crop in Replant mode too ("u
 - Joined players and dedicated servers: the check runs on the server and shows the notice to the looter with `Notices.Show`, as the Seedling Warning does; no notice possible means no refusal.
 - Tests: the early stages are among the unripe ones, hazelnut's and the steppes bush's growing stages are too, no ripe or hit stage, no tomato growing stage.
 - **Known**: in Regrow and Replant an emptied early stage that is looted again warns again (its inventory state isn't read). Not seen in game yet.
+
+## 1.9.0
+
+Nexus upload of 1.8.2 (same code), packaged 24 Dec 2026 at Fuzen's request. The 1.8.1 and 1.8.2 changelog entries are merged into one 1.9.0 entry in kiln.mod.json and Changelog.mdbbcode, which says the changes haven't been tested in game yet. Nexus page: new Unripe Warning line, and a line on early harvests (kept in Regrow and Replant, used up in Off; hazelnut, coffee and the steppes bush still destroyed). Not seen in game yet.
