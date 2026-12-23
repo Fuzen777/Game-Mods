@@ -182,6 +182,17 @@ Check(gamePerennials.All(name => plan.PerennialStages.Contains(name) && plan.Ref
     "the game's perennials: still taken by area harvest, regrowth time set while playing");
 Check(ItemsOf(gamePerennials[0]).Count == 0, "coffee: its produce untouched");
 
+// 1.8.1: growing stages that already offer the ripe harvest keep the crop growing when looted (a Rooibos harvested early was destroyed).
+var early = new HashSet<string>(plan.EarlyStages, StringComparer.Ordinal);
+Console.WriteLine($"early harvest stages: {early.Count}: {string.Join(", ", early.OrderBy(n => n))}");
+Check(early.Contains("T3_Plant_Growth_Rooibos_Seedling_1_harvest") && early.Contains("T3_Plant_Growth_SugarCane_Seedling_1_harvest")
+    && early.Contains("T2_Plant_Growth_Nettle_Seedling_1_harvest"), "rooibos, sugar cane and nettle's early harvest stages found");
+Check(!early.Overlaps(plan.PerennialStages) && !early.Any(n => n.Contains("PlayerPlanted", StringComparison.OrdinalIgnoreCase) || n.Contains("InstantLoot", StringComparison.Ordinal)),
+    "no ripe stage, and none of the game's perennials, among them");
+Check(!early.Contains("T1_Plant_Growth_Tomato_Seedling_1"), "an ordinary growing stage (tomato, dig-up verb) is left alone");
+TemplatePatch rooibosEarly = plan.Patches.Single(p => p.TemplateName == "T3_Plant_Growth_Rooibos_Seedling_1_harvest");
+Check(rooibosEarly.RemoveComponents.SequenceEqual(new[] { "DestroyOnLoot" }) && rooibosEarly.CopyComponents.Count == 0 && rooibosEarly.Set.Count == 0,
+    "rooibos's early stage only loses DestroyOnLoot");
 // Growth: strawberry has three stages of factor 1, so 600 s is 200 s per stage, with no random stretch.
 TemplatePatch strawberry = plan.Patches.Single(p => p.TemplateName == "T2_Plant_Growth_Strawberry");
 Check(Equals(strawberry.Set.GetValueOrDefault("Growth.minDuration.value"), 200_000_000_000L), "strawberry: 200 s per stage");

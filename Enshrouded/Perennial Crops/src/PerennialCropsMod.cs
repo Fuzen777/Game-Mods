@@ -67,6 +67,8 @@ public sealed partial class PerennialCropsMod : Mod
     private int _hitLines;
     private int _hitFailLines;
     private HashSet<string> _madeStages = new HashSet<string>(StringComparer.Ordinal);
+    // 1.8.1: growing stages with an early harvest that no longer destroys them (removed after a loot outside Regrow mode, and wild ones).
+    private HashSet<string> _earlyStages = new HashSet<string>(StringComparer.Ordinal);
     private bool? _cropsReady;
     private bool _cropsMissingLogged;
     // Plants of a ripe stage this mod made perennial that something looted (by hand, another mod's injected loot, an auto loot): asked each step
@@ -165,6 +167,7 @@ public sealed partial class PerennialCropsMod : Mod
         File.WriteAllText(planPath, JsonSerializer.Serialize(new PlanRecord(Copy(settings), items, plan.PerennialStages)
         {
             MadePerennialStages = new List<string>(plan.MadePerennialStages),
+            EarlyStages = new List<string>(plan.EarlyStages),
             OwnVerbs = new Dictionary<string, uint>(plan.OwnVerbs, StringComparer.Ordinal),
             HitRoots = new Dictionary<string, string>(plan.HitRoots, StringComparer.Ordinal),
             HitStages = new Dictionary<string, bool>(plan.HitStages, StringComparer.Ordinal),
@@ -215,6 +218,7 @@ public sealed partial class PerennialCropsMod : Mod
         _bootCrops = plan.Settings;
         _perennialStages = new HashSet<string>(plan.PerennialStages ?? new List<string>(), StringComparer.Ordinal);
         _madeStages = new HashSet<string>(plan.MadePerennialStages ?? new List<string>(), StringComparer.Ordinal);
+        _earlyStages = new HashSet<string>(plan.EarlyStages ?? new List<string>(), StringComparer.Ordinal);
         _ownVerbs = new Dictionary<string, uint>(plan.OwnVerbs ?? new Dictionary<string, uint>(), StringComparer.Ordinal);
         _hitRoots = new Dictionary<string, string>(plan.HitRoots ?? new Dictionary<string, string>(), StringComparer.Ordinal);
         _hitStages = new Dictionary<string, bool>(plan.HitStages ?? new Dictionary<string, bool>(), StringComparer.Ordinal);
@@ -730,7 +734,7 @@ public sealed partial class PerennialCropsMod : Mod
     /// <summary>Starts watching a looted entity when its template is a ripe stage this mod made perennial (true when it is watched).</summary>
     private bool WatchWild(EntityId entity, string via, bool accepted, bool removePlanted = false)
     {
-        if (entity.Value == 0 || _madeStages.Count == 0)
+        if (entity.Value == 0 || _madeStages.Count == 0 && _earlyStages.Count == 0)
         {
             return false;
         }
@@ -748,7 +752,7 @@ public sealed partial class PerennialCropsMod : Mod
             return false;
         }
         string? template = Spawn.Inspect(entity)?.TemplateName;
-        if (template == null || !_madeStages.Contains(template))
+        if (template == null || !_madeStages.Contains(template) && !_earlyStages.Contains(template))
         {
             return false;
         }
@@ -1875,6 +1879,9 @@ public sealed partial class PerennialCropsMod : Mod
 
         /// <summary>The ripe stages this mod made perennial, which wild plants may share (null in a plan from 1.2.0 or older).</summary>
         public List<string>? MadePerennialStages { get; init; }
+
+        /// <summary>1.8.1: growing stages whose early harvest no longer destroys them (null in an older plan).</summary>
+        public List<string>? EarlyStages { get; init; }
 
         /// <summary>With Crops Regrow off: each growth root's seedling item, for Auto Replant (null in a plan from 1.4.0 or older).</summary>
         public Dictionary<string, string>? Seedlings { get; init; }

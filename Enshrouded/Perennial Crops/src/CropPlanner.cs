@@ -65,6 +65,10 @@ public sealed class CropPlan
     /// too (a `Scatter_Loot_*` cattail): the running mod removes a wild one when it is looted, as the game's DestroyOnLoot did.</summary>
     public List<string> MadePerennialStages { get; } = new List<string>();
 
+    /// <summary>1.8.1: growing stages of the crops made perennial that offer an early harvest, by template name: no longer destroyed when looted
+    /// (outside Regrow mode, and for wild plants, the running mod removes them after the loot).</summary>
+    public List<string> EarlyStages { get; } = new List<string>();
+
     /// <summary>The interaction verb each made perennial stage had before the copy from the hazelnut bush (template name to the verb's id). The
     /// hazelnut's verb is the planted perennials' Repot; the running mod puts the crop's own verb back on wild plants of those stages.</summary>
     public SortedDictionary<string, uint> OwnVerbs { get; } = new SortedDictionary<string, uint>(StringComparer.Ordinal);
@@ -356,6 +360,7 @@ public static class CropPlanner
             plan.PerennialStages.Add(stageName);
             plan.MadePerennialStages.Add(stageName);
             plan.RefillWaits.Add(new RefillWait(stage.ResourceId, stageName, null));
+            AddEarlyStages(plan, read, rootName, levels, finalLevel, patchedStages);
             // A stage with no offer of its own (cabbage: hit for its drops) gets the one-shot crops' harvest verb.
             uint ownVerb = VerbOf(stage.Value) is uint verb && verb != 0 ? verb : HarvestVerb;
             if (ownVerb != VerbOf(hazelnut.Value))
@@ -385,6 +390,41 @@ public static class CropPlanner
         }
         plan.Report.Add($"auto replant: {plan.Seedlings.Count} of {plan.GrowthRoots} planted growth roots have a seedling item");
         return plan;
+    }
+
+    /// <summary>The destroy parts taken off a growing stage that offers an early harvest (its empty-inventory parts stay).</summary>
+    public static readonly string[] EarlyDestroyParts = { "DestroyOnLoot", "DestroyOnLootActivated", "DestroyEntityOnLoot" };
+
+    /// <summary>
+    /// 1.8.1: the growing stages of a crop made perennial that already offer the ripe harvest (Rooibos, Sugar Cane, Nettle, Plant Fibre, Berry
+    /// Bush, Cattails, Reed, Taro...). Looting one gave its small early yield and destroyed the crop, so it never reached its regrowing ripe stage.
+    /// Their destroy parts are removed: the crop keeps growing. Outside Regrow mode the running mod removes a looted planted one as before, and a
+    /// looted wild one in every mode, as it does for the ripe stages it made perennial.
+    /// </summary>
+    private static void AddEarlyStages(CropPlan plan, Func<string, GameRecord?> read, string rootName, JsonElement levels, JsonElement finalLevel,
+        HashSet<Guid> patchedStages)
+    {
+        Guid? ripeGuid = Reference(finalLevel, "upgradeEntity");
+        foreach (JsonElement level in levels.EnumerateArray())
+        {
+            Guid? guid = Reference(level, "upgradeEntity");
+            if (guid == null || guid == ripeGuid)
+            {
+                continue;
+            }
+            GameRecord? stage = read($"resource:{guid.Value:D}/{TemplateType}/0");
+            if (stage == null || Component(stage.Value, "DestroyOnLoot") == null || VerbOf(stage.Value) != HarvestVerb
+                || !patchedStages.Add(stage.ResourceId))
+            {
+                continue;
+            }
+            string name = stage.Value.TryGetProperty("name", out JsonElement n) ? n.GetString() ?? guid.ToString()! : guid.ToString()!;
+            var patch = new TemplatePatch(KeyFor("early", name), stage.ResourceId, name);
+            patch.RemoveComponents.AddRange(EarlyDestroyParts.Where(part => Component(stage.Value, part) != null));
+            plan.Patches.Add(patch);
+            plan.EarlyStages.Add(name);
+            plan.Report.Add($"PLANT {rootName}: early harvest at {name} keeps the crop growing (Regrow mode)");
+        }
     }
 
     /// <summary>A ripe stage a harvesting hit takes: one of the game's resource nodes (MiningNode) that is not gathered by hand with E. The game's

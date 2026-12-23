@@ -482,3 +482,14 @@ Fuzen 19 Dec 2026: in Regrow mode, holding harvest on a regrowing crop should ha
 ## 1.8.0
 
 Nexus upload of 1.7.6 (same code), packaged 19 Dec 2026 after Fuzen tested 1.7.1 to 1.7.6 in game. The 1.7.1-1.7.6 changelog entries are merged into one 1.8.0 entry in kiln.mod.json and Changelog.mdbbcode.
+
+## 1.8.1 (not uploaded)
+
+User report, 23 Dec 2026: "Rooibos doesn't regrow - harvests once and is gone."
+
+- **Cause**: Rooibos's growth root (`T3_Plant_Growth_Rooibos`) has 3 levels, and level 2 (`T3_Plant_Growth_Rooibos_Seedling_1_harvest`, 3.2 m) already offers the ripe harvest verb (`HarvestVerb` 1577711826), with 1 Rooibos and `DestroyOnLoot`. The planner only changes the last level (`Rooibos_Seedling_2_harvest`, made perennial as before), so a press of E at level 2 looted it, the game destroyed the stage and the growth program then removed the root. Ordinary growing stages (tomato) offer the dig-up verb (2247557214) instead.
+- **Fix** (`CropPlanner.AddEarlyStages`, called for each crop made perennial): every non-final level whose stage has `DestroyOnLoot` and the harvest verb loses `DestroyOnLoot` (and `DestroyOnLootActivated` / `DestroyEntityOnLoot` if present), patch key `early-<stage>`. Found by data: 28 stages of 13 crops in build 26430625 (rooibos, sugar cane, nettle, plant fibre, berry bush, cattails, reed, algae, ginger, daylily, papyrus, shiitake, taro), 20 of them `Scatter_Loot_` templates wild plants share. None of the game's perennials (their `InstantLoot` middle stages) or hit plants.
+- **Regrow mode only**: the plan's new `EarlyStages` (plan.json `EarlyStages`) join the wild-plant watch (`WatchWild`), so outside Regrow a looted planted one is removed by `RemoveHarvested` (stage destroyed; `AskRipe` needs the last stage, so the root is left to the growth program, which removes a root whose stage is gone, docs/re/spawn.md), and a looted wild one is removed in every mode, as for the ripe stages made perennial. Replant does not replant an early harvest (as before: `WatchReplant` only follows ripe stages).
+- 103 boot templates become 131. Tests: rooibos, sugar cane and nettle found, no ripe stage or game perennial among them, tomato's growing stage left alone, rooibos's early stage only loses `DestroyOnLoot`.
+- **Known**: in Regrow mode an emptied early stage stays until the crop grows on; whether it still shows Harvest with nothing in it isn't seen yet. Stages are not saved, so after a reload the stage is spawned again with its early yield.
+- Not seen in game yet.
