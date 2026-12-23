@@ -54,6 +54,10 @@ public sealed partial class PerennialCropsMod
     private bool _cropWatchFailed;
     // Seedling Warning: (player, crop) the player was warned about, until when a second harvest goes ahead.
     private readonly Dictionary<ulong, long> _confirmUntil = new Dictionary<ulong, long>();
+    // Unripe Warning (1.8.2): the same, kept apart so one warning's confirm never lets the other through. A growing stage is a new entity at each
+    // stage, so a crop that ripens between the presses meets the ripe rules.
+    private readonly Dictionary<ulong, long> _unripeConfirmUntil = new Dictionary<ulong, long>();
+    private int _unripeLines;
     // Seedling checks waiting for Streamlined Logistics' count, by request id.
     private readonly Dictionary<string, SeedlingCheck> _seedlingChecks = new Dictionary<string, SeedlingCheck>(StringComparer.Ordinal);
     // Crops the mod harvests again for the player after a check found enough seedlings: their injected loot counts as the player's hand harvest.
@@ -412,6 +416,87 @@ public sealed partial class PerennialCropsMod
         return true;
     }
 
+    /// <summary>
+    /// Unripe Warning (1.8.2), at a player's own harvest (Pre, before it happens), in every Mode: true when the harvest is refused once because
+    /// it is a planted crop's growing stage that offers the ripe harvest (rooibos, sugar cane, berry bush; the plan's UnripeStages). A warning
+    /// shows, and the same stage harvested again within Confirm Window goes ahead. Wild plants, ripe stages and growing stages that offer dig-up
+    /// are left alone. Area harvest never sends a growing stage, and injected loots (Kiln Auto Loot, our own area harvest) never come here.
+    /// </summary>
+    private bool HoldsUnripe(LootEvent e)
+    {
+        HarvestSettings? settings = _harvest?.Value;
+        if (settings == null || !settings.UnripeWarning || _unripeStages.Count == 0 || e.Host.Value == 0
+            || !Capabilities.Is(CropsCapability) || !Capabilities.Is(NoticesCapability))
+        {
+            return false;
+        }
+        if (Spawn.Inspect(e.Host)?.TemplateName is not string template || !_unripeStages.Contains(template))
+        {
+            return false;
+        }
+        long now = Environment.TickCount64;
+        ulong key = ConfirmKey(e.Guest, e.Host);
+        if (_unripeConfirmUntil.Remove(key, out long until) && now <= until)
+        {
+            // The second harvest within the window: go ahead.
+            return false;
+        }
+        CropResult crop;
+        try
+        {
+            crop = Crops.Of(e.Host);
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+        {
+            return false;
+        }
+        // A planted crop's growing stage only: a wild plant of the same template has no root.
+        if (crop.Part != CropPart.Stage || crop.IsLastStage || crop.Crop.Value == 0)
+        {
+            return false;
+        }
+        bool canShow;
+        try
+        {
+            canShow = Notices.CanShow(e.Guest);
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException)
+        {
+            canShow = false;
+        }
+        if (!canShow)
+        {
+            // Never refuse a harvest the player can't be told about.
+            return false;
+        }
+        int seconds = Math.Clamp(settings.ConfirmSeconds, HarvestSettings.MinConfirmSeconds, HarvestSettings.MaxConfirmSeconds);
+        _unripeConfirmUntil[key] = now + seconds * 1000L;
+        try
+        {
+            NoticeResult shown = Notices.Show(e.Guest, "Not Fully Grown, Press Again to Harvest", ToastKind.Warning, seconds);
+            if (!shown.Ok)
+            {
+                Log.Info($"unripe warning for player {e.Guest.Value} not shown: {shown.Reason}");
+            }
+        }
+        catch (Exception error) when (error is KilnUnavailableException || error is InvalidOperationException || error is ArgumentException)
+        {
+            // Not told, but the window is open: the next harvest goes ahead.
+            Log.Warn($"unripe warning could not be shown: {error.Message}");
+        }
+        string line = $"unripe warning: player {e.Guest.Value} harvested {template} (entity {e.Host.Value}, stage {crop.StageLevel} of {crop.CropTemplateName}) "
+            + $"before it is fully grown; refused until confirmed ({_crops?.Value.Mode} mode)";
+        if (_unripeLines++ < ReplantInfoLines)
+        {
+            Log.Info(line);
+        }
+        else
+        {
+            Log.Debug(line);
+        }
+        return true;
+    }
+
     /// <summary>The ripe planted crops an area harvest from this one would send (none when it would not run).</summary>
     private IEnumerable<EntityId> AreaHarvestTargets(EntityId trigger, HarvestSettings settings)
     {
@@ -489,11 +574,14 @@ public sealed partial class PerennialCropsMod
                 }
             }
         }
-        if (_confirmUntil.Count > 64)
+        foreach (Dictionary<ulong, long> confirms in new[] { _confirmUntil, _unripeConfirmUntil })
         {
-            foreach (ulong key in _confirmUntil.Where(entry => entry.Value < now).Select(entry => entry.Key).ToList())
+            if (confirms.Count > 64)
             {
-                _confirmUntil.Remove(key);
+                foreach (ulong key in confirms.Where(entry => entry.Value < now).Select(entry => entry.Key).ToList())
+                {
+                    confirms.Remove(key);
+                }
             }
         }
         if (_reinjected.Count > 0)

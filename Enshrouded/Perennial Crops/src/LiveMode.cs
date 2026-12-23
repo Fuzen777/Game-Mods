@@ -39,6 +39,10 @@ public sealed partial class PerennialCropsMod
     /// <summary>A planted crop of a made perennial stage looted now is removed after the loot (Mode Replant or Off, with a 1.7.1 plan).</summary>
     private bool RemovesAfterHarvest => _modeLive && _crops?.Value.Mode is CropMode.Replant or CropMode.Off;
 
+    /// <summary>A planted crop looted at an early harvest stage now is removed after the loot (1.8.2: Mode Off only; Regrow and Replant keep it
+    /// growing to its ripe stage).</summary>
+    private bool RemovesEarlyHarvest => _modeLive && _crops?.Value.Mode is CropMode.Off;
+
     private void StartLiveMode(PlanRecord plan)
     {
         _modeLive = plan.AlwaysPerennial;

@@ -193,6 +193,14 @@ Check(!early.Contains("T1_Plant_Growth_Tomato_Seedling_1"), "an ordinary growing
 TemplatePatch rooibosEarly = plan.Patches.Single(p => p.TemplateName == "T3_Plant_Growth_Rooibos_Seedling_1_harvest");
 Check(rooibosEarly.RemoveComponents.SequenceEqual(new[] { "DestroyOnLoot" }) && rooibosEarly.CopyComponents.Count == 0 && rooibosEarly.Set.Count == 0,
     "rooibos's early stage only loses DestroyOnLoot");
+// 1.8.2: the Unripe Warning asks about every planted crop's growing stages that offer the ripe harvest, never a ripe stage.
+var unripe = new HashSet<string>(plan.UnripeStages, StringComparer.Ordinal);
+Console.WriteLine($"unripe warning stages: {unripe.Count}");
+Check(early.IsSubsetOf(unripe), "every early harvest stage is an unripe warning stage");
+Check(unripe.Contains("Scatter_Loot_DeepWoods_Hazelnut_a_noharvest_InstantLoot") && unripe.Contains("Scatter_Loot_Steppes_Bush_02_Twigs_a"),
+    "the game's perennials and hit bushes with a harvestable growing stage are warned about too");
+Check(!unripe.Overlaps(plan.PerennialStages) && !unripe.Overlaps(plan.HitStages.Keys), "no ripe stage among the unripe warning stages");
+Check(!unripe.Contains("T1_Plant_Growth_Tomato_Seedling_1"), "no dig-up growing stage among them");
 // Growth: strawberry has three stages of factor 1, so 600 s is 200 s per stage, with no random stretch.
 TemplatePatch strawberry = plan.Patches.Single(p => p.TemplateName == "T2_Plant_Growth_Strawberry");
 Check(Equals(strawberry.Set.GetValueOrDefault("Growth.minDuration.value"), 200_000_000_000L), "strawberry: 200 s per stage");

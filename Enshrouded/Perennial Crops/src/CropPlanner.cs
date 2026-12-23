@@ -69,6 +69,10 @@ public sealed class CropPlan
     /// (outside Regrow mode, and for wild plants, the running mod removes them after the loot).</summary>
     public List<string> EarlyStages { get; } = new List<string>();
 
+    /// <summary>1.8.2: the growing stages of every planted growth root that offer the ripe harvest, by template name (the early stages above,
+    /// and those of the game's perennials, trees and bushes, which a loot still destroys): what the Unripe Warning asks about.</summary>
+    public List<string> UnripeStages { get; } = new List<string>();
+
     /// <summary>The interaction verb each made perennial stage had before the copy from the hazelnut bush (template name to the verb's id). The
     /// hazelnut's verb is the planted perennials' Repot; the running mod puts the crop's own verb back on wild plants of those stages.</summary>
     public SortedDictionary<string, uint> OwnVerbs { get; } = new SortedDictionary<string, uint>(StringComparer.Ordinal);
@@ -236,6 +240,14 @@ public static class CropPlanner
                     finalLevel = level;
                 }
             }
+            // 1.8.2: Unripe Warning, for every planted crop whose growing stages offer the ripe harvest (made perennial or not).
+            foreach ((GameRecord _, string unripe) in EarlyHarvestStages(read, levels, finalLevel))
+            {
+                if (!plan.UnripeStages.Contains(unripe))
+                {
+                    plan.UnripeStages.Add(unripe);
+                }
+            }
             if (!(factorSum > 0))
             {
                 plan.Skipped++;
@@ -395,14 +407,9 @@ public static class CropPlanner
     /// <summary>The destroy parts taken off a growing stage that offers an early harvest (its empty-inventory parts stay).</summary>
     public static readonly string[] EarlyDestroyParts = { "DestroyOnLoot", "DestroyOnLootActivated", "DestroyEntityOnLoot" };
 
-    /// <summary>
-    /// 1.8.1: the growing stages of a crop made perennial that already offer the ripe harvest (Rooibos, Sugar Cane, Nettle, Plant Fibre, Berry
-    /// Bush, Cattails, Reed, Taro...). Looting one gave its small early yield and destroyed the crop, so it never reached its regrowing ripe stage.
-    /// Their destroy parts are removed: the crop keeps growing. Outside Regrow mode the running mod removes a looted planted one as before, and a
-    /// looted wild one in every mode, as it does for the ripe stages it made perennial.
-    /// </summary>
-    private static void AddEarlyStages(CropPlan plan, Func<string, GameRecord?> read, string rootName, JsonElement levels, JsonElement finalLevel,
-        HashSet<Guid> patchedStages)
+    /// <summary>The growing stages of a growth root (every level but the last) that already offer the ripe harvest (the one-shot crops' harvest
+    /// verb) and are destroyed when looted, with their template names. Growing stages that offer dig-up (tomato) are not among them.</summary>
+    private static IEnumerable<(GameRecord Stage, string Name)> EarlyHarvestStages(Func<string, GameRecord?> read, JsonElement levels, JsonElement finalLevel)
     {
         Guid? ripeGuid = Reference(finalLevel, "upgradeEntity");
         foreach (JsonElement level in levels.EnumerateArray())
@@ -413,17 +420,35 @@ public static class CropPlanner
                 continue;
             }
             GameRecord? stage = read($"resource:{guid.Value:D}/{TemplateType}/0");
-            if (stage == null || Component(stage.Value, "DestroyOnLoot") == null || VerbOf(stage.Value) != HarvestVerb
-                || !patchedStages.Add(stage.ResourceId))
+            if (stage == null || Component(stage.Value, "DestroyOnLoot") == null || VerbOf(stage.Value) != HarvestVerb)
             {
                 continue;
             }
-            string name = stage.Value.TryGetProperty("name", out JsonElement n) ? n.GetString() ?? guid.ToString()! : guid.ToString()!;
+            yield return (stage, stage.Value.TryGetProperty("name", out JsonElement n) ? n.GetString() ?? guid.ToString()! : guid.ToString()!);
+        }
+    }
+
+    /// <summary>
+    /// 1.8.1: the growing stages of a crop made perennial that already offer the ripe harvest (Rooibos, Sugar Cane, Nettle, Plant Fibre, Berry
+    /// Bush, Cattails, Reed, Taro...). Looting one gave its small early yield and destroyed the crop, so it never reached its regrowing ripe stage.
+    /// Their destroy parts are removed: the crop keeps growing. In Off mode (Replant too in 1.8.1 only) the running mod removes a looted planted one as
+    /// before, and a looted wild one in every mode, as it does for the ripe stages it made perennial.
+    /// </summary>
+    private static void AddEarlyStages(CropPlan plan, Func<string, GameRecord?> read, string rootName, JsonElement levels, JsonElement finalLevel,
+        HashSet<Guid> patchedStages)
+    {
+        foreach ((GameRecord found, string name) in EarlyHarvestStages(read, levels, finalLevel))
+        {
+            GameRecord stage = found;
+            if (!patchedStages.Add(stage.ResourceId))
+            {
+                continue;
+            }
             var patch = new TemplatePatch(KeyFor("early", name), stage.ResourceId, name);
             patch.RemoveComponents.AddRange(EarlyDestroyParts.Where(part => Component(stage.Value, part) != null));
             plan.Patches.Add(patch);
             plan.EarlyStages.Add(name);
-            plan.Report.Add($"PLANT {rootName}: early harvest at {name} keeps the crop growing (Regrow mode)");
+            plan.Report.Add($"PLANT {rootName}: early harvest at {name} keeps the crop growing (Regrow and Replant modes)");
         }
     }
 

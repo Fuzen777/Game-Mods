@@ -1,7 +1,7 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included, and planting a seedling plants the spots around it. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
@@ -25,6 +25,14 @@
     "channel": "stable"
   },
   "changelog": [
+    {
+      "version": "1.8.2",
+      "date": "2026-12-24",
+      "notes": [
+        "Early Harvest - in Replant mode too, harvesting a crop before it's fully grown now gives its small yield and leaves it growing, without using a seedling. It's replanted after its ripe harvest as usual. Off is unchanged.",
+        "Unripe Warning - new setting, on by default, in every mode. Harvesting a planted crop by hand before it's fully grown shows a warning first; harvest it again within Confirm Window to go ahead."
+      ]
+    },
     {
       "version": "1.8.1",
       "date": "2026-12-24",

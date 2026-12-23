@@ -179,8 +179,13 @@ public sealed class HarvestSettings
     public bool SeedlingWarning { get; set; } = true;
 
     [Synced]
+    [ConfigKey("unripeWarning")]
+    [Comment("Unripe Warning. In every mode, harvesting a planted crop by hand before it is fully grown is refused once with a warning; harvest it again within Confirm Window to go ahead.")]
+    public bool UnripeWarning { get; set; } = true;
+
+    [Synced]
     [ConfigKey("confirmSeconds")]
-    [Comment("Confirm Window (s). How long after a Seedling Warning harvesting the same crop again goes ahead.")]
+    [Comment("Confirm Window (s). How long after a Seedling Warning or an Unripe Warning harvesting the same crop again goes ahead.")]
     [Range(MinConfirmSeconds, MaxConfirmSeconds)]
     public int ConfirmSeconds { get; set; } = DefaultConfirmSeconds;
 

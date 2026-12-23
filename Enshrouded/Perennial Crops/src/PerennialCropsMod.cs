@@ -69,6 +69,8 @@ public sealed partial class PerennialCropsMod : Mod
     private HashSet<string> _madeStages = new HashSet<string>(StringComparer.Ordinal);
     // 1.8.1: growing stages with an early harvest that no longer destroys them (removed after a loot outside Regrow mode, and wild ones).
     private HashSet<string> _earlyStages = new HashSet<string>(StringComparer.Ordinal);
+    // 1.8.2: growing stages that offer the ripe harvest, which the Unripe Warning asks about.
+    private HashSet<string> _unripeStages = new HashSet<string>(StringComparer.Ordinal);
     private bool? _cropsReady;
     private bool _cropsMissingLogged;
     // Plants of a ripe stage this mod made perennial that something looted (by hand, another mod's injected loot, an auto loot): asked each step
@@ -168,6 +170,7 @@ public sealed partial class PerennialCropsMod : Mod
         {
             MadePerennialStages = new List<string>(plan.MadePerennialStages),
             EarlyStages = new List<string>(plan.EarlyStages),
+            UnripeStages = new List<string>(plan.UnripeStages),
             OwnVerbs = new Dictionary<string, uint>(plan.OwnVerbs, StringComparer.Ordinal),
             HitRoots = new Dictionary<string, string>(plan.HitRoots, StringComparer.Ordinal),
             HitStages = new Dictionary<string, bool>(plan.HitStages, StringComparer.Ordinal),
@@ -219,6 +222,7 @@ public sealed partial class PerennialCropsMod : Mod
         _perennialStages = new HashSet<string>(plan.PerennialStages ?? new List<string>(), StringComparer.Ordinal);
         _madeStages = new HashSet<string>(plan.MadePerennialStages ?? new List<string>(), StringComparer.Ordinal);
         _earlyStages = new HashSet<string>(plan.EarlyStages ?? new List<string>(), StringComparer.Ordinal);
+        _unripeStages = new HashSet<string>(plan.UnripeStages ?? new List<string>(), StringComparer.Ordinal);
         _ownVerbs = new Dictionary<string, uint>(plan.OwnVerbs ?? new Dictionary<string, uint>(), StringComparer.Ordinal);
         _hitRoots = new Dictionary<string, string>(plan.HitRoots ?? new Dictionary<string, string>(), StringComparer.Ordinal);
         _hitStages = new Dictionary<string, bool>(plan.HitStages ?? new Dictionary<string, bool>(), StringComparer.Ordinal);
@@ -375,7 +379,8 @@ public sealed partial class PerennialCropsMod : Mod
         bool injected = (e.Injected || e.BypassInteraction) && !reinjected;
         if (Lifecycle.IsServerRunning && !reinjected)
         {
-            if (ProtectsGrowing(e) || !injected && e.ByPlayer && HoldsForSeedlings(e))
+            // The Unripe Warning asks about growing stages and the Seedling Warning about ripe ones, so one press meets at most one of them.
+            if (ProtectsGrowing(e) || !injected && e.ByPlayer && (HoldsUnripe(e) || HoldsForSeedlings(e)))
             {
                 // Refused before anything happens: another mod's loot of a growing crop, or a harvest waiting for the player's confirmation.
                 e.Cancel();
@@ -757,8 +762,10 @@ public sealed partial class PerennialCropsMod : Mod
             return false;
         }
         long now = Environment.TickCount64;
-        // The Mode at the loot decides (1.7.1): a planted crop looted in Replant or Off is removed as a one-shot crop.
-        _wildWatch[entity.Value] = new WildWatch(entity, template, via, now) { AcceptedAt = accepted ? now : null, RemovePlanted = RemovesAfterHarvest || removePlanted };
+        // The Mode at the loot decides (1.7.1): a planted crop looted in Replant or Off is removed as a one-shot crop. An early harvest (1.8.2)
+        // keeps the crop growing in Replant too, so its ripe harvest replants as usual: only Off removes it.
+        bool removes = _earlyStages.Contains(template) ? RemovesEarlyHarvest : RemovesAfterHarvest;
+        _wildWatch[entity.Value] = new WildWatch(entity, template, via, now) { AcceptedAt = accepted ? now : null, RemovePlanted = removes || removePlanted };
         return true;
     }
 
@@ -1377,11 +1384,13 @@ public sealed partial class PerennialCropsMod : Mod
         Hint(ui, "Applies in Regrow Mode");
         TimeSlider(ui, _crops, "regrowthSeconds", "Regrowth Time", crops.RegrowthSeconds, "How long a harvested crop takes to produce again.", inactive: !regrow);
         Toggle(ui, _crops, "hideWhileRegrowing", "Hide While Regrowing", crops.HideWhileRegrowing, "A harvested crop hides its ripe model until it has produce again.", inactive: !regrow);
+        Hint(ui, "Applies in Every Mode");
+        Toggle(ui, _harvest, "unripeWarning", "Unripe Warning", harvest.UnripeWarning, "Harvesting a crop by hand before it is fully grown is refused once with a warning. Harvest it again to go ahead.");
         Hint(ui, "Applies in Replant Mode");
         Toggle(ui, _harvest, "seedlingWarning", "Seedling Warning", harvest.SeedlingWarning, "Harvesting a crop by hand when you lack the seedlings to replant all it would take (area harvest included) is refused once with a warning. Harvest it again to go ahead.", inactive: !replant);
-        Hint(ui, "Applies with Seedling Warning On");
+        Hint(ui, "Applies with a Warning On");
         Slider(ui, _harvest, "confirmSeconds", "Confirm Window", harvest.ConfirmSeconds, HarvestSettings.MinConfirmSeconds, HarvestSettings.MaxConfirmSeconds, 1f, "%.0f s",
-            v => (int)Math.Round(v), "How long after a Seedling Warning harvesting the same crop again goes ahead.", inactive: !replant || !harvest.SeedlingWarning);
+            v => (int)Math.Round(v), "How long after a warning harvesting the same crop again goes ahead.", inactive: !harvest.UnripeWarning && (!replant || !harvest.SeedlingWarning));
         ui.SectionDivider("Area Harvest");
         if (serverHarvest)
         {
@@ -1882,6 +1891,9 @@ public sealed partial class PerennialCropsMod : Mod
 
         /// <summary>1.8.1: growing stages whose early harvest no longer destroys them (null in an older plan).</summary>
         public List<string>? EarlyStages { get; init; }
+
+        /// <summary>1.8.2: growing stages that offer the ripe harvest, for the Unripe Warning (null in an older plan).</summary>
+        public List<string>? UnripeStages { get; init; }
 
         /// <summary>With Crops Regrow off: each growth root's seedling item, for Auto Replant (null in a plan from 1.4.0 or older).</summary>
         public Dictionary<string, string>? Seedlings { get; init; }
