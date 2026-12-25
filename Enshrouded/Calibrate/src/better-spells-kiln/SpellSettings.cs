@@ -1373,6 +1373,30 @@ public sealed class SpellSettings
     [Range(SpellRules.MinSkillMultiplier, SpellRules.MaxSkillMultiplier, SpellRules.SkillMultiplierStep)]
     public double EchoingExplosivesSkillDamageMultiplier { get; set; } = 1;
 
+    [ConfigKey("runnerSkillSprintSpeedMultiplier")]
+    [Comment("Runner Sprint Speed. Multiplies what the skill gives at every level (game: 5% per level). Applies after returning to the main menu and loading the world again. Step 0.05.")]
+    [Range(SpellRules.MinSkillMultiplier, SpellRules.MaxSkillMultiplier, SpellRules.SkillMultiplierStep)]
+    public double RunnerSkillSprintSpeedMultiplier { get; set; } = 1;
+
+    [ConfigKey("runnerSkillStaminaCostReductionMultiplier")]
+    [Comment("Runner Stamina Cost Reduction. Multiplies the number the skill has at every level (game: 5% per level). By its data the game adds it to the cost of sprinting instead of taking it away: turn on Fix Stamina Cost for a real reduction. Applies after returning to the main menu and loading the world again. Step 0.05.")]
+    [Range(SpellRules.MinSkillMultiplier, SpellRules.MaxSkillMultiplier, SpellRules.SkillMultiplierStep)]
+    public double RunnerSkillStaminaCostReductionMultiplier { get; set; } = 1;
+
+    [ConfigKey("runnerSkillStaminaCostReductionFix")]
+    [Comment("Runner Fix Stamina Cost. Makes Runner's Stamina Cost Reduction lower the cost of sprinting, as its description says, down to free at the skill's max level. Off: as the game has it. Applies after returning to the main menu and loading the world again.")]
+    public bool RunnerSkillStaminaCostReductionFix { get; set; } = false;
+
+    [ConfigKey("bloodMagicSkillCooldownMultiplier")]
+    [Comment("Blood Magic Cooldown. Multiplies the game's 120 s between two uses. Applies after returning to the main menu and loading the world again. Step 0.05.")]
+    [Range(SpellRules.MinSkillMultiplier, SpellRules.MaxSkillMultiplier, SpellRules.SkillMultiplierStep)]
+    public double BloodMagicSkillCooldownMultiplier { get; set; } = 1;
+
+    [ConfigKey("bloodMagicSkillManaRestoredMultiplier")]
+    [Comment("Blood Magic Mana Restored. Multiplies the game's 35% of your maximum mana, never above 100%. It costs 1 health per mana, and the skill starts when your mana is below the same share. Applies after returning to the main menu and loading the world again. Step 0.05.")]
+    [Range(SpellRules.MinSkillMultiplier, SpellRules.MaxSkillMultiplier, SpellRules.SkillMultiplierStep)]
+    public double BloodMagicSkillManaRestoredMultiplier { get; set; } = 1;
+
     [ConfigKey("arachnoidSkillCostReductionMultiplier")]
     [Comment("Arachnoid Cost Reduction. Multiplies what the skill gives at every level (game: 20% per level). Applies after returning to the main menu and loading the world again. Step 0.05.")]
     [Range(SpellRules.MinSkillMultiplier, SpellRules.MaxSkillMultiplier, SpellRules.SkillMultiplierStep)]

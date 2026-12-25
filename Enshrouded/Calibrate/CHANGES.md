@@ -5,6 +5,15 @@ A **Kiln mod** (`src\better-spells-kiln`, id `better-spells`, C#) that changes t
 > [!note] History
 > Up to 2.0.9 Better Spells was a Shroudforge Lua mod (called Lasting Spells until 1.0.6) that applied its settings at game start, with a companion, **Better Spells Live** (id `better-spells-live`, its own versions headed Live below, tags `better-spells-live/vX.Y.Z`), that applied some of them while playing. 3.0.0 moved every setting of both into the Kiln mod, and the two Shroudforge mods were retired. Their sources, tests, probes and build script were removed on 21 Nov 2026 and are in the repository's history under the tags `better-spells/v2.0.9` and `better-spells-live/v1.0.5`, so paths in the older entries below, such as `src\better-spells`, `tests\test_live.py` or `Scripts\Build.ps1`, name files of that history. The Kiln Proof entry below is the small mod that tested the move. The spellbook became its own mod, Grimoire, on 24 Nov 2026.
 
+## 1.8.1 (not uploaded)
+
+- **Runner and Blood Magic on the Skills tab** (a Calibrate player's request, 25 Dec 2026). From dump 27234833; both scripts are the same in 26430625. Changes apply after loading the world again.
+  - **Runner** (node `0x34a17983`, script `94c448fe`), through its node configs. **Sprint Speed** multiplies `0x0a0c87e7` (0.4 m/s per level, added to the player's 8) and `0x1492386b` (5% per level, which the script does not read: taken to be the description's number). **Stamina Cost Reduction** multiplies `0x41f97f36` (5% per level).
+  - **Runner's stamina cost looks like a game bug**: its script adds the 5% to StaminaDepletionMod_Sprint (operation Add), where Arachnoid, Airborne and the stamina buffs subtract theirs, so sprinting would cost 15% more at level 3. The **Fix Stamina Cost** toggle writes the config as a negative number (at most the whole cost at level 3). It is off by default, so x1 stays the game's own until the bug is confirmed in game. The row says what the cost does: "= +5% Cost Per Level", "= -5% Cost Per Level".
+  - **Blood Magic** (node `0xd24eea9f`, script `fffc112b`) has no node configs, so **Cooldown** (`Cooldown_value`, 120 s) and **Mana Restored** (`Float`, 35% of the maximum mana, capped at 100%) are set on its script as it starts, as Echoing Explosives' chance is; script values can now be times. The script compares the mana with that same 35%, so Mana Restored also moves when it starts.
+  - Left out (the user's choice): a separate threshold and another health cost than 1 per mana, both fixed in the script.
+  - 396 settings.
+
 ## 1.8.0
 
 - **Nexus package of 1.7.7** (asked 11 Dec 2026): no code change; only the version moved. `Changelog.mdbbcode` covers 1.7.1 to 1.7.7, everything since the last upload, as the end result only: patches that changed or fixed another unreleased patch are folded into the change they fixed (asked 11 Dec 2026). Not uploaded or released yet: still to be tested.

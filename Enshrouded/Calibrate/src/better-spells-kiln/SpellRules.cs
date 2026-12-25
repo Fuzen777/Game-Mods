@@ -274,6 +274,13 @@ public static class SpellRules
         return gameValue * multiplier;
     }
 
+    /// <summary>A reduction the game's script adds instead of taking away (Runner's stamina cost, 1.8.1), as the negative number that
+    /// makes it one: at most the whole cost at the skill's max level.</summary>
+    public static double FixedReduction(double perLevel, double multiplier, int maxLevel)
+    {
+        return -Math.Min(Math.Abs(perLevel) * multiplier, 1.0 / Math.Max(1, maxLevel));
+    }
+
     public static double Multiplied(double gameValue, double multiplier)
     {
         return gameValue <= 0 ? gameValue : gameValue * multiplier;

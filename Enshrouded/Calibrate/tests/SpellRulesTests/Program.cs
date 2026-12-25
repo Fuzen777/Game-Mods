@@ -99,7 +99,7 @@ foreach (double rate in new[] { 0.1, 0.5, 2, 5 })
 Check(SpellRules.Same(2.6, 2.5999999046325684) && !SpellRules.Same(2.6, 2.61), "a float32 and its double are the same value, 2.6 and 2.61 are not");
 
 // The settings: 220, each once, in a known group, and the settings file's entries agree with the list.
-Check(SpellCatalog.Settings.Count == 391, $"there are 391 settings (found {SpellCatalog.Settings.Count})");
+Check(SpellCatalog.Settings.Count == 396, $"there are 396 settings (found {SpellCatalog.Settings.Count})");
 Check(SpellCatalog.Settings.Select(setting => setting.Key).Distinct().Count() == SpellCatalog.Settings.Count, "no setting key is listed twice");
 Check(SpellCatalog.Settings.All(setting => SpellCatalog.Groups.Contains(setting.Group)), "every setting is in a group of the settings page");
 var fileDefaults = new SpellSettings();
@@ -217,14 +217,21 @@ Check(SpellCatalog.GemStats.Where(stat => stat.Kind == GemStatKind.LevelBonus).A
 Check(SpellCatalog.GemStats.Where(stat => stat.Kind == GemStatKind.SetValue).All(stat => !double.IsNaN(stat.Minimum) && !double.IsNaN(stat.Maximum) && !double.IsNaN(stat.Step) && !double.IsNaN(stat.Default)), "each Set Value stat has its range and default");
 Check(SpellCatalog.Settings.Where(setting => setting.Group == SpellCatalog.GroupGemStats).All(setting => SpellCatalog.GeneralKeyFor(setting) == null), "gem stats have no General multiplier");
 // Skills (1.2.2): a tab of their own, a card per skill, rows of at most 6 skills under their class.
-Check(SpellCatalog.SkillStats.Count == 103 && SpellCatalog.SkillStats.Select(stat => stat.Key).Distinct().Count() == 103, "103 skill stats, no key twice");
+Check(SpellCatalog.SkillStats.Count == 107 && SpellCatalog.SkillStats.Select(stat => stat.Key).Distinct().Count() == 107, "107 skill stats, no key twice");
 // Patch #2's bow skills (1.5.3): numbers outside their nodes, a chance never above 100%.
 SkillStat multiShot = SpellCatalog.SkillStats.Single(stat => stat.Skill == "Multi Shot");
 Check(multiShot.Route == SkillRoute.SequenceChance && multiShot.Key == "multiShotSkillChanceMultiplier" && multiShot.Nodes.All(SpellCatalog.SkillNodeGuids.ContainsKey), "Multi Shot's chance is in the bow's shoot sequences");
 Check(SpellRules.Same(multiShot.Multiplied(0.2, 2), 0.4) && SpellRules.Same(multiShot.Multiplied(0.2, 10), 1.0), "a chance multiplier stops at 100%");
 SkillStat echoDamage = SpellCatalog.SkillStats.Single(stat => stat.Skill == "Echoing Explosives" && stat.Label == "Damage");
 Check(echoDamage.Route == SkillRoute.TemplateConfig && SpellRules.Same(echoDamage.Multiplied(0.5, 4), 2.0), "Echoing Explosives' damage is not capped");
-Check(SpellCatalog.SkillStats.Where(stat => stat.Route != SkillRoute.NodeConfig).All(stat => stat.Targets is { Length: > 0 } && stat.GameValue > 0 && SpellCatalog.GroupOf(stat.Key) == null), "the bow skills' stats have targets, a game value and no group");
+Check(SpellCatalog.SkillStats.Where(stat => stat.Route != SkillRoute.NodeConfig).All(stat => stat.Targets is { Length: > 0 } && stat.GameValue > 0 && SpellCatalog.GroupOf(stat.Key) == null), "the bow skills' and Blood Magic's stats have targets, a game value and no group");
+// Runner and Blood Magic (1.8.1).
+SkillStat runnerStamina = SpellCatalog.SkillStats.Single(stat => stat.Skill == "Runner" && stat.Label == "Stamina Cost Reduction");
+Check(runnerStamina.FixKey == "runnerSkillStaminaCostReductionFix" && SpellCatalog.Setting(runnerStamina.FixKey) is { IsToggle: true, Default: 0 }, "Runner's Fix Stamina Cost is a toggle, off by default");
+Check(SpellRules.Same(SpellRules.FixedReduction(0.05, 1, 3), -0.05) && SpellRules.Same(SpellRules.FixedReduction(0.05, 100, 3) * 3, -1), "the fixed reduction is negative, and at most the whole cost at level 3");
+SkillStat bloodMana = SpellCatalog.SkillStats.Single(stat => stat.Skill == "Blood Magic" && stat.Label == "Mana Restored");
+Check(SpellRules.Same(bloodMana.Multiplied(0.35, 2), 0.7) && SpellRules.Same(bloodMana.Multiplied(0.35, 10), 1.0), "Blood Magic never restores more than 100%");
+Check(SpellRules.Same(SpellCatalog.SkillStats.Single(stat => stat.Skill == "Blood Magic" && stat.Label == "Cooldown").Multiplied(120, 0.5), 60), "Blood Magic's cooldown is in seconds");
 Check(string.Join(", ", SpellCatalog.SkillSections.Select(section => section.Name)) == "Groups, Attributes, Warrior, Ranger, Mage, Neutral", "the Skills tab's list: the groups, then the classes");
 Check(SpellCatalog.SkillGroups.Count == 8 && SpellCatalog.SkillGroups.All(group => group.Members.Length >= 2), "8 skill groups, each of at least 2 stats");
 Check(SpellCatalog.SkillGroups.SelectMany(group => group.Members).Distinct().Count() == SpellCatalog.SkillGroups.Sum(group => group.Members.Length), "no stat is in two groups");

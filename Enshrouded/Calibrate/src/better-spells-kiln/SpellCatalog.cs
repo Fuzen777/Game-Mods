@@ -199,7 +199,8 @@ public enum SkillRoute
     /// skill's nodes and whose game chance is GameValue (Multi Shot's 20%, Multi Shot Spread's 25%).</summary>
     SequenceChance,
     /// <summary>A variable of a script (Targets: program GUIDs, Field: the variable), set as each run starts (Echoing Explosives'
-    /// ChanceValue in the explosive arrow's explosion).</summary>
+    /// ChanceValue in the explosive arrow's explosion). Blood Magic's script runs for as long as the skill is learned, so its values
+    /// apply when the world is loaded again.</summary>
     ScriptValue,
     /// <summary>A config of templates' ImpactConfiguration (Targets: template names, Field: the config path).</summary>
     TemplateConfig,
@@ -212,10 +213,13 @@ public enum SkillRoute
 /// starts (at world load), so a change applies after returning to the main menu and loading the world again.
 /// </summary>
 public sealed record SkillStat(string Section, string Skill, string Label, string[] Nodes, uint[] Configs, SkillStatKind Kind, SkillUnit Unit,
-    SkillRoute Route = SkillRoute.NodeConfig, string[]? Targets = null, string? Field = null, double GameValue = 0)
+    SkillRoute Route = SkillRoute.NodeConfig, string[]? Targets = null, string? Field = null, double GameValue = 0, string? FixLabel = null)
 {
-    /// <summary>A chance: what it gives never goes above 100%.</summary>
-    public bool IsChance => Label == "Chance";
+    /// <summary>A chance, or a share of the maximum mana (Blood Magic): what it gives never goes above 100%.</summary>
+    public bool IsCapped => Label is "Chance" or "Mana Restored";
+
+    /// <summary>The toggle that turns a reduction the game adds into a real one (Runner's stamina cost, 1.8.1).</summary>
+    public string FixKey => BaseKey + "Fix";
 
     /// <summary>"Radiant Aura", "Range" is radiantAuraSkillRange.</summary>
     public string BaseKey => SpellCatalog.CamelCase(Skill) + "Skill" + SpellCatalog.PascalCase(Label);
@@ -239,6 +243,10 @@ public sealed record SkillStat(string Section, string Skill, string Label, strin
         {
             case SkillStatKind.Multiply:
                 yield return new SettingInfo(Key, DisplayName, group, SettingKind.Multiplier, SpellRules.MinSkillMultiplier, SpellRules.MaxSkillMultiplier, SpellRules.SkillMultiplierStep, 1);
+                if (FixLabel != null)
+                {
+                    yield return new SettingInfo(FixKey, Skill + " " + FixLabel, group, SettingKind.Toggle, 0, 1, 1, 0);
+                }
                 break;
             case SkillStatKind.BaseAndLevel:
                 yield return new SettingInfo(Key, DisplayName, group, SettingKind.Multiplier, SpellRules.MinSkillMultiplier, SpellRules.MaxSkillMultiplier, SpellRules.SkillMultiplierStep, 1);
@@ -261,13 +269,17 @@ public sealed record SkillStat(string Section, string Skill, string Label, strin
         {
             yield return new CardLine(Label + " Per Level", PerLevelKey);
         }
+        if (FixLabel != null)
+        {
+            yield return new CardLine(FixLabel, FixKey);
+        }
     }
 
     /// <summary>A Multiply stat's number from the game's: a chance stops at 100%.</summary>
     public double Multiplied(double game, double multiplier)
     {
         double value = SpellRules.SkillMultiplied(game, multiplier);
-        return IsChance ? Math.Min(1.0, value) : value;
+        return IsCapped ? Math.Min(1.0, value) : value;
     }
 }
 
@@ -824,6 +836,17 @@ public static class SpellCatalog
             SkillRoute.ScriptValue, new[] { ExplosiveArrowProgram }, "ChanceValue", 0.4),
         new SkillStat("Ranger", "Echoing Explosives", "Damage", new[] { EchoingExplosivesNode }, Array.Empty<uint>(), SkillStatKind.Multiply, SkillUnit.Share,
             SkillRoute.TemplateConfig, new[] { EchoingExplosionTemplate }, "ImpactConfiguration.configValues.0x854ea8fa", 0.5),
+        // Runner (1.8.1): 0x0a0c87e7 is what the script adds to the sprint speed (0.4 m/s of the player's 8), 0x1492386b the 5% the
+        // description shows for it. The script ADDS 0x41f97f36 to the sprint's stamina cost, where Arachnoid and Airborne subtract
+        // theirs: Fix Stamina Cost writes it as a negative number.
+        new SkillStat("Ranger", "Runner", "Sprint Speed", new[] { "0x34a17983" }, new[] { 0x1492386bu, 0x0a0c87e7u }, SkillStatKind.Multiply, SkillUnit.Share),
+        new SkillStat("Ranger", "Runner", "Stamina Cost Reduction", new[] { "0x34a17983" }, new[] { 0x41f97f36u }, SkillStatKind.Multiply, SkillUnit.Share, FixLabel: "Fix Stamina Cost"),
+        // Blood Magic (1.8.1): no node configs, its numbers are plain variables of its script. Float is both the share of the maximum
+        // mana it gives and the share below which it starts.
+        new SkillStat("Mage", "Blood Magic", "Cooldown", new[] { BloodMagicNode }, Array.Empty<uint>(), SkillStatKind.Multiply, SkillUnit.Seconds,
+            SkillRoute.ScriptValue, new[] { BloodMagicProgram }, "Cooldown_value::value", 120),
+        new SkillStat("Mage", "Blood Magic", "Mana Restored", new[] { BloodMagicNode }, Array.Empty<uint>(), SkillStatKind.Multiply, SkillUnit.Share,
+            SkillRoute.ScriptValue, new[] { BloodMagicProgram }, "Float::value", 0.35),
         new SkillStat("Mage", "Healing Revive", "Health", new[] { "0xab7e8921" }, new[] { 0x0a0c87e7u }, SkillStatKind.Multiply, SkillUnit.Share),
         new SkillStat("Mage", "Mage Apprentice", "Damage", new[] { "0xbcc2af54" }, new[] { 0x0a0c87e7u }, SkillStatKind.Multiply, SkillUnit.Share),
         new SkillStat("Mage", "Arsonist", "Damage", new[] { "0x6a03aac2" }, new[] { 0x0a0c87e7u, 0x41f97f36u, 0x9fa40585u }, SkillStatKind.Multiply, SkillUnit.Share),
@@ -916,6 +939,8 @@ public static class SpellCatalog
         new SkillInfo("Multi Shot", MultiShotNode, 1622641794u, 1397250135u, "51e26609-32aa-4b4e-97ec-ff62140cdeb8", 0, Array.Empty<SkillTextConfig>(), 0u),
         new SkillInfo("Multi Shot Spread", MultiShotSpreadNode, 2451252424u, 316629291u, null, 0, Array.Empty<SkillTextConfig>(), 0u),
         new SkillInfo("Echoing Explosives", EchoingExplosivesNode, 934020680u, 4195561418u, null, 0, Array.Empty<SkillTextConfig>(), 0u),
+        new SkillInfo("Runner", "0x34a17983", 937051981u, 390224871u, null, 3, new SkillTextConfig[] { new SkillTextConfig(0x1492386bu, SkillTextFormat.Percent, SkillTextSource.Level), new SkillTextConfig(0x41f97f36u, SkillTextFormat.Percent, SkillTextSource.Level) }, 0u),
+        new SkillInfo("Blood Magic", BloodMagicNode, 1646761175u, 1449319713u, null, 0, Array.Empty<SkillTextConfig>(), 0u),
         new SkillInfo("Arachnoid", "0xf6d40426", 4249277756u, 75197992u, null, 3, new SkillTextConfig[] { new SkillTextConfig(0x0a0c87e7u, SkillTextFormat.Percent, SkillTextSource.Level) }, 0u),
         new SkillInfo("Dagger Mastery", "0x2de81b98", 524055565u, 679425180u, null, 3, new SkillTextConfig[] { new SkillTextConfig(0x0a0c87e7u, SkillTextFormat.Percent, SkillTextSource.Level) }, 0u),
         new SkillInfo("Cutthroat", "0x5e97f26e", 3581243624u, 3329142594u, null, 3, new SkillTextConfig[] { new SkillTextConfig(0x0a0c87e7u, SkillTextFormat.Percent, SkillTextSource.Level) }, 0u),
@@ -994,6 +1019,8 @@ public static class SpellCatalog
     public const string MultiShotSpreadNode = "0xb66eb956";
     public const string MultiShotTriggerNode = "0xb5331fa3";
     public const string EchoingExplosivesNode = "0x1fa44932";
+    public const string BloodMagicNode = "0xd24eea9f";
+    public const string BloodMagicProgram = "fffc112b-d244-49ef-8f4a-f3bacc5e00c6";
     /// <summary>The nodes' GUIDs as a sequence event's requiredSkill has them (FNV-1a of the GUID's bytes is the node id).</summary>
     public static readonly IReadOnlyDictionary<string, Guid> SkillNodeGuids = new Dictionary<string, Guid>(StringComparer.Ordinal)
     {

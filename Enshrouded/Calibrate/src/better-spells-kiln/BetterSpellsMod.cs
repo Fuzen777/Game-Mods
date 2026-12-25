@@ -229,7 +229,7 @@ public sealed partial class BetterSpellsMod : Mod
     private volatile float _poisonDot = 1f;
     private volatile bool _poisonTickUnwired;
     // Each script variable a skill stat sets (by program id, variable), with the value it gets; empty while every one is at the game's.
-    private volatile Dictionary<(uint Program, string Variable), float> _skillScriptValues = new Dictionary<(uint Program, string Variable), float>();
+    private volatile Dictionary<(uint Program, string Variable), object> _skillScriptValues = new Dictionary<(uint Program, string Variable), object>();
     // Measured once per frame: a row's height on screen, a line of text's height, the room a control's value gets between its - and +
     // buttons, and the gap beside each button.
     private float _rowHeight;
@@ -2633,7 +2633,7 @@ public sealed partial class BetterSpellsMod : Mod
             }
             return entry;
         }
-        var scriptValues = new Dictionary<(uint Program, string Variable), float>();
+        var scriptValues = new Dictionary<(uint Program, string Variable), object>();
         foreach (SkillStat stat in SpellCatalog.SkillStats)
         {
             if (stat.Route != SkillRoute.NodeConfig)
@@ -2644,6 +2644,8 @@ public sealed partial class BetterSpellsMod : Mod
             SettingInfo setting = SpellCatalog.Setting(stat.Key);
             double value = SkillValue(stat.Key, Value(stat.Key), Value);
             double perLevel = stat.Kind == SkillStatKind.BaseAndLevel ? Value(stat.PerLevelKey) : 1;
+            bool fix = stat.FixLabel != null && Value(stat.FixKey) != 0;
+            int maxLevel = fix ? SpellCatalog.SkillInfos.Single(info => info.Skill == stat.Skill).MaxLevel : 1;
             Begin(stat.Kind == SkillStatKind.BaseAndLevel ? $"{setting.Label} {setting.Format(value)}, per level {setting.Format(perLevel)}" : $"{setting.Label} {setting.Format(value)}");
             foreach (string nodeId in stat.Nodes)
             {
@@ -2677,6 +2679,7 @@ public sealed partial class BetterSpellsMod : Mod
                     };
                     Func<double, double> wantedScale = scale => stat.Kind switch
                     {
+                        SkillStatKind.Multiply when fix => SpellRules.FixedReduction(scale, value, maxLevel),
                         SkillStatKind.Multiply => SpellRules.SkillMultiplied(scale, value),
                         SkillStatKind.BaseAndLevel => SpellRules.SkillMultiplied(scale, perLevel),
                         // At its default the game's own per-level amount stays, whatever a later game build makes it.
@@ -2707,7 +2710,7 @@ public sealed partial class BetterSpellsMod : Mod
     // Patch #2's bow skills (1.5.3), whose numbers are not in their nodes: Multi Shot's and Multi Shot Spread's chances on the bow's
     // shoot sequences, Echoing Explosives' damage on its explosion's template (both apply to the next shots), and its chance on the
     // explosive arrow's script, set by OnImpactStarting as each explosion starts.
-    private void ApplySkillRoute(SkillStat stat, Dictionary<string, (double Value, double Scale)> originals, Dictionary<(uint Program, string Variable), float> scriptValues)
+    private void ApplySkillRoute(SkillStat stat, Dictionary<string, (double Value, double Scale)> originals, Dictionary<(uint Program, string Variable), object> scriptValues)
     {
         SettingInfo setting = SpellCatalog.Setting(stat.Key);
         double value = Value(stat.Key);
@@ -2769,7 +2772,8 @@ public sealed partial class BetterSpellsMod : Mod
                 {
                     foreach (string program in stat.Targets!)
                     {
-                        scriptValues[(Abilities.IdOf(Guid.Parse(program)), stat.Field!)] = (float)stat.Multiplied(stat.GameValue, value);
+                        double wanted = stat.Multiplied(stat.GameValue, value);
+                        scriptValues[(Abilities.IdOf(Guid.Parse(program)), stat.Field!)] = stat.Unit == SkillUnit.Seconds ? TimeSpan.FromSeconds(wanted) : (float)wanted;
                     }
                 }
                 break;
@@ -2939,7 +2943,7 @@ public sealed partial class BetterSpellsMod : Mod
     private string SkillDescription(SkillInfo info, string text)
     {
         // Patch #2's bow skills write their numbers out ("<b>20%</b>"): the first of each game number becomes the setting's.
-        foreach (SkillStat stat in SpellCatalog.SkillStats.Where(stat => stat.Route != SkillRoute.NodeConfig && stat.Skill == info.Skill))
+        foreach (SkillStat stat in SpellCatalog.SkillStats.Where(stat => stat.Route != SkillRoute.NodeConfig && stat.Unit == SkillUnit.Share && stat.Skill == info.Skill))
         {
             string game = string.Create(CultureInfo.InvariantCulture, $"<b>{stat.GameValue * 100.0:0.#}%</b>");
             int at = text.IndexOf(game, StringComparison.Ordinal);
@@ -3005,6 +3009,14 @@ public sealed partial class BetterSpellsMod : Mod
             shown = SkillValue(key, shown, other => ShownValue(SpellCatalog.Setting(other)));
         }
         bool scaled = !double.IsNaN(game.Scale);
+        if (stat.FixLabel != null)
+        {
+            // Runner's stamina cost: what it does to the cost, up or down.
+            bool fix = ShownValue(SpellCatalog.Setting(stat.FixKey)) != 0;
+            int maxLevel = SpellCatalog.SkillInfos.Single(skill => skill.Skill == stat.Skill).MaxLevel;
+            double change = fix ? SpellRules.FixedReduction(game.Scale, shown, maxLevel) : game.Scale * shown;
+            return "= " + (change > 0 ? "+" : "") + SkillText(stat.Unit, change) + " Cost Per Level";
+        }
         switch (stat.Kind)
         {
             case SkillStatKind.Multiply:
@@ -3142,7 +3154,7 @@ public sealed partial class BetterSpellsMod : Mod
             {
                 foreach (var entry in _skillScriptValues)
                 {
-                    if (entry.Key.Program == impact.Impact.ProgramId && !impact.SetFloat(entry.Key.Variable, entry.Value))
+                    if (entry.Key.Program == impact.Impact.ProgramId && !impact.Set(entry.Key.Variable, entry.Value))
                     {
                         Log.Warn($"skill script {entry.Key.Program:x8}: {entry.Key.Variable} could not be set");
                     }
